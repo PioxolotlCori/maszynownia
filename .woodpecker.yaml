@@ -1,0 +1,126 @@
+# CI: code standard gate, security scans, tests and `masz check` on the repo itself (dogfooding, ADR 0002).
+when:
+  - event: [push, pull_request, manual, cron]
+    branch: master
+
+# full history + target branch of a PR for the standard diff guard (only the clone step has git credentials)
+clone:
+  git:
+    image: woodpeckerci/plugin-git
+    settings:
+      partial: false
+      depth: 0
+      fetch-target-branch: true
+
+variables:
+  - &uv_image ghcr.io/astral-sh/uv:0.13.6-trixie@sha256:f09daa206efebee043d8e39ce5d71af377600e596fd22d504f7542a0886edc65
+  - &osv_image ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+  - &gitleaks_image ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  # Sourced at the top of the dependency scan: exit 0 on a push/PR that changed no lockfile.
+  - &skip_unless_relevant |
+    case "$CI_PIPELINE_EVENT" in
+      push|pull_request)
+        if [ -n "$CI_PIPELINE_FILES" ] && ! printf %s "$CI_PIPELINE_FILES" | grep -Eq '(uv\.lock|requirements[^"/]*\.txt|package-lock\.json|pnpm-lock\.yaml|Dockerfile[^"/]*|security-ignore\.toml)"'; then
+          echo "security scan skipped: no lockfile or security-ignore.toml changed"
+          exit 0
+        fi ;;
+    esac
+
+steps:
+  # Code standard gate (PioxolotlHermes/standard): checker + diff guard, then ruff / ruff format / mypy when adopted.
+  - name: standard
+    image: *uv_image   # full Debian: git + uv; older uv fetches a Python 3.15 build that breaks mypy's librt
+    depends_on: []
+    environment:
+      STANDARD_REF: aeb655edfc59372753c815cff92333be794facc8
+      # own venv outside the shared workspace: a .venv left here breaks later steps
+      UV_PROJECT_ENVIRONMENT: /tmp/standard-venv
+    commands:
+      - |
+        set -eu
+        src="git+https://github.com/PioxolotlHermes/standard@$STANDARD_REF"
+        if [ "$CI_PIPELINE_EVENT" = pull_request ]; then
+          base="$(git merge-base "origin/$CI_COMMIT_TARGET_BRANCH" HEAD || true)"
+        else
+          base="${CI_PREV_COMMIT_SHA:-}"
+        fi
+        # new branch / manual run (empty or all-zero sha) or unknown commit after a force push: what the branch adds to master
+        if [ -z "$(printf %s "$base" | tr -d 0)" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          git fetch origin +master:refs/remotes/origin/master 2>/dev/null || true
+          base="$(git merge-base origin/master HEAD || git rev-parse HEAD)"
+        fi
+        echo "diff guard base: $base"
+        if [ "$base" = "$(git rev-parse HEAD)" ]; then echo "WARNING diff guard skipped: no base to diff against, R7 not checked"; fi
+        uvx --python 3.15 --from "$src" standard check --base "$base"
+        uvx --python 3.15 --from "$src" standard tools --json > /tmp/tools.json
+        cat /tmp/tools.json
+        # plain grep, no python3 in the image needed: a failing helper must not read as "tool not adopted"
+        flag() { grep -q "\"$1\": true" /tmp/tools.json; }
+        if flag ruff || flag mypy; then uv sync --frozen; fi
+        if flag ruff; then uv run ruff check .; fi
+        if flag format; then uv run ruff format --check .; fi
+        if flag mypy; then uv run mypy; fi
+
+  - name: test
+    image: *uv_image
+    depends_on: []
+    environment:
+      UV_PYTHON: "3.13"   # the lowest supported version (requires-python)
+      UV_PROJECT_ENVIRONMENT: /tmp/test-venv
+      PYTHONDONTWRITEBYTECODE: "1"
+    commands:
+      - uv sync --frozen
+      - uv run pytest -q -p no:cacheprovider
+
+  # The repo checks itself with its own rules; the base is the previous commit (or master for a PR).
+  - name: masz
+    image: *uv_image
+    depends_on: []
+    environment:
+      UV_PYTHON: "3.13"
+      UV_PROJECT_ENVIRONMENT: /tmp/masz-venv
+      PYTHONDONTWRITEBYTECODE: "1"
+    commands:
+      - |
+        set -eu
+        git config --global --add safe.directory "$PWD"
+        if [ "$CI_PIPELINE_EVENT" = pull_request ]; then
+          base="$(git merge-base "origin/$CI_COMMIT_TARGET_BRANCH" HEAD || true)"
+        else
+          base="${CI_PREV_COMMIT_SHA:-}"
+        fi
+        if [ -z "$(printf %s "$base" | tr -d 0)" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          base="$(git rev-parse HEAD)"
+        fi
+        uv sync --frozen
+        uv run masz check --base "$base"
+
+  # Security: known vulnerabilities in uv.lock (osv-scanner), secrets in the tree and history (gitleaks); the gate
+  # decides. No image is built, so there is no image scan. Ignoring a finding needs a reviewed security-ignore.toml.
+  - name: security-deps
+    image: *osv_image
+    depends_on: []
+    commands:
+      - *skip_unless_relevant
+      - mkdir -p .security
+      # exit 1 = vulnerabilities found (the gate judges them); anything above is a scanner failure
+      - /osv-scanner scan source -r --allow-no-lockfiles --x-exclude node_modules --x-exclude .venv --format json --output-file .security/osv.json . || [ $? -eq 1 ]
+
+  - name: security-secrets
+    image: *gitleaks_image
+    depends_on: []
+    commands:
+      - mkdir -p .security
+      - git config --global --add safe.directory "$PWD"
+      - gitleaks git . --no-banner --redact --exit-code 0 --report-format json --report-path .security/gitleaks.json
+
+  - name: security-gate
+    image: *uv_image
+    depends_on: [security-deps, security-secrets]
+    environment:
+      STANDARD_REF: aeb655edfc59372753c815cff92333be794facc8   # same sha as the `standard` step
+      FULL_SCAN: osv,gitleaks
+    commands:
+      # On a push/PR the dependency scan may be skipped (no report); on cron/manual it always runs.
+      - case "$CI_PIPELINE_EVENT" in cron|manual) REQUIRE="$FULL_SCAN" ;; *) REQUIRE=gitleaks ;; esac
+      - uvx --python 3.15 --from "git+https://github.com/PioxolotlHermes/standard@$STANDARD_REF" standard security-gate --require "$REQUIRE"

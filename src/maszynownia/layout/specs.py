@@ -1,0 +1,37 @@
+"""L5: openspec/specs/ holds only the current behaviour contract, never deltas or side files."""
+
+from __future__ import annotations
+
+import re
+
+from maszynownia.common import Finding, Repo, RuleResult
+
+SPECS_DIR = "openspec/specs/"
+SPEC_FILE = "spec.md"
+_DELTA = re.compile(r"^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\b", re.MULTILINE)
+
+
+def _file_problem(rest: str) -> str | None:
+    # OpenSpec reads only files named spec.md, at any depth (nested capabilities); anything else is invisible to it.
+    if "/" not in rest:
+        return "expected openspec/specs/<capability>/spec.md"
+    if rest.rpartition("/")[2] != SPEC_FILE:
+        return "only spec.md may live in a capability directory (OpenSpec ignores other files)"
+    return None
+
+
+def check_specs(repo: Repo) -> RuleResult:
+    """L5: each capability directory has only spec.md, and no spec carries delta sections."""
+    findings = []
+    for path in repo.files:
+        if not path.startswith(SPECS_DIR):
+            continue
+        problem = _file_problem(path.removeprefix(SPECS_DIR))
+        if problem is not None:
+            findings.append(Finding("L5", path, problem))
+            continue
+        delta = _DELTA.search(repo.read(path))
+        if delta is not None:
+            message = f"delta section `{delta.group(0)}` in a main spec; deltas live in openspec/changes/<id>/specs/"
+            findings.append(Finding("L5", path, message))
+    return RuleResult("L5", "openspec/specs/ has only spec.md without deltas", findings)

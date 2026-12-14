@@ -1,0 +1,11 @@
+{
+  "name": "maszynownia",
+  "version": "0.1.0",
+  "description": "Portable SDLC kit: OpenSpec-compatible specs, agent roles, gates and the masz rules checker",
+  "author": {
+    "name": "Piotr Maszlanka"
+  },
+  "repository": "https://github.com/PioxolotlHermes/maszynownia",
+  "license": "MIT",
+  "keywords": ["sdlc", "openspec", "specs", "quality-gates"]
+}

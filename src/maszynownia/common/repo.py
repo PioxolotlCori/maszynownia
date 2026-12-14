@@ -1,0 +1,73 @@
+"""Read-only view of the checked repository through git: its files, a base revision, ignore rules."""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+from dataclasses import dataclass
+from functools import cached_property
+from pathlib import Path
+
+
+class GitError(Exception):
+    """A git command failed (not a repository, unknown revision, git missing)."""
+
+
+def _git(root: Path, *args: str) -> str:
+    executable = shutil.which("git")
+    if executable is None:
+        raise GitError("git not found on PATH")
+    try:
+        done = subprocess.run(
+            [executable, "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as exc:
+        raise GitError(str(exc)) from exc
+    if done.returncode != 0:
+        raise GitError(done.stderr.strip() or f"git {args[0]} exited with {done.returncode}")
+    return done.stdout
+
+
+@dataclass
+class Repo:
+    """The repository under check. Paths are repo-relative and use `/`."""
+
+    root: Path
+
+    @cached_property
+    def files(self) -> list[str]:
+        """Tracked and untracked-but-not-ignored files that exist in the working tree."""
+        out = _git(self.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        names = sorted({name for name in out.split("\0") if name})
+        return [name for name in names if (self.root / name).is_file()]
+
+    def tracked(self, prefix: str) -> list[str]:
+        """Files under `prefix` that are in the git index."""
+        out = _git(self.root, "ls-files", "-z", "--cached", "--", prefix)
+        return [name for name in out.split("\0") if name]
+
+    def files_at(self, revision: str, prefix: str) -> set[str]:
+        """Files under `prefix` in `revision` (raises GitError for an unknown revision)."""
+        _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+        out = _git(self.root, "ls-tree", "-r", "-z", "--name-only", revision, "--", prefix)
+        return {name for name in out.split("\0") if name}
+
+    def is_ignored(self, path: str) -> bool:
+        """True when `.gitignore` rules ignore `path` (whether or not it is tracked)."""
+        try:
+            _git(self.root, "check-ignore", "-q", "--no-index", path)
+        except GitError:
+            return False
+        return True
+
+    def read(self, path: str) -> str:
+        return (self.root / path).read_text(encoding="utf-8", errors="replace")
+
+
+def open_repo(root: Path) -> Repo:
+    """Open the git work tree containing `root` (raises GitError outside a repository)."""
+    top = _git(root, "rev-parse", "--show-toplevel").strip()
+    return Repo(Path(top))

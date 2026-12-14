@@ -1,0 +1,33 @@
+[project]
+name = "maszynownia"
+version = "0.1.0"
+description = "Portable SDLC kit: OpenSpec-compatible specs, agent roles, gates and the `masz` rules checker"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.13"
+dependencies = []
+
+[project.scripts]
+masz = "maszynownia.cli:main"
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "mypy==2.4.1", "ruff==0.17.5"]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/maszynownia"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+
+[tool.ruff]
+extend = "ruff.standard.toml"
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]

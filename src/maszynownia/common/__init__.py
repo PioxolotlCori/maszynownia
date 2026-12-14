@@ -1,0 +1,21 @@
+"""Shared building blocks: result model, repo access, config, globs. Imports nothing from other modules."""
+
+from maszynownia.common.config import CONFIG_PATH, Config, ConfigError, LayoutConfig, load_config
+from maszynownia.common.findings import Finding, RuleResult, Status
+from maszynownia.common.globs import matches
+from maszynownia.common.repo import GitError, Repo, open_repo
+
+__all__ = [
+    "CONFIG_PATH",
+    "Config",
+    "ConfigError",
+    "Finding",
+    "GitError",
+    "LayoutConfig",
+    "Repo",
+    "RuleResult",
+    "Status",
+    "load_config",
+    "matches",
+    "open_repo",
+]

@@ -1,0 +1,12 @@
+# .masz/config.toml - maszynownia settings of this repository (copy of templates/config.toml).
+# Unknown keys are an error (L0): a typo must not silently fall back to the defaults.
+
+[layout]
+# Extra docs/ paths allowed on top of the defaults (L1), globs: `*` = one path segment, `**` = any depth.
+# Defaults: docs/README.md, docs/arch.md, docs/arch/**, docs/adr/*.md, docs/howto/**, docs/reference/**,
+# docs/glossary.md, docs/zmiany.md, docs/roadmapa.md, docs/business*.md, docs/biznes/**, docs/specs/** (legacy).
+docs_allow = []
+
+# Extra words that mark a working file (L3), matched against the words of each path segment, e.g. "brudnopis*".
+# Defaults: notatk*, szkic*, draft*, todo*, dziennik*, wip, scratch, tmp.
+scratch_words = []

@@ -1,0 +1,6 @@
+schema: spec-driven
+
+context: |
+  Specyfikacje po polsku; słowa kluczowe MUST/SHALL i GIVEN/WHEN/THEN/AND po angielsku.
+  Każde wymaganie ma pod nagłówkiem linię `**ID**: <PREFIKS>-NNN`; delta MODIFIED powtarza tę linię.
+  Kod, komunikaty i nazwy w kodzie po angielsku.

@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+/dist/
+*.egg-info/
+# security scan reports (CI)
+.security/
+# maszynownia session working memory (never committed, ADR 0001)
+.masz/tmp/
