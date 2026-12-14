@@ -63,6 +63,20 @@ def test_u5_code_without_plan_acceptance(change: Path, capsys: pytest.CaptureFix
     assert findings(change, capsys, "--base", base) == [("U5", CHANGE, "ERROR")]
 
 
+def test_u5_ignores_code_merged_to_target_after_fork(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: code that landed on the target branch after the fork is blamed on a spec-only change branch."""
+    assert accept(change, capsys, "spec")[0] == 0
+    commit(change)
+    git(change, "checkout", "-q", "-b", "feature")
+    git(change, "checkout", "-q", "master")
+    write_file(change, "src/other.py", "y = 2\n")
+    target = commit(change)
+    git(change, "checkout", "-q", "feature")
+    write_file(change, CHANGE + "stan.md", "# Stan\n")
+    commit(change)
+    assert findings(change, capsys, "--base", target) == []
+
+
 def test_u5_spec_edited_after_acceptance(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the delta is silently changed after the human accepted it."""
     assert accept(change, capsys, "spec")[0] == 0

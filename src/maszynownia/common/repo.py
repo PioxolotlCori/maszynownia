@@ -56,9 +56,14 @@ class Repo:
         return {name for name in out.split("\0") if name}
 
     def changed_since(self, revision: str) -> set[str]:
-        """Files that differ between `revision` and the working tree, untracked ones included."""
+        """Files changed on this branch since it forked from `revision` (merge base), untracked ones included.
+
+        Diffing against the tip of `revision` would count commits that landed on the target branch
+        after the fork as changes of this branch.
+        """
         _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
-        diff = _git(self.root, "diff", "--name-only", "-z", "--no-renames", revision, "--")
+        fork = _git(self.root, "merge-base", revision, "HEAD").strip()
+        diff = _git(self.root, "diff", "--name-only", "-z", "--no-renames", fork, "--")
         untracked = _git(self.root, "ls-files", "-z", "--others", "--exclude-standard")
         return {name for name in (diff + "\0" + untracked).split("\0") if name}
 
