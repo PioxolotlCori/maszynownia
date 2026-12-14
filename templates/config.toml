@@ -10,3 +10,13 @@ docs_allow = []
 # Extra words that mark a working file (L3), matched against the words of each path segment, e.g. "brudnopis*".
 # Defaults: notatk*, szkic*, draft*, todo*, dziennik*, wip, scratch, tmp.
 scratch_words = []
+
+[trace]
+# Code paths (U5: a diff that touches them builds a change, which then needs spec and plan acceptance).
+code = ["src/**"]
+# Test files searched for markers `spec: ABC-123.1` (U2-U4).
+tests = ["tests/**"]
+# "required": without --junit, U4 is UNMEASURED (fails). "optional" only for local runs, never in CI.
+junit = "required"
+# Test definitions, group 1 = test name as in the JUnit report. Default: pytest functions and JS/TS it()/test().
+# test_def = ['^[ \t]*(?:async[ \t]+)?def[ \t]+(test\w*)[ \t]*\(']

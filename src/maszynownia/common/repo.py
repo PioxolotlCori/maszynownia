@@ -55,6 +55,20 @@ class Repo:
         out = _git(self.root, "ls-tree", "-r", "-z", "--name-only", revision, "--", prefix)
         return {name for name in out.split("\0") if name}
 
+    def changed_since(self, revision: str) -> set[str]:
+        """Files that differ between `revision` and the working tree, untracked ones included."""
+        _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+        diff = _git(self.root, "diff", "--name-only", "-z", "--no-renames", revision, "--")
+        untracked = _git(self.root, "ls-files", "-z", "--others", "--exclude-standard")
+        return {name for name in (diff + "\0" + untracked).split("\0") if name}
+
+    def read_at(self, revision: str, path: str) -> str | None:
+        """Content of `path` in `revision`, None when the file is not there (GitError for an unknown revision)."""
+        _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+        if path not in self.files_at(revision, path):
+            return None
+        return _git(self.root, "show", f"{revision}:{path}")
+
     def is_ignored(self, path: str) -> bool:
         """True when `.gitignore` rules ignore `path` (whether or not it is tracked)."""
         try:

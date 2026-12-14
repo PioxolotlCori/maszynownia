@@ -21,6 +21,7 @@ class Finding:
     path: str
     message: str
     status: Status = Status.ERROR
+    key: str = ""  # stable identity inside `path` (e.g. a scenario ID), used by the baseline
 
     def line(self) -> str:
         """Render as `CODE path: message` (UNMEASURED is spelled out so it cannot be mistaken for a pass)."""

@@ -46,3 +46,29 @@ def commit(root: Path) -> str:
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "state")
     return git(root, "rev-parse", "HEAD")
+
+
+# The marker is assembled so that this repository's own tests carry no real marker (U3 runs on them too).
+MARK = "spec" + ":"
+
+
+def spec(*requirements: str) -> str:
+    """A main spec of capability `auth` with the given requirement blocks."""
+    return "# auth Specification\n\n## Purpose\n\nLogin.\n\n## Requirements\n\n" + "\n".join(requirements)
+
+
+def requirement(rid: str | None, name: str, *scenarios: str) -> str:
+    id_line = f"**ID**: {rid}\n\n" if rid else ""
+    body = "".join(f"#### Scenario: {title}\n\n- **WHEN** x\n- **THEN** y\n\n" for title in scenarios)
+    return f"### Requirement: {name}\n\n{id_line}The system MUST do {name}.\n\n{body}"
+
+
+def python_test(name: str, sid: str) -> str:
+    return f'def {name}() -> None:\n    """Defect: x. {MARK} {sid}"""\n    assert True\n'
+
+
+def junit(*cases: tuple[str, str, str]) -> str:
+    """JUnit XML with (classname, name, outcome) cases; outcome is passed, skipped or failed."""
+    body = {"passed": "", "skipped": '<skipped message="s"/>', "failed": '<failure message="f"/>'}
+    rows = "".join(f'<testcase classname="{c}" name="{n}">{body[o]}</testcase>' for c, n, o in cases)
+    return f'<?xml version="1.0"?><testsuites><testsuite name="pytest">{rows}</testsuite></testsuites>'

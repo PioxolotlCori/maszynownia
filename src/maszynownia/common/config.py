@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -36,7 +37,18 @@ DEFAULT_SCRATCH_WORDS = (
     "tmp",
 )
 
-_LAYOUT_KEYS = {"docs_allow", "scratch_words"}
+# A test definition; group 1 is the test name (pytest functions, JS/TS `it(...)` / `test(...)` titles).
+DEFAULT_TEST_DEF = (
+    r"^[ \t]*(?:async[ \t]+)?def[ \t]+(test\w*)[ \t]*\(",
+    r"\b(?:it|test)[ \t]*\([ \t]*['\"`]([^'\"`\n]*)",
+)
+
+JUNIT_MODES = ("required", "optional")
+
+_KEYS = {
+    "layout": {"docs_allow", "scratch_words"},
+    "trace": {"code", "tests", "junit", "test_def"},
+}
 
 
 class ConfigError(Exception):
@@ -50,27 +62,69 @@ class LayoutConfig:
 
 
 @dataclass(frozen=True)
+class TraceConfig:
+    """Where code and tests live, and how strict the JUnit requirement is (rules U1-U6)."""
+
+    code: tuple[str, ...] = ("src/**",)
+    tests: tuple[str, ...] = ("tests/**",)
+    junit: str = "required"
+    test_def: tuple[str, ...] = DEFAULT_TEST_DEF
+
+
+@dataclass(frozen=True)
 class Config:
     layout: LayoutConfig = field(default_factory=LayoutConfig)
+    trace: TraceConfig = field(default_factory=TraceConfig)
 
 
-def _strings(table: dict[str, object], key: str) -> tuple[str, ...]:
-    value = table.get(key, [])
+def _strings(table: dict[str, object], name: str, key: str) -> tuple[str, ...] | None:
+    if key not in table:
+        return None
+    value = table[key]
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
-        raise ConfigError(f"[layout] {key} must be a list of strings")
+        raise ConfigError(f"[{name}] {key} must be a list of strings")
     return tuple(str(item) for item in value)
 
 
-def _layout(raw: dict[str, object]) -> LayoutConfig:
-    table = raw.get("layout", {})
+def _table(raw: dict[str, object], name: str) -> dict[str, object]:
+    table = raw.get(name, {})
     if not isinstance(table, dict):
-        raise ConfigError("[layout] must be a table")
-    unknown = sorted(set(table) - _LAYOUT_KEYS)
+        raise ConfigError(f"[{name}] must be a table")
+    unknown = sorted(set(table) - _KEYS[name])
     if unknown:
-        raise ConfigError(f"unknown [layout] keys: {', '.join(unknown)}")
+        raise ConfigError(f"unknown [{name}] keys: {', '.join(unknown)}")
+    return table
+
+
+def _layout(raw: dict[str, object]) -> LayoutConfig:
+    table = _table(raw, "layout")
     return LayoutConfig(
-        docs_allow=DEFAULT_DOCS_ALLOW + _strings(table, "docs_allow"),
-        scratch_words=DEFAULT_SCRATCH_WORDS + _strings(table, "scratch_words"),
+        docs_allow=DEFAULT_DOCS_ALLOW + (_strings(table, "layout", "docs_allow") or ()),
+        scratch_words=DEFAULT_SCRATCH_WORDS + (_strings(table, "layout", "scratch_words") or ()),
+    )
+
+
+def _trace(raw: dict[str, object]) -> TraceConfig:
+    table = _table(raw, "trace")
+    default = TraceConfig()
+    junit = table.get("junit", default.junit)
+    if junit not in JUNIT_MODES:
+        raise ConfigError(f"[trace] junit must be one of {', '.join(JUNIT_MODES)}")
+    test_def = _strings(table, "trace", "test_def")
+    for pattern in test_def or ():
+        try:
+            compiled = re.compile(pattern)
+        except re.error as exc:
+            raise ConfigError(f"[trace] test_def {pattern!r}: {exc}") from exc
+        if compiled.groups < 1:
+            raise ConfigError(f"[trace] test_def {pattern!r} needs a group capturing the test name")
+    code = _strings(table, "trace", "code")
+    tests = _strings(table, "trace", "tests")
+    return TraceConfig(
+        code=default.code if code is None else code,
+        tests=default.tests if tests is None else tests,
+        junit=str(junit),
+        test_def=test_def or default.test_def,
     )
 
 
@@ -83,4 +137,7 @@ def load_config(root: Path) -> Config:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise ConfigError(str(exc)) from exc
-    return Config(layout=_layout(raw))
+    unknown = sorted(set(raw) - set(_KEYS))
+    if unknown:
+        raise ConfigError(f"unknown tables: {', '.join(unknown)}")
+    return Config(layout=_layout(raw), trace=_trace(raw))

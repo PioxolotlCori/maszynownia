@@ -1,0 +1,130 @@
+"""The `masz` subcommands; each returns the process exit code."""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import json
+import sys
+from pathlib import Path
+
+from maszynownia.cli.report import report
+from maszynownia.common import (
+    CONFIG_PATH,
+    Config,
+    ConfigError,
+    Finding,
+    GitError,
+    Repo,
+    RuleResult,
+    Status,
+    load_config,
+    open_repo,
+)
+from maszynownia.layout import run_layout_rules
+from maszynownia.trace import (
+    AcceptanceError,
+    accept,
+    load_cases,
+    pre_tool_use,
+    render_status,
+    run_trace_rules,
+    status,
+    withdraw,
+    write_baseline,
+)
+
+
+class SetupError(Exception):
+    """The repository or its config cannot be read; carries the L0 result."""
+
+    def __init__(self, result: RuleResult) -> None:
+        super().__init__(result.title)
+        self.result = result
+
+
+def _open(root: Path) -> tuple[Repo, Config]:
+    try:
+        repo = open_repo(root)
+    except GitError as exc:
+        finding = Finding("L0", str(root), f"not a git work tree, nothing measured: {exc}", Status.UNMEASURED)
+        raise SetupError(RuleResult("L0", "repository readable", [finding])) from exc
+    try:
+        return repo, load_config(repo.root)
+    except ConfigError as exc:
+        raise SetupError(RuleResult("L0", "config valid", [Finding("L0", CONFIG_PATH, str(exc))])) from exc
+
+
+def check(args: argparse.Namespace) -> int:
+    """Exit 1 on any error or unmeasured rule (not measured never means passed)."""
+    try:
+        repo, config = _open(args.root)
+    except SetupError as exc:
+        results = [exc.result]
+    else:
+        results = run_layout_rules(repo, config.layout, args.base)
+        results += run_trace_rules(repo, config.trace, args.base, args.junit)
+    report(results, args.json)
+    return 0 if all(result.passed for result in results) else 1
+
+
+def _fail(exc: SetupError) -> int:
+    for finding in exc.result.findings:
+        print(finding.line(), file=sys.stderr)
+    return 1
+
+
+def baseline(args: argparse.Namespace) -> int:
+    try:
+        repo, config = _open(args.root)
+    except SetupError as exc:
+        return _fail(exc)
+    count = write_baseline(repo, config.trace)
+    print(f"masz baseline: {count} entries written to .masz/baseline.json (it may only shrink from now on)")
+    return 0
+
+
+def akceptuj(args: argparse.Namespace) -> int:
+    try:
+        repo, _ = _open(args.root)
+    except SetupError as exc:
+        return _fail(exc)
+    try:
+        if args.wycofaj:
+            print(withdraw(repo, args.change, args.etap))
+        elif not args.kto or not args.dowod:
+            print("masz akceptuj: --kto and --dowod are required", file=sys.stderr)
+            return 2
+        else:
+            print(accept(repo, args.change, args.etap, args.kto, args.dowod))
+    except AcceptanceError as exc:
+        print(f"masz akceptuj: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def stan(args: argparse.Namespace) -> int:
+    try:
+        repo, config = _open(args.root)
+    except SetupError as exc:
+        return _fail(exc)
+    cases, problem = load_cases(args.junit, config.trace) if args.junit else (None, None)
+    if problem is not None:
+        print(f"masz stan: {problem}", file=sys.stderr)
+        return 1
+    state = status(repo, config.trace, cases)
+    print(json.dumps(dataclasses.asdict(state), indent=2, ensure_ascii=False) if args.json else render_status(state))
+    return 0
+
+
+def hook(args: argparse.Namespace) -> int:
+    """Claude Code PreToolUse protocol: JSON on stdin; a deny decision on stdout, nothing to allow."""
+    try:
+        payload = json.loads(sys.stdin.read())
+        reason = pre_tool_use(payload) if isinstance(payload, dict) else "hook input is not a JSON object"
+    except json.JSONDecodeError as exc:
+        reason = f"hook input is not JSON ({exc}); refusing because nothing could be checked"
+    if reason is not None:
+        decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
+        print(json.dumps({"hookSpecificOutput": decision}, ensure_ascii=False))
+    return 0

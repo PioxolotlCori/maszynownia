@@ -3,6 +3,9 @@
   "owner": {
     "name": "Piotr Maszlanka"
   },
+  "metadata": {
+    "description": "Portable SDLC kit: the maszynownia plugin from its own repository"
+  },
   "plugins": [
     {
       "name": "maszynownia",

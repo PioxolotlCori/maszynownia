@@ -4,15 +4,17 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz check L0-L6
+enforced-by: masz check L0-L6, U0-U6
 ---
 
-# ADR 0002: Reguły układu w `masz check`
+# ADR 0002: Reguły `masz check` - układ (L) i śledzenie ustaleń (U)
 
 ## Context and Problem Statement
 
-Układ z [ADR 0001](0001-uklad-katalogow.md) jest wart tyle, ile jego automatyczne sprawdzenie. Jakie reguły
-sprawdza `masz check` w etapie E0, jak raportuje wynik i co robi, gdy czegoś nie da się zmierzyć?
+Układ z [ADR 0001](0001-uklad-katalogow.md) i ślad wymaganie -> scenariusz -> test -> wynik
+([ADR 0005](0005-identyfikatory-i-znacznik-w-tescie.md), [ADR 0006](0006-akceptacja.md)) są warte tyle, ile ich
+automatyczne sprawdzenie. Jakie reguły sprawdza `masz check`, jak raportuje wynik i co robi, gdy czegoś nie da się
+zmierzyć?
 
 ## Decision Drivers
 
@@ -28,7 +30,7 @@ sprawdza `masz check` w etapie E0, jak raportuje wynik i co robi, gdy czegoś ni
 
 ## Decision Outcome
 
-Wybrana opcja: L0-L6, `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
+Wybrana opcja: L0-L6 (E0) i U0-U6 (E1), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
@@ -50,27 +52,44 @@ Doprecyzowania względem pierwszej propozycji:
   `design.md`: OpenSpec czyta w `specs/` wyłącznie pliki `spec.md` (inne pomija bez ostrzeżenia), a `design.md`
   jest w nim artefaktem zmiany ([ADR 0004](0004-format-specyfikacji.md)).
 
+Reguły śledzenia ustaleń (E1; konfiguracja w `[trace]` w `.masz/config.toml`):
+
+| Kod | Chroni przed | Mierzone |
+| --- | --- | --- |
+| U0 | długiem, który rośnie albo udaje, że jest | `.masz/baseline.json`: poprawny format, tylko U2/U3, brak nieaktualnych wpisów, brak nowych wpisów względem pliku w `--base` (niepusty plik bez `--base`: `UNMEASURED`) |
+| U1 | specyfikacją bez identyfikatorów i literówkami w formacie | w `openspec/specs/**/spec.md` i deltach otwartych zmian (`ADDED`, `MODIFIED`): dokładnie jedna linia `**ID**: PREFIKS-NNN` na wymaganie, ID unikalne, scenariusze `ID.n` należące do swojego wymagania i unikalne; `MODIFIED` powtarza ID wymagania z głównej specyfikacji (ADR 0004); dwie otwarte zmiany nie dodają tego samego ID |
+| U2 | ustaleniem bez testu | każdy scenariusz z `openspec/specs/` ma znacznik `spec: ID` w plikach `[trace] tests` |
+| U3 | testem osieroconym po usunięciu lub zmianie wymagania | każdy znacznik wskazuje scenariusz z głównej specyfikacji albo z delty otwartej zmiany |
+| U4 | testem, który istnieje, ale nie działa albo jest wyłączony | test ze znacznikiem w raporcie `--junit` jako zaliczony (nie pominięty, nie oblany, nie brakujący); bez `--junit`: `UNMEASURED`, chyba że `[trace] junit = "optional"` (tylko lokalnie); nieczytelny raport: `UNMEASURED` |
+| U5 | budową przed akceptacją i cichą zmianą specyfikacji lub planu po akceptacji | sumy z `akceptacja.yaml` wobec plików zmiany; diff `--base` z kodem (`[trace] code`), który dotyka katalogu zmiany, wymaga wpisów `spec` i `plan` (ADR 0006); otwarte zmiany bez `--base`: `UNMEASURED` |
+| U6 | wymaganiem zgubionym między specyfikacją a planem i zamknięciem niedokończonej zmiany | każdy scenariusz z delty występuje w linii zadania `tasks.md` (gdy `tasks.md` istnieje); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) nie ma otwartych zadań |
+
 Wyjście: linia `KOD ścieżka: opis` na każde znalezisko (`UNMEASURED` wypisane w opisie), potem podsumowanie
 `masz check: P/N rules passed, E errors, U unmeasured`. `--json` daje to samo maszynowo (`ok`, `summary`, `rules`).
 Kod wyjścia 1 przy każdym błędzie lub `UNMEASURED`, inaczej 0.
 
-### Dług początkowy (E1)
+### Dług początkowy
 
-Repo, które wchodzi pod reguły z istniejącymi naruszeniami, zapisuje je w pliku bazowym `.masz/baseline.json`
-(kod reguły + ścieżka). `masz check` nie zgłasza znalezisk z pliku bazowego, ale zgłasza błąd, gdy plik bazowy
-rośnie względem `--base` (nowy wpis) albo zawiera wpis, którego naruszenie już nie występuje (trzeba go usunąć).
-Plik może więc tylko maleć. `UNMEASURED` nie może trafić do pliku bazowego. Implementacja w E1.
+Repo, które wchodzi pod reguły z istniejącymi naruszeniami U2 lub U3, zapisuje je w pliku bazowym
+`.masz/baseline.json` (`masz baseline --write`): lista wpisów `{"code", "path", "key"}`, gdzie `key` to identyfikator
+scenariusza. `masz check` nie zgłasza znalezisk z pliku bazowego, ale U0 zgłasza błąd, gdy plik bazowy rośnie
+względem `--base` (nowy wpis) albo zawiera wpis, którego naruszenie już nie występuje (trzeba go usunąć). Plik może
+więc tylko maleć. Inne reguły i `UNMEASURED` nie mogą trafić do pliku bazowego.
+
+Pierwsze dodanie pliku (w `--base` go nie ma) jest wejściem pod reguły i nie jest wzrostem. Usunięcie pliku
+w jednym PR i dodanie większego w następnym obchodzi tę zasadę; taki PR zmienia dług i wymaga przeglądu człowieka.
 
 ### Consequences
 
-- Dobre, bo brak `--base` w CI od razu widać jako czerwony wynik, a nie cichy brak sprawdzenia.
+- Dobre, bo brak `--base` albo `--junit` w CI od razu widać jako czerwony wynik, a nie cichy brak sprawdzenia.
 - Dobre, bo każdą regułę pokrywa test, który pokazuje, że łapie naruszenie.
-- Złe, bo lokalne uruchomienie w repo z `docs/specs/` wymaga podania `--base`.
+- Złe, bo lokalne uruchomienie w repo z `docs/specs/`, otwartymi zmianami albo niepustym długiem wymaga `--base`.
 
 ### Confirmation
 
-Testy w `tests/test_check.py`: każda reguła ma test łapiący naruszenie, a `UNMEASURED` ma test, że oblewa.
-Repo maszynowni sprawdza samo siebie w CI (`uv run masz check`).
+Testy w `tests/test_check.py` (L0-L6), `tests/test_trace.py` (U1-U4, U6) i `tests/test_acceptance.py` (U0, U5):
+każda reguła ma test łapiący naruszenie, a `UNMEASURED` ma test, że oblewa. Repo maszynowni sprawdza samo siebie
+w CI (`uv run masz check`).
 
 ## Pros and Cons of the Options
 

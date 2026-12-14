@@ -37,13 +37,31 @@ claude plugin install maszynownia@maszynownia
 ```
 
 W repo docelowym skopiuj [templates/config.toml](templates/config.toml) do `.masz/config.toml` i dopisz
-`.masz/tmp/` do `.gitignore`.
+`.masz/tmp/` do `.gitignore`. Haki pluginu potrzebują `uv` (Pythona >= 3.13 dobiera sam); `masz akceptuj`
+człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`uv tool install git+...@<sha>`).
 
-## `masz check`
+## `masz`
 
-Sprawdza reguły układu L1-L6 ([ADR 0002](docs/adr/0002-reguly-masz-check.md)). Wypisuje linie `KOD ścieżka: opis`
-i podsumowanie; `--json` daje wynik maszynowy, `--base <ref>` włącza reguły o nowych plikach. Kod wyjścia 1 przy
-każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono” nigdy nie znaczy „zaliczono”.
+- `masz check [--base <ref>] [--junit <raport.xml>]` - reguły układu L0-L6 i śledzenia ustaleń U0-U6
+  ([ADR 0002](docs/adr/0002-reguly-masz-check.md)). Wypisuje linie `KOD ścieżka: opis` i podsumowanie; `--json`
+  daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
+  nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów.
+- `masz akceptuj <zmiana> --etap spec|plan --kto <imię> --dowod <link/cytat> [--wycofaj]` - akceptacja człowieka
+  z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
+- `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
+  zmiany i ich etap.
+- `masz baseline --write` - zapisuje istniejące naruszenia U2/U3 jako dług początkowy, który może tylko maleć.
+
+Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md)).
+
+## Plugin
+
+- Komendy: `/maszynownia:zmiana` (wywiad, propozycja, delta), `/maszynownia:plan` (design i zadania),
+  `/maszynownia:buduj` (zadanie po zadaniu), `/maszynownia:zamknij` (archiwizacja i PR).
+- Agentki: `wykonawczyni`, `weryfikatorka-zgodnosci`, `recenzentka-jakosci`.
+- Haki: H1 (agent nie uruchomi `masz akceptuj`), H2 (agent nie zmieni zaakceptowanego pliku); logika w
+  `masz hook pre-tool-use`.
+- Paczki językowe: [packs/python](packs/python/wzorce.md).
 
 ## Rozwój
 

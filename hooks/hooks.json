@@ -1,0 +1,16 @@
+{
+  "description": "maszynownia: H1 the agent cannot accept its own spec or plan, H2 accepted files cannot be edited",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv run --quiet --no-project --python \">=3.13\" \"${CLAUDE_PLUGIN_ROOT}/hooks/pre_tool_use.py\" || { echo 'maszynownia hook could not run (needs uv and Python >= 3.13); refusing the call' >&2; exit 2; }"
+          }
+        ]
+      }
+    ]
+  }
+}

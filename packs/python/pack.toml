@@ -1,0 +1,18 @@
+# Language pack: Python (pytest with a JUnit report, ruff, mypy). No mutation testing yet.
+# The core knows no language: copy the [trace] table into .masz/config.toml when the repo differs from the defaults.
+
+[pack]
+name = "python"
+extensions = [".py"]
+
+[trace]
+tests = ["tests/**"]
+# A test definition; group 1 = the name pytest puts into the JUnit `name` attribute.
+test_def = ['^[ \t]*(?:async[ \t]+)?def[ \t]+(test\w*)[ \t]*\(']
+
+[commands]
+test = "uv run pytest -q --junitxml=.masz/tmp/junit.xml"
+lint = "uv run ruff check ."
+format = "uv run ruff format --check ."
+types = "uv run mypy"
+check = "masz check --base origin/master --junit .masz/tmp/junit.xml"

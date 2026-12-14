@@ -8,6 +8,8 @@ zamknięciu.
 | Nr | Decyzja | Status |
 | --- | --- | --- |
 | [0001](0001-uklad-katalogow.md) | Układ katalogów - docs/, openspec/, .masz/ | accepted |
-| [0002](0002-reguly-masz-check.md) | Reguły układu w `masz check` | accepted |
+| [0002](0002-reguly-masz-check.md) | Reguły `masz check` - układ (L) i śledzenie ustaleń (U) | accepted |
 | [0003](0003-przenosnosc.md) | Przenośność - rdzeń CLI i markdown, plugin jako nakładka | accepted |
 | [0004](0004-format-specyfikacji.md) | Format specyfikacji - OpenSpec z linią `**ID**:` i treścią po polsku | accepted |
+| [0005](0005-identyfikatory-i-znacznik-w-tescie.md) | Identyfikatory scenariuszy i znacznik `spec:` w teście | accepted |
+| [0006](0006-akceptacja.md) | Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2 | accepted |

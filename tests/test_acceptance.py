@@ -1,0 +1,145 @@
+"""U5 acceptance, `masz akceptuj`, the U0 baseline and the agent hooks H1/H2."""
+
+from __future__ import annotations
+
+import io
+import json
+from collections.abc import Mapping
+from pathlib import Path
+
+import pytest
+from conftest import commit, git, requirement, spec, write_file
+
+from maszynownia.cli import main
+
+CHANGE = "openspec/changes/logout/"
+DELTA = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
+
+
+def run(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:
+    code = main([*args, "--root", str(root)])
+    out = capsys.readouterr()
+    return code, out.out + out.err
+
+
+def findings(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> list[tuple[str, str, str]]:
+    code, out = run(root, capsys, "check", "--json", *args)
+    payload = json.loads(out)
+    assert (code == 0) == payload["ok"]
+    return [(rule["code"], f["path"], f["status"]) for rule in payload["rules"] for f in rule["findings"]]
+
+
+@pytest.fixture
+def change(repo: Path) -> Path:
+    """A change with proposal, delta, design and tasks, committed (nothing accepted yet)."""
+    write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
+    write_file(repo, CHANGE + "proposal.md", "# Logout\n")
+    write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
+    write_file(repo, CHANGE + "design.md", "# Design\n")
+    write_file(repo, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n")
+    commit(repo)
+    return repo
+
+
+def accept(root: Path, capsys: pytest.CaptureFixture[str], stage: str) -> tuple[int, str]:
+    return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", "Owner", "--dowod", "chat 2026-12-14")
+
+
+def test_accepted_change_with_code_passes(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a properly accepted change is still red, so the acceptance flow cannot be followed at all."""
+    base = git(change, "rev-parse", "HEAD")
+    assert accept(change, capsys, "spec")[0] == 0
+    assert accept(change, capsys, "plan")[0] == 0
+    write_file(change, "src/app.py", "x = 1\n")
+    write_file(change, CHANGE + "tasks.md", "- [x] 1.1 Logout endpoint (AUTH-002.1)\n")  # ticking is progress
+    assert findings(change, capsys, "--base", base) == []
+
+
+def test_u5_code_without_plan_acceptance(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: code is built for a change whose plan nobody accepted."""
+    base = git(change, "rev-parse", "HEAD")
+    assert accept(change, capsys, "spec")[0] == 0
+    write_file(change, "src/app.py", "x = 1\n")
+    assert findings(change, capsys, "--base", base) == [("U5", CHANGE, "ERROR")]
+
+
+def test_u5_spec_edited_after_acceptance(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the delta is silently changed after the human accepted it."""
+    assert accept(change, capsys, "spec")[0] == 0
+    write_file(change, CHANGE + "specs/auth/spec.md", DELTA.replace("MUST", "MUST quietly"))
+    base = commit(change)
+    assert findings(change, capsys, "--base", base) == [("U5", CHANGE + "specs/auth/spec.md", "ERROR")]
+
+
+def test_u5_without_base_is_unmeasured(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: with no --base the code check cannot run and the change silently passes."""
+    assert findings(change, capsys) == [("U5", "openspec/changes/", "UNMEASURED")]
+
+
+def test_plan_acceptance_needs_accepted_spec(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a plan is accepted on top of a spec nobody accepted."""
+    code, out = accept(change, capsys, "plan")
+    assert code == 1
+    assert "not accepted yet" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the baseline accepts new debt (it must only shrink) or keeps entries that are already fixed."""
+    write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
+    write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login", "AUTH-001.1 Good")))
+    assert run(repo, capsys, "baseline", "--write")[0] == 0
+    base = commit(repo)
+    assert findings(repo, capsys, "--base", base) == []
+    write_file(
+        repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login", "AUTH-001.1 Good", "AUTH-001.2 Bad"))
+    )
+    assert run(repo, capsys, "baseline", "--write")[0] == 0
+    assert findings(repo, capsys, "--base", base) == [("U0", ".masz/baseline.json", "ERROR")]
+    write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login")))
+    assert ("U0", ".masz/baseline.json", "ERROR") in findings(repo, capsys, "--base", base)
+
+
+def hook(
+    payload: Mapping[str, object], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> str | None:
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
+    assert main(["hook", "pre-tool-use"]) == 0
+    out = capsys.readouterr().out
+    if not out:
+        return None
+    decision = json.loads(out)["hookSpecificOutput"]
+    assert decision["permissionDecision"] == "deny"
+    return str(decision["permissionDecisionReason"])
+
+
+def test_h1_agent_cannot_accept(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: the agent accepts its own spec or plan, so the human gate is gone."""
+    for command in (
+        "masz akceptuj logout --etap spec --kto x --dowod y",
+        "uvx --from git+https://x masz akceptuj a --etap plan",
+    ):
+        reason = hook(
+            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch
+        )
+        assert reason is not None and reason.startswith("H1")
+    allowed = {"tool_name": "Bash", "tool_input": {"command": "masz check --base origin/master"}, "cwd": str(tmp_path)}
+    assert hook(allowed, capsys, monkeypatch) is None
+
+
+def test_h2_blocks_edit_of_accepted_file(
+    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: the agent rewrites an accepted delta (or the acceptance file) instead of asking for a new acceptance."""
+    assert accept(change, capsys, "spec")[0] == 0
+    assert accept(change, capsys, "plan")[0] == 0
+    delta = str(change / CHANGE / "specs/auth/spec.md")
+    edit = {"file_path": delta, "old_string": "MUST", "new_string": "MAY"}
+    reason = hook({"tool_name": "Edit", "tool_input": edit, "cwd": str(change)}, capsys, monkeypatch)
+    assert reason is not None and reason.startswith("H2")
+    fake = {"file_path": str(change / CHANGE / "akceptacja.yaml"), "content": ""}
+    assert hook({"tool_name": "Write", "tool_input": fake, "cwd": str(change)}, capsys, monkeypatch) is not None
+    tick = {"file_path": str(change / CHANGE / "tasks.md"), "old_string": "- [ ]", "new_string": "- [x]"}
+    assert hook({"tool_name": "Edit", "tool_input": tick, "cwd": str(change)}, capsys, monkeypatch) is None

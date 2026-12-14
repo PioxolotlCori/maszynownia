@@ -61,7 +61,7 @@ def test_l3_rejects_working_notes(repo: Path, capsys: pytest.CaptureFixture[str]
     write_file(repo, "docs/howto/szkic-instalacji.md")
     write_file(repo, "openspec/TODO.md")
     write_file(repo, "openspec/changes/add-x/notatki.md")  # allowed: change-scoped working state
-    code, found = check(repo, capsys)
+    code, found = check(repo, capsys, "--base", "HEAD")
     assert code == 1
     assert found == [("L3", "docs/howto/szkic-instalacji.md", "ERROR"), ("L3", "openspec/TODO.md", "ERROR")]
 
