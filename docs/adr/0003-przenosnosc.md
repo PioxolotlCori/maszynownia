@@ -36,7 +36,11 @@ wszystkie narzędzia i CI.
   Python >= 3.13, zero zależności runtime (TOML przez `tomllib`, git przez `subprocess`).
 - Skille, komendy i role to pliki markdown w repo (od E1); każde narzędzie czyta je przez własny mechanizm.
 - Plugin Claude Code to `.claude-plugin/plugin.json` i `.claude-plugin/marketplace.json` (`"source": "./"`),
-  bez własnej logiki. Hak agenta wywołuje `masz check`, tak samo jak krok `masz` w CI.
+  bez własnej logiki. Hak agenta wywołuje `masz`, tak samo jak krok `masz` w CI. `bin/masz` uruchamia `masz`
+  ze źródeł pluginu (Claude Code dodaje `bin/` pluginu do PATH powłoki agenta); inne narzędzia używają `uvx`.
+- Komendy, które rozmawiają z człowiekiem (`zmiana`, `plan`, `zamknij`), prowadzi główna sesja; agentki są tylko
+  tam, gdzie potrzebny jest świeży kontekst bez rozmowy (wykonanie zadania, weryfikacja, przegląd). Mniej ról =
+  mniej plików do przeniesienia do kolejnych narzędzi.
 - opencode i podobne: nakładka później, na tych samych plikach markdown i tym samym `masz`.
 
 ### Consequences

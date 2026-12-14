@@ -50,8 +50,8 @@ Reguły towarzyszące:
   obowiązywać dłużej niż zmiana, przy jej zamknięciu przechodzi do `docs/adr/` jako nowy ADR.
 - **Pamięć robocza.** Stan potrzebny tylko w bieżącej sesji leży w `.masz/tmp/`. Stan, który ma przetrwać sesję
   lub nowy klon, leży w `openspec/changes/<id>/stan.md` i znika razem z archiwizacją zmiany.
-- **Role w pluginie.** Role (analityk, programista, tester i pozostałe) są ogólne i żyją w pluginie; repo ich nie
-  kopiuje, a w `.masz/rules/` trzyma tylko lokalne wyjątki.
+- **Role w pluginie.** Komendy i agentki (wykonawczyni, weryfikatorka, recenzentka) są ogólne i żyją w pluginie;
+  repo ich nie kopiuje, a w `.masz/rules/` trzyma tylko lokalne wyjątki.
 - **Migracja.** Stare `docs/specs/NNN-*` jednorazowo przechodzą do `openspec/changes/archive/` (narzędzie w E1).
 
 ### Consequences

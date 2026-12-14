@@ -35,6 +35,7 @@ def _parser() -> argparse.ArgumentParser:
     check = sub.add_parser("check", help="check the repository against the maszynownia rules")
     check.add_argument("--base", help="git revision to diff against (rules about new files and code need it)")
     check.add_argument("--json", action="store_true", help="machine-readable output")
+    check.add_argument("--local", action="store_true", help='local run: as [trace] junit = "optional" (never in CI)')
     _junit(check)
     _root(check)
     check.set_defaults(run=commands.check)

@@ -70,6 +70,15 @@ def test_u1_modified_delta_keeping_id_passes(traced: Path, capsys: pytest.Captur
     assert check(traced, capsys, "--base", "HEAD", *junit_arg(traced)) == (0, [])
 
 
+def test_u1_prefix_belongs_to_one_capability(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a new capability reuses another capability's ID prefix, so `AUTH-002` no longer says where it lives."""
+    delta = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Invoice", "AUTH-002.1 Invoice is sent")
+    write_file(traced, "openspec/changes/add-billing/specs/billing/spec.md", delta)
+    code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
+    assert code == 1
+    assert found == [("U1", "openspec/changes/add-billing/specs/billing/spec.md", "ERROR")]
+
+
 def test_u2_scenario_without_test(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: an agreed scenario has no test, so nothing proves the behaviour holds."""
     write_file(traced, "tests/test_auth.py", python_test("test_good", "AUTH-001.1"))
@@ -99,10 +108,13 @@ def test_u4_without_junit_is_unmeasured(traced: Path, capsys: pytest.CaptureFixt
     assert check(traced, capsys, "--base", "HEAD") == (1, [("U4", "--junit", "UNMEASURED")])
 
 
-def test_u4_optional_junit_for_local_runs(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: the local mode switch is ignored, so every local run without a report is red."""
-    write_file(traced, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    assert check(traced, capsys, "--base", "HEAD") == (0, [])
+@pytest.mark.parametrize("switch", ["config", "flag"])
+def test_u4_optional_junit_for_local_runs(traced: Path, capsys: pytest.CaptureFixture[str], switch: str) -> None:
+    """Defect: the local mode switch (config or --local) is ignored, so every local run without a report is red."""
+    if switch == "config":
+        write_file(traced, ".masz/config.toml", '[trace]\njunit = "optional"\n')
+    args = ("--local",) if switch == "flag" else ()
+    assert check(traced, capsys, "--base", "HEAD", *args) == (0, [])
 
 
 def test_u4_broken_junit_is_unmeasured(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:

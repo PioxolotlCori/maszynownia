@@ -1,26 +1,48 @@
 ---
-description: Wywiad o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami; kończy prośbą o akceptację
-argument-hint: <opis zmiany>
+description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md, delta specyfikacji OpenSpec z identyfikatorami i stan.md; kończy prośbą o akceptację
+argument-hint: <opis zmiany albo ścieżka do briefu>
 ---
 
 # Zmiana: wywiad, propozycja, delta
 
 Zmiana do opisania: $ARGUMENTS
 
+Komendę prowadzi główna sesja sama, bez agentki: wywiad to rozmowa z człowiekiem, a podagent nie rozmawia
+z człowiekiem.
+
+`masz` to polecenie z pluginu (Claude Code dodaje `bin/` pluginu do PATH powłoki agenta); bez niego
+`uvx --from git+https://github.com/PioxolotlHermes/maszynownia@<sha> masz` z tym samym sha co w CI repo.
+
 1. Przeczytaj `openspec/config.yaml`, `.masz/config.toml`, specyfikacje dotkniętych zdolności w `openspec/specs/` i ADR
-   w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory.
-2. Wywiad: pytaj po jednym pytaniu, z rekomendowaną odpowiedzią, aż wiesz, co się zmienia i jak to sprawdzić.
-   Zakończ podsumowaniem w 6 liniach: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko, jak sprawdzimy.
-   Poczekaj na potwierdzenie podsumowania.
-3. Utwórz `openspec/changes/<id>/` (id: krótki slug po angielsku, np. `add-logout`):
-   - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, klasa zmiany,
-     poza zakresem (z powodem), pytania otwarte z polem „co blokuje”.
+   w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory (a z nich prefiksy).
+2. Ustalenie zakresu. Jeśli argument to brief albo zlecenie (tekst lub plik), najpierw wypisz z niego odpowiedzi na
+   pytania wywiadu: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko (wyzwalacze klasy), jak sprawdzimy.
+   - Pytania, na które brief odpowiada, pomiń; odpowiedzi zapisz jako założenia w `proposal.md` (sekcja
+     „Założenia z briefu”, każde ze źródłem: cytat albo miejsce w briefie).
+   - O resztę pytaj po jednym pytaniu, z rekomendowaną odpowiedzią. Jeśli człowiek nie jest dostępny albo nie zna
+     odpowiedzi, pytanie idzie do tabeli „Pytania otwarte” z rekomendacją i polem „co blokuje” (ID wymagania).
+   - Zakończ podsumowaniem w 6 liniach: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko, jak sprawdzimy.
+     W trybie interaktywnym poczekaj na potwierdzenie; w trybie z briefu idź dalej, a potwierdzeniem jest akceptacja
+     w kroku 6.
+3. Klasa ryzyka wg ADR 0007 maszynowni (`${CLAUDE_PLUGIN_ROOT}/docs/adr/0007-klasy-ryzyka.md`): sprawdź
+   wyzwalacze K2 i K3 (sekrety, sieć, uprawnienia, dane użytkownika, migracje, CI i wdrożenie).
+   Zmiana bez zmiany zachowania (K1) nie potrzebuje tej komendy - powiedz to i skończ.
+4. Utwórz `openspec/changes/<id>/` (id: krótki slug po angielsku, np. `add-logout`):
+   - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, założenia z briefu
+     (jeśli były), „Klasa zmiany” (klasa, spełnione wyzwalacze, co podniosłoby klasę), poza zakresem (z powodem),
+     „Pytania otwarte” jako tabela `| Pytanie | Rekomendacja | Co blokuje |`.
    - `specs/<zdolność>/spec.md`: wyłącznie delta (`## ADDED|MODIFIED|REMOVED Requirements`). Każde wymaganie ma pod
      nagłówkiem linię `**ID**: PREFIKS-NNN` (nowe: następny wolny numer; `MODIFIED` powtarza dotychczasowy ID i cały
      blok ze scenariuszami). Treść z `MUST`/`SHALL`, scenariusze `#### Scenario: PREFIKS-NNN.n Nazwa` z krokami
-     `**GIVEN**`/`**WHEN**`/`**THEN**`. Przypadki brzegowe to osobne scenariusze.
-4. Sprawdź: `masz check --base origin/master` (U1 musi być zielone) oraz `openspec validate <id> --strict`, jeśli
-   OpenSpec CLI jest dostępne.
-5. Zakończ prośbą o akceptację i podaj gotowe polecenie dla człowieka:
+     `**GIVEN**`/`**WHEN**`/`**THEN**`. Przypadki brzegowe to osobne scenariusze. Testów jeszcze nie ma: powiązanie
+     scenariusz -> test powstaje w budowie jako znacznik `spec: ID` w teście.
+   - Prefiks nowej zdolności: 3 wielkie litery od jej nazwy (np. `repo-specs` -> `RSP`), nieużywane przez żadną inną
+     zdolność w `openspec/specs/` ani w otwartych zmianach (`masz stan`); istniejąca zdolność zachowuje swój prefiks.
+     `masz check` (U1) odrzuca prefiks dwóch zdolności.
+   - `stan.md` z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md` (katalog pluginu): etap propozycji,
+     klasa, zajęte ID i prefiks, następny krok.
+5. Sprawdź: `masz check --base origin/master --local` (U1 musi być zielone; `--local` pomija U4 bez raportu JUnit,
+   nigdy w CI) oraz `openspec validate <id> --strict`, jeśli OpenSpec CLI jest dostępne.
+6. Zakończ prośbą o akceptację i podaj gotowe polecenie dla człowieka:
    `!masz akceptuj <id> --etap spec --kto <imię> --dowod "<link albo cytat zgody>"`.
-   Nie uruchamiaj go sama: akceptuje człowiek (hak H1 odmówi).
+   Nie uruchamiaj go sama: akceptuje człowiek (hak H1 odmówi). Wypisz pytania otwarte, które blokują akceptację.

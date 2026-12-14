@@ -62,6 +62,8 @@ def check(args: argparse.Namespace) -> int:
     except SetupError as exc:
         results = [exc.result]
     else:
+        if args.local:
+            config = dataclasses.replace(config, trace=dataclasses.replace(config.trace, junit="optional"))
         results = run_layout_rules(repo, config.layout, args.base)
         results += run_trace_rules(repo, config.trace, args.base, args.junit)
     report(results, args.json)

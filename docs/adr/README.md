@@ -13,3 +13,4 @@ zamknięciu.
 | [0004](0004-format-specyfikacji.md) | Format specyfikacji - OpenSpec z linią `**ID**:` i treścią po polsku | accepted |
 | [0005](0005-identyfikatory-i-znacznik-w-tescie.md) | Identyfikatory scenariuszy i znacznik `spec:` w teście | accepted |
 | [0006](0006-akceptacja.md) | Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2 | accepted |
+| [0007](0007-klasy-ryzyka.md) | Klasy ryzyka zmiany K1-K3 | accepted |

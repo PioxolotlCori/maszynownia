@@ -1,6 +1,22 @@
+# openspec/config.yaml of a repo that uses maszynownia (copy of templates/openspec/config.yaml); OpenSpec reads it,
+# `masz` does not. Add a project description at the top of `context`.
 schema: spec-driven
 
 context: |
   Specyfikacje po polsku; słowa kluczowe MUST/SHALL i GIVEN/WHEN/THEN/AND po angielsku.
-  Każde wymaganie ma pod nagłówkiem linię `**ID**: <PREFIKS>-NNN`; delta MODIFIED powtarza tę linię.
   Kod, komunikaty i nazwy w kodzie po angielsku.
+  Każde wymaganie ma pod nagłówkiem linię `**ID**: <PREFIKS>-NNN`; prefiks to 3 wielkie litery, jeden na zdolność.
+  Scenariusz zaczyna nazwę od swojego ID: `#### Scenario: <PREFIKS>-NNN.n Nazwa`. Delta MODIFIED powtarza linię ID
+  i cały blok ze scenariuszami.
+  Powiązanie scenariusz -> test to znacznik `spec: <ID scenariusza>` w teście, nie nazwa testu w treści scenariusza.
+  Scenariusze nowej zmiany mogą nie mieć testów aż do etapu budowy.
+
+rules:
+  proposal:
+    - Podaj klasę ryzyka K1-K3 z uzasadnieniem (wyzwalacze z ADR 0007 maszynowni)
+    - Podaj, co jest poza zakresem i dlaczego
+    - Pytania bez odpowiedzi wpisz do tabeli „Pytania otwarte” (pytanie, rekomendacja, co blokuje)
+  specs:
+    - Przypadki brzegowe to osobne scenariusze
+  tasks:
+    - Każde zadanie podaje pliki, ID scenariuszy, które pokrywa, i polecenie, które sprawdza wynik

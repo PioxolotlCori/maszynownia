@@ -34,6 +34,10 @@ Wybrana opcja: `ABC-123.1` na początku nazwy scenariusza i znacznik `spec: ABC-
 wariantem neutralnym językowo i działa bez wtyczek do frameworków testowych.
 
 - Identyfikator wymagania: `PREFIKS-NNN` (`[A-Z][A-Z0-9]*-\d{3,}`), pod nagłówkiem wymagania, nie używany ponownie.
+- Prefiks: jeden na zdolność. Nowa zdolność dostaje 3 wielkie litery od swojej nazwy (np. `repo-specs` -> `RSP`),
+  nieużywane przez inną zdolność w `openspec/specs/` ani w otwartych zmianach; dłuższe prefiksy istniejących
+  specyfikacji zostają. `masz check` U1 odrzuca prefiks użyty przez dwie zdolności, bo `RSP-001` ma wskazywać
+  jedno miejsce.
 - Identyfikator scenariusza: `<ID wymagania>.<n>` jako pierwsze słowo nazwy scenariusza.
 - Znacznik: `spec:` (wielkość liter dowolna, `Spec:` też) i jeden lub więcej identyfikatorów po przecinku. Nie łapie
   `openspec:` ani `x-spec:`. Znacznik wskazuje scenariusz; sam identyfikator wymagania to błąd U3.
@@ -44,7 +48,7 @@ wariantem neutralnym językowo i działa bez wtyczek do frameworków testowych.
   przypadek o nazwie testu z tego samego pliku (moduł w `classname` lub atrybut `file`). Warianty parametryzowane
   liczą się razem: wszystkie muszą przejść.
 
-Reguły w `masz check` ([ADR 0002](0002-reguly-masz-check.md)): U1 struktura i unikalność identyfikatorów, U2 każdy
+Reguły w `masz check` ([ADR 0002](0002-reguly-masz-check.md)): U1 struktura i unikalność identyfikatorów i prefiksów, U2 każdy
 scenariusz ze `specs/` ma test, U3 każdy znacznik wskazuje istniejący scenariusz (główny albo z delty otwartej
 zmiany), U4 test ze znacznikiem jest w raporcie JUnit jako zaliczony.
 

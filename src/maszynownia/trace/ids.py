@@ -96,6 +96,7 @@ def check_ids(docs: list[SpecDoc]) -> RuleResult:
             owners = by_change.setdefault(doc.change, _Owners(dict(main.requirements), dict(main.scenarios)))
             findings.extend(_check_doc(doc, owners, owners.scenarios))
     findings.extend(_cross_change(by_change, main))
+    findings.extend(_prefix_owners(docs))
     return RuleResult("U1", "requirements and scenarios carry unique IDs", findings)
 
 
@@ -110,4 +111,21 @@ def _cross_change(by_change: dict[str, _Owners], main: _Owners) -> list[Finding]
             if rid in first and first[rid][0] != change:
                 findings.append(Finding("U1", path, f"ID {rid} is also added by change {first[rid][0]!r}"))
             first.setdefault(rid, (change, path))
+    return findings
+
+
+def _prefix_owners(docs: list[SpecDoc]) -> list[Finding]:
+    """An ID prefix belongs to one capability: two capabilities with one prefix make IDs ambiguous (ADR 0005)."""
+    owner: dict[str, tuple[str, str]] = {}
+    findings = []
+    # Main specs claim their prefixes first, then deltas in path order.
+    for doc in sorted(docs, key=lambda doc: (doc.change is not None, doc.path)):
+        for req in doc.with_content():
+            if req.rid is None:
+                continue
+            prefix = req.rid.rsplit("-", 1)[0]
+            capability, path = owner.setdefault(prefix, (doc.capability, doc.path))
+            if capability != doc.capability:
+                message = f"line {req.line}: prefix {prefix} of {req.rid} belongs to capability {capability!r} ({path})"
+                findings.append(Finding("U1", doc.path, message))
     return findings
