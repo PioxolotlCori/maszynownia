@@ -7,7 +7,10 @@ argument-hint: <id zmiany>
 
 Zmiana: $ARGUMENTS
 
-Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo przez `uvx`).
+Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo przez `uvx`). Pytania do
+człowieka podają klasę decyzji wg ADR 0009 maszynowni (`[D2, default: ..., termin: ...]` albo `[D3]`); decyzje
+techniczne w granicach zaakceptowanej specyfikacji to D1: zapisujesz je w `design.md`, a człowiek widzi je przy
+akceptacji planu.
 
 1. `masz stan`: jeśli zmiana nie ma etapu `spec accepted` albo ma problemy z sumami, przerwij i powiedz, czego brakuje.
 2. Przeczytaj `proposal.md`, `stan.md`, delty w `specs/`, dotknięty kod, testy i ADR.
@@ -21,10 +24,10 @@ Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/`
    - Identyfikatory scenariuszy stoją w linii zadania (`- [ ] ...`), nigdy w podpunkcie ani w opisie pod nim:
      U6 liczy tylko linie zadań, a identyfikator poza nimi zgłasza jako błąd.
 5. Klasa: jeśli plan dokłada wyzwalacz wyższej klasy niż w `proposal.md` (ADR 0007 maszynowni), zatrzymaj się
-   i poproś człowieka o wycofanie akceptacji specyfikacji (`!masz akceptuj <id> --etap spec --wycofaj`) i poprawę klasy.
+   i zadaj pytanie `[D3]` o wycofanie akceptacji specyfikacji (`!masz akceptuj <id> --etap spec --wycofaj`) i poprawę klasy.
 6. `masz check --base origin/master --local` (U6 zielone). Nie zmieniaj plików specyfikacji: są zaakceptowane (hak H2).
    W `stan.md` zapisz raz, na końcu: akceptację specyfikacji (kto, kiedy - z `masz stan`), plan „gotowy, czeka na
    akceptację planu”, liczbę zadań i następny krok (akceptacja planu przez człowieka). Etap budowy ustawia dopiero
    `buduj` po akceptacji.
-7. Zakończ prośbą o akceptację planu z poleceniem dla człowieka:
+7. Zakończ prośbą o akceptację planu (`[D3]`) z poleceniem dla człowieka:
    `!masz akceptuj <id> --etap plan --kto <imię> --dowod "<link albo cytat zgody>"`.

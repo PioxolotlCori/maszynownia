@@ -39,7 +39,7 @@ Wybrana opcja: L0-L6 (E0) i U0-U6 (E1), `UNMEASURED` oblewa. Zasada: „nie zmie
 | L2 | dopisywaniem nowych specyfikacji do legacy `docs/specs/` | pliki `docs/specs/**` w drzewie roboczym minus pliki w `--base` (`git ls-tree`); bez `--base` lub przy nieznanym `--base` `UNMEASURED`, chyba że `docs/specs/` nie istnieje |
 | L3 | commitowaniem notatek roboczych jako dokumentacji | słowa segmentów ścieżek w `docs/` i `openspec/` (poza `openspec/changes/`) wobec wzorców `notatk*`, `szkic*`, `draft*`, `todo*`, `dziennik*`, `wip`, `scratch`, `tmp` (+ `[layout] scratch_words`) |
 | L4 | wyciekiem pamięci roboczej sesji do git | brak plików `.masz/tmp/**` w indeksie git i `git check-ignore --no-index` dla `.masz/tmp/` |
-| L5 | mieszaniem obowiązującego kontraktu z deltami i plikami pobocznymi | w `openspec/specs/` tylko pliki `<capability>/**/spec.md`; nagłówek `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` w głównej specyfikacji = błąd |
+| L5 | mieszaniem obowiązującego kontraktu z deltami i plikami pobocznymi oraz specyfikacją bez celu po archiwizacji | w `openspec/specs/` tylko pliki `<capability>/**/spec.md`; nagłówek `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` w głównej specyfikacji = błąd; tekst zastępczy `TBD - created by archiving`, który `openspec archive` wpisuje w `## Purpose` nowej zdolności = błąd (E2a) |
 | L6 | ADR-ami, do których nie da się odwołać ani ufać | nazwa `NNNN-slug.md`, numer unikalny, `status:` z MADR (`proposed`, `rejected`, `accepted`, `deprecated`, `superseded by ADR-NNNN`) we frontmatter |
 
 Doprecyzowania względem pierwszej propozycji:
@@ -48,6 +48,8 @@ Doprecyzowania względem pierwszej propozycji:
   i przeniesione do `docs/specs/` pod nową nazwą.
 - L3 dopasowuje słowa ścieżki (podział na znakach innych niż litery i cyfry), a nie podciągi: `*todo*` jako podciąg
   trafia w „metodologia”, `*budowa*` w zwykłe howto o budowaniu obrazu. Dziennik budowy łapie `dziennik*`.
+- L5 łapie zastępczy cel nowej zdolności, bo pierwsze zamknięcie zostawiło go w obowiązującej specyfikacji;
+  komenda `zamknij` wpisuje w `## Purpose` cel z `proposal.md`.
 - L5 dopuszcza zagnieżdżone capability (`<cap>/<sub>/spec.md`), bo OpenSpec je wykrywa, i nie dopuszcza
   `design.md`: OpenSpec czyta w `specs/` wyłącznie pliki `spec.md` (inne pomija bez ostrzeżenia), a `design.md`
   jest w nim artefaktem zmiany ([ADR 0004](0004-format-specyfikacji.md)).

@@ -3,7 +3,7 @@
 from maszynownia.common.config import CONFIG_PATH, Config, ConfigError, LayoutConfig, TraceConfig, load_config
 from maszynownia.common.findings import Finding, RuleResult, Status
 from maszynownia.common.globs import matches
-from maszynownia.common.repo import GitError, Repo, open_repo
+from maszynownia.common.repo import GitError, Repo, git, open_repo
 
 __all__ = [
     "CONFIG_PATH",
@@ -16,6 +16,7 @@ __all__ = [
     "RuleResult",
     "Status",
     "TraceConfig",
+    "git",
     "load_config",
     "matches",
     "open_repo",

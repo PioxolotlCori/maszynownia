@@ -4,7 +4,9 @@ Przenośny system SDLC: specyfikacje zgodne z [OpenSpec](https://github.com/Fiss
 (wywiad, plan, budowa, zamknięcie), role agentów (wykonanie, przegląd, pilnowanie zgodności), klasy ryzyka
 ([ADR 0007](docs/adr/0007-klasy-ryzyka.md)), bramki jakości i walidator `masz`. Ten sam walidator
 uruchamia agent lokalnie (hak) i CI. Główny cel: wykrywać dryf od ustaleń na całej ścieżce
-wymaganie -> scenariusz -> test -> wynik.
+wymaganie -> scenariusz -> test -> wynik. Każde uruchomienie agentki to tura z jawnym zleceniem i commitem robionym
+przez `masz` ([ADR 0008](docs/adr/0008-kontrakt-tury.md)), a pytania do człowieka mają klasę decyzji D1-D3
+([ADR 0009](docs/adr/0009-klasy-decyzji.md)).
 
 Rdzeń to CLI `masz` (Python, wyłącznie biblioteka standardowa) i pliki markdown; plugin Claude Code jest cienką
 nakładką, a ta sama treść ma działać w opencode i podobnych narzędziach ([ADR 0003](docs/adr/0003-przenosnosc.md)).
@@ -20,7 +22,8 @@ Trzy foldery ([ADR 0001](docs/adr/0001-uklad-katalogow.md)):
   obowiązujący), `changes/<id>/` (propozycja, projekt, zadania, delty, `stan.md`, `akceptacja.yaml`),
   `changes/archive/`.
 - `.masz/` - maszynownia repo: `config.toml` (walidator i bramki), `rules/` (lokalne wyjątki od ogólnych zasad),
-  `scripts/`, `tmp/` (pamięć robocza sesji, zawsze w `.gitignore`).
+  `scripts/`, `retro/` (retrospektywy zmian z propozycjami zmian reguł), `tmp/` (pamięć robocza sesji i zlecenie
+  tury, zawsze w `.gitignore`).
 
 ## Instalacja
 
@@ -29,6 +32,18 @@ Walidator bez instalacji, przypięty do commita:
 ```sh
 uvx --from git+https://github.com/PioxolotlHermes/maszynownia@<sha> masz check --base origin/master
 ```
+
+Z przypiętej kopii repo maszynowni (np. podmoduł albo klon na sha z CI) przez `uv run --project`. Środowisko
+wirtualne trzymaj poza kopią, w ignorowanym `.masz/tmp/venv` repo docelowego: bez `UV_PROJECT_ENVIRONMENT` uv
+tworzy `.venv` wewnątrz kopii i brudzi ją (albo dzieli między repo). `--project` nie zmienia katalogu roboczego, więc
+`masz` sprawdza repo, z którego go wywołano:
+
+```sh
+UV_PROJECT_ENVIRONMENT="$PWD/.masz/tmp/venv" uv run --quiet --project <kopia> masz check --base origin/master
+```
+
+Repo docelowe wymienia w swoim README znane błędy lokalne (np. test, który lokalnie oblewa przez brak narzędzia):
+komenda `zamknij` dopuszcza tylko je, każdy inny czerwony wynik zatrzymuje zamknięcie.
 
 Plugin Claude Code z repozytorium git albo z lokalnego klonu (marketplace jest w `.claude-plugin/marketplace.json`):
 
@@ -56,6 +71,13 @@ człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`u
   z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`).
+- `masz tura start --rola <agentka> [--zmiana <id>] [--zakres <glob> ...] [--narzedzia ...] [--kroki N] [--koszt ...]
+  [--wynik "..."]` - otwiera turę agentki: zapisuje zlecenie i bazowy HEAD w `.masz/tmp/tura.json` i wypisuje je do
+  instrukcji agentki; wymaga czystego drzewa. Wykonawczyni potrzebuje zakresu, weryfikatorka i recenzentka mają
+  zakres pusty (tylko odczyt). `masz tura zamknij -m "<wiadomość>" [--koszt ...] [--json]` sprawdza zmienione pliki
+  (śledzone i nieśledzone) względem zakresu i robi commit albo odrzuca turę (kod 1, lista plików z powodem, bez
+  commita); zaakceptowane artefakty zmiany są zawsze poza zakresem. `masz tura porzuc` usuwa zlecenie bez commita
+  ([ADR 0008](docs/adr/0008-kontrakt-tury.md)).
 - `masz baseline --write` - zapisuje istniejące naruszenia U2/U3 jako dług początkowy, który może tylko maleć.
 
 Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md)).
@@ -63,17 +85,32 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 ## Plugin
 
 - Komendy: `/maszynownia:zmiana` (wywiad albo brief, propozycja, delta), `/maszynownia:plan` (design i zadania),
-  `/maszynownia:buduj` (zadanie po zadaniu), `/maszynownia:zamknij` (archiwizacja i PR). Każda aktualizuje
-  `stan.md` zmiany.
+  `/maszynownia:buduj` (zadanie po zadaniu, każda agentka w turze), `/maszynownia:zamknij` (retrospektywa,
+  archiwizacja, PR i scalenie wg klasy). Każda aktualizuje `stan.md` zmiany.
 - Agentki: `wykonawczyni`, `weryfikatorka-zgodnosci`, `recenzentka-jakosci` (przy K3 także recenzja
   bezpieczeństwa). `zmiana`, `plan` i `zamknij` prowadzi główna sesja sama, bez agentki analityczki: wywiad
   i propozycja to rozmowa z człowiekiem, a podagent z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny
   świeży kontekst (wykonanie zadania, weryfikacja, przegląd).
 - `bin/masz`: Claude Code dodaje `bin/` pluginu do PATH powłoki agenta, więc `masz` działa bez instalacji
   (potrzebuje `uv`); poza pluginem `uvx` jak wyżej.
-- Haki: H1 (agent nie uruchomi `masz akceptuj`), H2 (agent nie zmieni zaakceptowanego pliku); logika w
-  `masz hook pre-tool-use`.
+- Haki: H1 (agent nie uruchomi `masz akceptuj`), H2 (agent nie zmieni zaakceptowanego pliku), H3 (brak `git commit`
+  w otwartej turze); logika w `masz hook pre-tool-use`.
 - Paczki językowe: [packs/python](packs/python/wzorce.md).
+
+## Klasy decyzji
+
+Osobno od klas ryzyka zmiany K1-K3 każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)):
+D1 - odwracalna, agent robi sam i melduje; D2 - czeka na człowieka, po terminie obowiązuje default zapisany przy
+pytaniu; D3 - tylko jawna odpowiedź, brak odpowiedzi = dalej czeka (akceptacja specyfikacji i planu, scalenie K3 bez
+delegacji). Komendy zadają pytania w postaci `[D2, default: ..., termin: ...] pytanie` albo `[D3] pytanie`.
+
+## Uczenie po zmianie
+
+Komenda `zamknij` zapisuje retrospektywę zmiany w `.masz/retro/<RRRR-MM-DD>-<id>.md` (szablon
+[templates/retro.md](templates/retro.md)): pięć linii o przebiegu i propozycje zmian reguł repo albo komend
+maszynowni. Każda propozycja ma pola: propozycja, uzasadnienie, właściciel, status (`proponowane`, `przyjęte`,
+`odrzucone`). Agent nie zmienia reguł sam: przyjęcie to decyzja D3 właściciela i osobny PR, który zmienia regułę
+i status propozycji; odrzucenie zapisuje powód.
 
 ## Rozwój
 

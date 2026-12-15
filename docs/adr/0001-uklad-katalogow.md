@@ -42,7 +42,8 @@ Wybrana opcja: trzy foldery, bo tylko ona oddziela trzech czytelników i nie wym
 - `openspec/` - kontrakt zachowania: `config.yaml`, `specs/<capability>/spec.md` (stan obowiązujący),
   `changes/<id>/{proposal.md,design.md,tasks.md,specs/<cap>/spec.md,stan.md,akceptacja.yaml}`, `changes/archive/`.
 - `.masz/` - maszynownia repo: `config.toml` (walidator i bramki), `rules/` (lokalne wyjątki od ogólnych ról
-  i zasad), `scripts/`, `tmp/` (pamięć robocza sesji i podzadań; w `.gitignore`, nigdy commitowana).
+  i zasad), `scripts/`, `retro/` (propozycje zmian reguł z retrospektyw, dopisane 2026-12-15 w E2a), `tmp/`
+  (pamięć robocza sesji i podzadań, w tym zlecenie tury `tura.json`; w `.gitignore`, nigdy commitowana).
 
 Reguły towarzyszące:
 

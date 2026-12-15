@@ -1,4 +1,4 @@
-"""L5: openspec/specs/ holds only the current behaviour contract, never deltas or side files."""
+"""L5: openspec/specs/ holds only the current behaviour contract, never deltas, side files or placeholders."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from maszynownia.common import Finding, Repo, RuleResult
 SPECS_DIR = "openspec/specs/"
 SPEC_FILE = "spec.md"
 _DELTA = re.compile(r"^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\b", re.MULTILINE)
+# `openspec archive` of a new capability writes this placeholder as its Purpose; the closing step replaces it.
+_PLACEHOLDER = "TBD - created by archiving"
 
 
 def _file_problem(rest: str) -> str | None:
@@ -21,7 +23,7 @@ def _file_problem(rest: str) -> str | None:
 
 
 def check_specs(repo: Repo) -> RuleResult:
-    """L5: each capability directory has only spec.md, and no spec carries delta sections."""
+    """L5: each capability directory has only spec.md; no spec carries delta sections or the archive placeholder."""
     findings = []
     for path in repo.files:
         if not path.startswith(SPECS_DIR):
@@ -30,8 +32,12 @@ def check_specs(repo: Repo) -> RuleResult:
         if problem is not None:
             findings.append(Finding("L5", path, problem))
             continue
-        delta = _DELTA.search(repo.read(path))
+        text = repo.read(path)
+        delta = _DELTA.search(text)
         if delta is not None:
             message = f"delta section `{delta.group(0)}` in a main spec; deltas live in openspec/changes/<id>/specs/"
             findings.append(Finding("L5", path, message))
-    return RuleResult("L5", "openspec/specs/ has only spec.md without deltas", findings)
+        if _PLACEHOLDER in text:
+            message = f"placeholder Purpose `{_PLACEHOLDER} ...` left by the archive; write the goal from proposal.md"
+            findings.append(Finding("L5", path, message))
+    return RuleResult("L5", "openspec/specs/ has only spec.md without deltas or placeholders", findings)

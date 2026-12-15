@@ -1,9 +1,9 @@
 # Stan: id-zmiany
 
 Pamięć zmiany między sesjami (ADR 0001 maszynowni). Tworzy ją komenda `zmiana`, a na końcu swojego kroku
-aktualizuje każda komenda (`plan`, `buduj` po każdym zadaniu, `zamknij` przed archiwizacją). Akceptacje przepisuje
-z `masz stan` następna komenda; `masz akceptuj` tego pliku nie zmienia. Plik nie jest objęty akceptacją, więc hak
-H2 go przepuszcza.
+aktualizuje każda komenda (`plan`, `buduj` po każdym zadaniu, `zamknij` przed archiwizacją). Retrospektywa idzie do
+`.masz/retro/`, nie tutaj. Akceptacje przepisuje z `masz stan` następna komenda; `masz akceptuj` tego pliku nie
+zmienia. Plik nie jest objęty akceptacją, więc hak H2 go przepuszcza.
 
 Klasa ryzyka: K? (z `proposal.md`).
 
@@ -19,6 +19,16 @@ Klasa ryzyka: K? (z `proposal.md`).
 Identyfikatory zajęte przez zmianę: PRE-001..PRE-00N (prefiks `PRE` nowy albo istniejący, zdolność `<zdolność>`).
 
 Następny krok: jedno zdanie - co i kto robi teraz.
+
+Pytania do człowieka (klasy decyzji D2/D3, ADR 0009 maszynowni; D2 po terminie zamyka default, D3 czeka):
+
+| Pytanie | Klasa | Default (D2) | Termin | Odpowiedź |
+| --- | --- | --- | --- | --- |
+| brak | - | - | - | - |
+
+Decyzje D1 podjęte przez agenta (krótko, z miejscem zapisu):
+
+- brak
 
 Ustalenia robocze (nie decyzje; decyzje idą do `design.md`):
 

@@ -128,3 +128,10 @@ def test_l0_k3_merge_delegation_rejects_protected_triggers(
     write_file(repo, ".masz/config.toml", f"[klasy]\nagent_scala_k3 = {triggers}\n")
     expected = [] if code == 0 else [("L0", ".masz/config.toml", "ERROR")]
     assert check(repo, capsys) == (code, expected)
+
+
+def test_l5_rejects_archive_placeholder_purpose(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a new capability keeps OpenSpec's `TBD` Purpose after archiving, so the contract has no stated goal."""
+    purpose = "## Purpose\n\nTBD - created by archiving change add-pay. Update Purpose after archive.\n"
+    write_file(repo, "openspec/specs/pay/spec.md", f"# pay Specification\n\n{purpose}\n## Requirements\n")
+    assert check(repo, capsys) == (1, [("L5", "openspec/specs/pay/spec.md", "ERROR")])

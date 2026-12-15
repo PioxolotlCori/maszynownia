@@ -37,6 +37,9 @@ dokłada znane kroki. Klasę wyznacza najwyższy spełniony wyzwalacz; w razie w
 | K2 | zmiana zachowania (delta w `openspec/changes/<id>/specs/`); nowa lub podbita zależność runtime; migracja tylko dodająca (nowa tabela, kolumna z wartością domyślną), odwracalna bez utraty danych |
 | K3 | **sekrety**: nowy sekret lub token, zmiana zakresu albo miejsca przechowywania; **sieć**: nowe połączenie wychodzące do nowego hosta, nowy port lub endpoint nasłuchujący, zmiana ekspozycji (publiczny dostęp, CORS, CSP, TLS); **uprawnienia**: uwierzytelnianie, autoryzacja, role, uprawnienia plików, procesu lub kontenera; **dane użytkownika**: nowe zbieranie, przechowywanie, udostępnianie lub usuwanie danych osobowych albo prywatnych; **migracje** zmieniające lub usuwające istniejące dane albo bez drogi wstecz; **CI i wdrożenie**: potok CI, obrazy bazowe, skrypty i manifesty wdrożenia, konfiguracja bramek (`.masz/config.toml`, pliki długu `baseline`) |
 
+Klasy K1-K3 opisują ryzyko zmiany. Co agent robi przy pojedynczej decyzji w trakcie pracy (sam, pyta z defaultem,
+czeka na jawną odpowiedź), mówią klasy decyzji D1-D3 z [ADR 0009](0009-klasy-decyzji.md).
+
 Co klasa zmienia w procesie:
 
 | Klasa | Specyfikacja i plan | Przegląd | Scalenie |

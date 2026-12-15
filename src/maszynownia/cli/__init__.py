@@ -8,6 +8,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from maszynownia.cli import commands
+from maszynownia.cli.turn import add_turn_parser
 
 
 def _version() -> str:
@@ -59,6 +60,10 @@ def _parser() -> argparse.ArgumentParser:
     _junit(stan)
     _root(stan)
     stan.set_defaults(run=commands.stan)
+
+    with_root = argparse.ArgumentParser(add_help=False)
+    _root(with_root)
+    add_turn_parser(sub, with_root)
 
     hook = sub.add_parser("hook", help="agent hook (JSON on stdin)")
     hook.add_argument("event", choices=("pre-tool-use",))

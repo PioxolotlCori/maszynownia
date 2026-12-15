@@ -14,3 +14,5 @@ zamknięciu.
 | [0005](0005-identyfikatory-i-znacznik-w-tescie.md) | Identyfikatory scenariuszy i znacznik `spec:` w teście | accepted |
 | [0006](0006-akceptacja.md) | Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2 | accepted |
 | [0007](0007-klasy-ryzyka.md) | Klasy ryzyka zmiany K1-K3 | accepted |
+| [0008](0008-kontrakt-tury.md) | Kontrakt tury agenta - zlecenie, zakres, commit przez `masz tura` | accepted |
+| [0009](0009-klasy-decyzji.md) | Klasy decyzji D1-D3 | accepted |

@@ -1,5 +1,5 @@
 ---
-description: Zamknięcie zbudowanej zmiany - archiwizacja OpenSpec, ADR z trwałych decyzji, opis PR z klasą zmiany i dowodami akceptacji
+description: Zamknięcie zbudowanej zmiany - retrospektywa z propozycjami, archiwizacja OpenSpec, ADR z trwałych decyzji, PR z klasą zmiany, scalenie wg klasy
 argument-hint: <id zmiany>
 ---
 
@@ -7,22 +7,49 @@ argument-hint: <id zmiany>
 
 Zmiana: $ARGUMENTS
 
-Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo przez `uvx`).
+Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/` pluginu, przez `uvx` albo z przypiętej
+kopii wg README maszynowni). Pytania do człowieka podają klasę decyzji wg ADR 0009 maszynowni (`[D2, default: ...,
+termin: ...]` albo `[D3]`); D3 bez odpowiedzi = czekasz, nigdy nie zakładasz zgody.
 
-1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, a testy z raportem JUnit i
-   `masz check --base origin/master --junit <raport>` są zielone. Inaczej przerwij i wypisz, czego brakuje.
-2. Przed archiwizacją zapisz w `stan.md` etap zamknięcia (kiedy, wynik `masz check`); od teraz plik jest historią
-   i archiwizuje się razem ze zmianą.
-3. Decyzje z `design.md`, które mają obowiązywać dłużej niż zmiana, przenieś do nowych ADR w `docs/adr/` (MADR,
+1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, a tabela „Pytania do człowieka” w `stan.md` nie ma
+   otwartych D3. Inaczej przerwij i wypisz, czego brakuje.
+2. Sprzeczność `proposal.md` i `design.md` (zakres, zachowanie, klasa): wygrywa `design.md` tylko wtedy, gdy zapisuje
+   decyzję człowieka z datą (kto, kiedy, co rozstrzygnął). Inaczej zatrzymaj się i zadaj pytanie `[D3]` z obiema
+   wersjami; zamknięcie czeka na odpowiedź.
+3. Retrospektywa: utwórz `.masz/retro/<RRRR-MM-DD>-<id>.md` z szablonu
+   `${CLAUDE_PLUGIN_ROOT}/templates/retro.md` (data zamknięcia). Pięć linii: rundy poprawek po przeglądzie, co
+   wykryła bramka, co dopiero człowiek, co było niejasne w specyfikacji, ile trwało. Potem propozycje zmian reguł
+   repo albo komend maszynowni, każda z polami: propozycja, uzasadnienie, właściciel, status `proponowane`.
+   Nie zmieniasz reguł, komend ani konfiguracji bramek sama: przyjęcie propozycji to decyzja `[D3]` właściciela
+   i osobny PR, który zmienia regułę i status na `przyjęte (PR ...)`; odrzucenie zmienia status na `odrzucone`
+   z powodem. Zacommituj plik.
+4. Testy z raportem JUnit (w `.masz/tmp/`) i `masz check --base origin/master --junit <raport>` na czystym drzewie;
+   zapisz sha HEAD, przy którym powstał raport. Wynik ma być zielony. Dopuszczalne są tylko błędy, które README repo
+   wymienia jako znane błędy lokalne (np. brak narzędzia w środowisku lokalnym), dokładnie w opisanej tam postaci.
+   Każdy inny czerwony test albo reguła = stop i pytanie `[D3]`; nie zamykaj zmiany z czerwonymi testami.
+5. Przed archiwizacją zapisz w `stan.md` etap zamknięcia (kiedy, wynik `masz check`, plik retrospektywy); od teraz
+   plik jest historią i archiwizuje się razem ze zmianą.
+6. Decyzje z `design.md`, które mają obowiązywać dłużej niż zmiana, przenieś do nowych ADR w `docs/adr/` (MADR,
    `enforced-by`). Uzupełnij `docs/` tylko tam, gdzie zmiana dotyka opisanego zachowania.
-4. Zarchiwizuj: `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo). Sprawdź, że linie `**ID**:`
-   przetrwały w `openspec/specs/`, i uruchom ponownie `masz check --base origin/master --junit <raport>` (U1, U2, U6).
-5. Przygotuj opis PR: podsumowanie w 6 liniach z `proposal.md`, klasa zmiany z uzasadnieniem, akceptacje (kto,
-   kiedy, dowód z `akceptacja.yaml`), lista scenariuszy z testami (`masz stan`). Klasa K3: `K3` w tytule PR,
-   znaleziska recenzji bezpieczeństwa w opisie i informacja, kto scala. Agent nie scala PR klasy K3 (ADR 0007
-   maszynowni), chyba że każdy wyzwalacz K3 zmiany jest na liście `[klasy] agent_scala_k3` w `.masz/config.toml`
-   repo (stan z gałęzi docelowej, nie z PR), CI jest zielone, a recenzja K3 nie ma P1/P2. Wtedy opis PR podaje
-   wprost: „scalone przez agenta z delegacji `agent_scala_k3 = [...]`, wyzwalacze: ...”. PR, który zmienia samą
-   listę `agent_scala_k3`, zawsze scala człowiek.
-6. Dopisz w katalogu zmiany w archiwum pięć linii retrospektywy: rundy poprawek po przeglądzie, co wykryła bramka,
-   co dopiero człowiek, co było niejasne w specyfikacji, ile trwało.
+7. Zarchiwizuj: `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo).
+   - Nowa zdolność: OpenSpec wpisuje w `## Purpose` tekst „TBD - created by archiving ...”. Zastąp go celem
+     zdolności z `proposal.md` (sekcja Why, jedno-dwa zdania). `masz check` (L5) oblewa, gdy tekst zostanie.
+   - Sprawdź, że linie `**ID**:` przetrwały w `openspec/specs/`.
+   - Uruchom ponownie `masz check --base origin/master --junit <raport>` (L5, U1, U2, U6). Raport z kroku 4 wolno
+     użyć tylko, gdy od jego commita zmieniły się wyłącznie pliki w `openspec/` i `docs/`:
+     `git diff --name-only <sha raportu> -- . ':!openspec/' ':!docs/'` i
+     `git status --porcelain --untracked-files=all -- . ':!openspec/' ':!docs/'` są puste. Inaczej uruchom testy
+     ponownie.
+8. PR: otwórz jako draft (jeśli jeszcze go nie ma). Tytuł wg konwencji repo (np. conventional commits z `AGENTS.md`
+   albo `CONTRIBUTING.md`), przy K3 z `K3` w tytule lub etykiecie. Opis: podsumowanie w 6 liniach z `proposal.md`,
+   klasa zmiany z uzasadnieniem, akceptacje (kto, kiedy, dowód z `akceptacja.yaml`), lista scenariuszy z testami
+   (`masz stan`), plik retrospektywy z liczbą propozycji, przy K3 znaleziska recenzji bezpieczeństwa i informacja,
+   kto scala.
+9. Scalenie. Dowód „zielone CI” dotyczy konkretnego commita: liczy się tylko przebieg CI na ostatnim commicie PR;
+   każdy nowy commit = czekaj na nowy przebieg. Po zielonym CI przełącz PR z draft na ready.
+   - K1, K2 (`D1`): scalasz sama po zielonym CI na ostatnim commicie; przy K2 także werdykt `ZGODNE` i brak P1.
+   - K3 z delegacji (`D1`): tylko gdy każdy wyzwalacz K3 zmiany jest na liście `[klasy] agent_scala_k3`
+     w `.masz/config.toml` gałęzi docelowej (nie z PR), CI jest zielone, a recenzja K3 nie ma P1/P2. Opis PR podaje
+     wprost: „scalone przez agenta z delegacji `agent_scala_k3 = [...]`, wyzwalacze: ...”.
+   - K3 bez delegacji i PR, który zmienia samą listę `agent_scala_k3` (`D3`): nie scalasz. Zadaj pytanie `[D3]`
+     o scalenie i czekaj; brak odpowiedzi nie jest zgodą (ADR 0007 i 0009 maszynowni).

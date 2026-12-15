@@ -1,5 +1,5 @@
 {
-  "description": "maszynownia: H1 the agent cannot accept its own spec or plan, H2 accepted files cannot be edited",
+  "description": "maszynownia: H1 the agent cannot accept its own spec or plan, H2 accepted files cannot be edited, H3 no git commit during a turn",
   "hooks": {
     "PreToolUse": [
       {

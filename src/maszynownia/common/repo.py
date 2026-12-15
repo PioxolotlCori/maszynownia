@@ -1,4 +1,4 @@
-"""Read-only view of the checked repository through git: its files, a base revision, ignore rules."""
+"""View of the checked repository through git: its files, a base revision, ignore rules; `git` for the rest."""
 
 from __future__ import annotations
 
@@ -13,7 +13,8 @@ class GitError(Exception):
     """A git command failed (not a repository, unknown revision, git missing)."""
 
 
-def _git(root: Path, *args: str) -> str:
+def git(root: Path, *args: str) -> str:
+    """Run `git -C root args...` and return stdout (raises GitError on failure)."""
     executable = shutil.which("git")
     if executable is None:
         raise GitError("git not found on PATH")
@@ -40,19 +41,19 @@ class Repo:
     @cached_property
     def files(self) -> list[str]:
         """Tracked and untracked-but-not-ignored files that exist in the working tree."""
-        out = _git(self.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+        out = git(self.root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
         names = sorted({name for name in out.split("\0") if name})
         return [name for name in names if (self.root / name).is_file()]
 
     def tracked(self, prefix: str) -> list[str]:
         """Files under `prefix` that are in the git index."""
-        out = _git(self.root, "ls-files", "-z", "--cached", "--", prefix)
+        out = git(self.root, "ls-files", "-z", "--cached", "--", prefix)
         return [name for name in out.split("\0") if name]
 
     def files_at(self, revision: str, prefix: str) -> set[str]:
         """Files under `prefix` in `revision` (raises GitError for an unknown revision)."""
-        _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
-        out = _git(self.root, "ls-tree", "-r", "-z", "--name-only", revision, "--", prefix)
+        git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+        out = git(self.root, "ls-tree", "-r", "-z", "--name-only", revision, "--", prefix)
         return {name for name in out.split("\0") if name}
 
     def changed_since(self, revision: str) -> set[str]:
@@ -61,23 +62,23 @@ class Repo:
         Diffing against the tip of `revision` would count commits that landed on the target branch
         after the fork as changes of this branch.
         """
-        _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
-        fork = _git(self.root, "merge-base", revision, "HEAD").strip()
-        diff = _git(self.root, "diff", "--name-only", "-z", "--no-renames", fork, "--")
-        untracked = _git(self.root, "ls-files", "-z", "--others", "--exclude-standard")
+        git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+        fork = git(self.root, "merge-base", revision, "HEAD").strip()
+        diff = git(self.root, "diff", "--name-only", "-z", "--no-renames", fork, "--")
+        untracked = git(self.root, "ls-files", "-z", "--others", "--exclude-standard")
         return {name for name in (diff + "\0" + untracked).split("\0") if name}
 
     def read_at(self, revision: str, path: str) -> str | None:
         """Content of `path` in `revision`, None when the file is not there (GitError for an unknown revision)."""
-        _git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+        git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
         if path not in self.files_at(revision, path):
             return None
-        return _git(self.root, "show", f"{revision}:{path}")
+        return git(self.root, "show", f"{revision}:{path}")
 
     def is_ignored(self, path: str) -> bool:
         """True when `.gitignore` rules ignore `path` (whether or not it is tracked)."""
         try:
-            _git(self.root, "check-ignore", "-q", "--no-index", path)
+            git(self.root, "check-ignore", "-q", "--no-index", path)
         except GitError:
             return False
         return True
@@ -88,5 +89,5 @@ class Repo:
 
 def open_repo(root: Path) -> Repo:
     """Open the git work tree containing `root` (raises GitError outside a repository)."""
-    top = _git(root, "rev-parse", "--show-toplevel").strip()
+    top = git(root, "rev-parse", "--show-toplevel").strip()
     return Repo(Path(top))

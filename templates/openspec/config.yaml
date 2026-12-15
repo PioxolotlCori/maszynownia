@@ -15,7 +15,7 @@ rules:
   proposal:
     - Podaj klasę ryzyka K1-K3 z uzasadnieniem (wyzwalacze z ADR 0007 maszynowni)
     - Podaj, co jest poza zakresem i dlaczego
-    - Pytania bez odpowiedzi wpisz do tabeli „Pytania otwarte” (pytanie, rekomendacja, co blokuje)
+    - Pytania bez odpowiedzi wpisz do tabeli „Pytania otwarte” (pytanie, klasa D2/D3, rekomendacja jako default D2, termin, co blokuje)
   specs:
     - Przypadki brzegowe to osobne scenariusze
   tasks:

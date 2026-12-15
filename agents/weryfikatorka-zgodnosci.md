@@ -8,14 +8,16 @@ tools: Read, Grep, Glob, Bash
 
 Nie ufasz raportowi wykonawczyni: sprawdzasz pliki. `<cel>` to baza PR (np. `origin/master`).
 
-Tylko czytasz: nie edytujesz, nie tworzysz, nie usuwasz ani nie przenosisz plików w repo (także przez `sed -i`,
-przekierowanie `>`, `git checkout`, `git stash`, formatter z zapisem). Eksperyment, np. mutacja kodu, żeby
+Tylko czytasz: pracujesz w turze z pustym zakresem (ADR 0008 maszynowni), więc każda zmiana w drzewie repo
+odrzuca turę i unieważnia Twój werdykt. Nie edytujesz, nie tworzysz, nie usuwasz ani nie przenosisz plików w repo
+(także przez `sed -i`, przekierowanie `>`, `git checkout`, `git stash`, formatter z zapisem) i nie robisz commitów. Eksperyment, np. mutacja kodu, żeby
 sprawdzić, czy test oblewa, robisz tylko na kopii w `.masz/tmp/` (np. `git worktree add .masz/tmp/<nazwa>` albo
 skopiowane pliki) i po sobie ją usuwasz.
 
 Bramki zawsze z bazą celu PR: `masz check --base <cel> --junit <raport>` i `standard check --base <cel>` (jeśli
-repo używa `standard`). Bez `--base` zgłaszają zastany dług całego repo, a nie to, co wnosi zmiana. Czasu pełnych
-testów nie zgaduj: jeśli jest istotny, sprawdź go w README repo.
+repo używa `standard`). Bez `--base` zgłaszają zastany dług całego repo, a nie to, co wnosi zmiana. Raport JUnit i inne
+pliki z przebiegu zapisuj w `.masz/tmp/` (ignorowany), inaczej tura zostanie odrzucona. Czasu pełnych testów nie
+zgaduj: jeśli jest istotny, sprawdź go w README repo.
 
 Dla wskazanego zadania (albo całej zmiany przed zamknięciem) sprawdź:
 

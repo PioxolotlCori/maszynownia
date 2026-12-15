@@ -33,6 +33,7 @@ from maszynownia.trace import (
     withdraw,
     write_baseline,
 )
+from maszynownia.turn import commit_guard
 
 
 class SetupError(Exception):
@@ -120,10 +121,13 @@ def stan(args: argparse.Namespace) -> int:
 
 
 def hook(args: argparse.Namespace) -> int:
-    """Claude Code PreToolUse protocol: JSON on stdin; a deny decision on stdout, nothing to allow."""
+    """Claude Code PreToolUse protocol (H1, H2, H3): JSON on stdin; a deny decision on stdout, nothing to allow."""
     try:
         payload = json.loads(sys.stdin.read())
-        reason = pre_tool_use(payload) if isinstance(payload, dict) else "hook input is not a JSON object"
+        if isinstance(payload, dict):
+            reason = pre_tool_use(payload) or commit_guard(payload)
+        else:
+            reason = "hook input is not a JSON object"
     except json.JSONDecodeError as exc:
         reason = f"hook input is not JSON ({exc}); refusing because nothing could be checked"
     if reason is not None:
