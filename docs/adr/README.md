@@ -16,3 +16,4 @@ zamknięciu.
 | [0007](0007-klasy-ryzyka.md) | Klasy ryzyka zmiany K1-K3 | accepted |
 | [0008](0008-kontrakt-tury.md) | Kontrakt tury agenta - zlecenie, zakres, commit przez `masz tura` | accepted |
 | [0009](0009-klasy-decyzji.md) | Klasy decyzji D1-D3 | accepted |
+| [0010](0010-kontrakt-danych-procesu.md) | Kontrakt danych procesu dla konsumentów | accepted |

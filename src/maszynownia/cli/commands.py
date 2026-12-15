@@ -18,6 +18,7 @@ from maszynownia.common import (
     Repo,
     RuleResult,
     Status,
+    git,
     load_config,
     open_repo,
 )
@@ -30,6 +31,7 @@ from maszynownia.trace import (
     render_status,
     run_trace_rules,
     status,
+    status_payload,
     withdraw,
     write_baseline,
 )
@@ -106,7 +108,31 @@ def akceptuj(args: argparse.Namespace) -> int:
     return 0
 
 
+def _head(repo: Repo) -> str | None:
+    try:
+        return git(repo.root, "rev-parse", "HEAD").strip()
+    except GitError:  # no commit yet
+        return None
+
+
+def _stan_json(args: argparse.Namespace) -> int:
+    """Always one JSON document on stdout, also when nothing could be read (errors in data, not a traceback)."""
+    try:
+        repo, config = _open(args.root)
+    except SetupError as exc:
+        errors = [finding.line() for finding in exc.result.findings]
+        print(json.dumps(status_payload(None, None, False, errors), indent=2, ensure_ascii=False))
+        return 1
+    cases, problem = load_cases(args.junit, config.trace) if args.junit else (None, None)
+    state = status(repo, config.trace, cases)
+    payload = status_payload(state, _head(repo), cases is not None, [problem] if problem else [])
+    print(json.dumps(payload, indent=2, ensure_ascii=False))
+    return 1 if problem else 0
+
+
 def stan(args: argparse.Namespace) -> int:
+    if args.json:
+        return _stan_json(args)
     try:
         repo, config = _open(args.root)
     except SetupError as exc:
@@ -115,8 +141,7 @@ def stan(args: argparse.Namespace) -> int:
     if problem is not None:
         print(f"masz stan: {problem}", file=sys.stderr)
         return 1
-    state = status(repo, config.trace, cases)
-    print(json.dumps(dataclasses.asdict(state), indent=2, ensure_ascii=False) if args.json else render_status(state))
+    print(render_status(status(repo, config.trace, cases)))
     return 0
 
 

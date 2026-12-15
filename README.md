@@ -70,7 +70,8 @@ człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`u
 - `masz akceptuj <zmiana> --etap spec|plan --kto <imię> --dowod <link/cytat> [--wycofaj]` - akceptacja człowieka
   z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
-  zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`).
+  zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
+  wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
 - `masz tura start --rola <agentka> [--zmiana <id>] [--zakres <glob> ...] [--narzedzia ...] [--kroki N] [--koszt ...]
   [--wynik "..."]` - otwiera turę agentki: zapisuje zlecenie i bazowy HEAD w `.masz/tmp/tura.json` i wypisuje je do
   instrukcji agentki; wymaga czystego drzewa. Wykonawczyni potrzebuje zakresu, weryfikatorka i recenzentka mają
@@ -79,6 +80,9 @@ człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`u
   commita); zaakceptowane artefakty zmiany są zawsze poza zakresem. `masz tura porzuc` usuwa zlecenie bez commita
   ([ADR 0008](docs/adr/0008-kontrakt-tury.md)).
 - `masz baseline --write` - zapisuje istniejące naruszenia U2/U3 jako dług początkowy, który może tylko maleć.
+
+Dane procesu (etapy, role, akceptacje, bramki, klasy K1-K3 i D1-D3, ADR) dla konsumentów:
+[docs/reference/proces.json](docs/reference/proces.json) (schemat `masz-proces/1`, ADR 0010).
 
 Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md)).
 

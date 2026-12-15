@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from maszynownia.common import Repo, TraceConfig
 from maszynownia.trace.acceptance import (
-    STAGES,
     AcceptanceError,
     active_changes,
+    change_dir,
     current_sums,
     drift,
     read_acceptance,
@@ -18,6 +19,8 @@ from maszynownia.trace.gates import task_progress
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker, find_markers
 from maszynownia.trace.specs import Scenario, SpecDoc, load_specs
+
+_H1 = re.compile(r"^# +(.+)$", re.MULTILINE)
 
 
 @dataclass
@@ -49,15 +52,37 @@ class CapabilityState:
     requirements: list[RequirementState] = field(default_factory=list)
 
 
+# Stage of an open change as `masz stan` computes it; the IDs are part of the `masz stan --json` contract (ADR 0010).
+CHANGE_STAGES = {
+    "draft": "draft",
+    "spec_accepted": "spec accepted",
+    "plan_accepted": "plan accepted",
+    "unreadable": "broken acceptance",
+}
+
+
+@dataclass
+class AcceptanceState:
+    kto: str
+    kiedy: str
+    dowod: str
+    current: bool  # False when an accepted file changed, appeared or disappeared after the acceptance
+    problems: list[str] = field(default_factory=list)
+
+
 @dataclass
 class ChangeState:
     id: str
-    stage: str  # draft | spec accepted | plan accepted | broken acceptance
-    accepted_by: dict[str, str] = field(default_factory=dict)
-    tasks_done: int = 0
-    tasks_total: int = 0
-    problems: list[str] = field(default_factory=list)
+    title: str | None  # H1 of proposal.md
+    stage: str  # a key of CHANGE_STAGES
+    acceptances: dict[str, AcceptanceState] = field(default_factory=dict)
+    acceptance_error: str | None = None  # akceptacja.yaml cannot be read (stage `unreadable`)
+    tasks: tuple[int, int] | None = None  # (ticked, all); None without tasks.md
     scenarios: list[ScenarioState] = field(default_factory=list)  # delta scenarios -> tests -> results
+
+    @property
+    def stale(self) -> bool:
+        return any(not entry.current for entry in self.acceptances.values())
 
 
 @dataclass
@@ -96,21 +121,31 @@ def _capability(doc: SpecDoc, markers: list[Marker], cases: list[Case] | None) -
     return state
 
 
+def _title(repo: Repo, change: str) -> str | None:
+    path = change_dir(change) + "proposal.md"
+    if path not in repo.files:
+        return None
+    match = _H1.search(repo.read(path))
+    return match.group(1).strip() if match else None
+
+
 def _change(repo: Repo, change: str, deltas: list[ScenarioState]) -> ChangeState:
-    done, total = task_progress(repo, change)
+    has_tasks = change_dir(change) + "tasks.md" in repo.files
+    state = ChangeState(change, _title(repo, change), "draft", tasks=task_progress(repo, change) if has_tasks else None)
+    state.scenarios = deltas
     try:
         entries = read_acceptance(repo, change) or {}
     except AcceptanceError as exc:
-        return ChangeState(change, "broken acceptance", {}, done, total, [str(exc)], deltas)
-    problems = [
-        f"{stage}: {problem}"
-        for stage in STAGES
-        if stage in entries
-        for problem in drift(entries[stage].sha256, current_sums(repo, change, stage))
-    ]
-    stage = "plan accepted" if "plan" in entries else "spec accepted" if "spec" in entries else "draft"
-    accepted_by = {name: f"{e.kto}, {e.kiedy}, {e.dowod}" for name, e in entries.items()}
-    return ChangeState(change, stage, accepted_by, done, total, problems, deltas)
+        state.stage, state.acceptance_error = "unreadable", str(exc)
+        return state
+    for name, entry in entries.items():
+        problems = drift(entry.sha256, current_sums(repo, change, name))
+        state.acceptances[name] = AcceptanceState(entry.kto, entry.kiedy, entry.dowod, not problems, problems)
+    if "plan" in entries:
+        state.stage = "plan_accepted"
+    elif "spec" in entries:
+        state.stage = "spec_accepted"
+    return state
 
 
 def _delta_scenarios(
@@ -154,9 +189,13 @@ def render_status(state: TraceStatus) -> str:
                 lines.extend(_render_scenario(scenario, "    "))
     lines.append("changes:" if state.changes else "changes: none open")
     for change in state.changes:
-        lines.append(f"  {change.id}: {change.stage}, tasks {change.tasks_done}/{change.tasks_total}")
-        lines.extend(f"    {stage} accepted: {who}" for stage, who in change.accepted_by.items())
-        lines.extend(f"    ! {problem}" for problem in change.problems)
+        done, total = change.tasks or (0, 0)
+        lines.append(f"  {change.id}: {CHANGE_STAGES[change.stage]}, tasks {done}/{total}")
+        for stage, entry in change.acceptances.items():
+            lines.append(f"    {stage} accepted: {entry.kto}, {entry.kiedy}, {entry.dowod}")
+            lines.extend(f"    ! {stage}: {problem}" for problem in entry.problems)
+        if change.acceptance_error is not None:
+            lines.append(f"    ! {change.acceptance_error}")
         if change.scenarios:
             tested = sum(1 for scenario in change.scenarios if scenario.tests)
             lines.append(f"    delta scenarios: {tested}/{len(change.scenarios)} with a test")
