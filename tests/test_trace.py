@@ -151,3 +151,25 @@ def test_u6_archived_change_with_open_tasks(traced: Path, capsys: pytest.Capture
     code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
     assert code == 1
     assert found == [("U6", "openspec/changes/archive/2026-12-14-logout/tasks.md", "ERROR")]
+
+
+def test_u6_scenario_id_in_sub_bullet_is_reported(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a scenario ID written in a sub-bullet of a task is silently not counted, the plan looks covered."""
+    write_file(traced, "openspec/changes/logout/specs/auth/spec.md", DELTA)
+    tasks = "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n  - also checks AUTH-002.2\n"
+    write_file(traced, "openspec/changes/logout/tasks.md", tasks)
+    code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
+    assert code == 1
+    assert found == [("U6", "openspec/changes/logout/tasks.md", "ERROR")]
+
+
+def test_stan_shows_delta_scenario_coverage(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `masz stan` hides which scenarios of an open change have a passing test, so building is blind."""
+    delta = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Ends", "AUTH-002.2 Twice")
+    write_file(traced, "openspec/changes/logout/specs/auth/spec.md", delta)
+    write_file(traced, "tests/test_logout.py", python_test("test_logout", "AUTH-002.1"))
+    write_file(traced, ".masz/tmp/junit.xml", junit(("tests.test_logout", "test_logout", "failed")))
+    assert main(["stan", "--json", "--root", str(traced), *junit_arg(traced)]) == 0
+    (change,) = json.loads(capsys.readouterr().out)["changes"]
+    coverage = {s["id"]: [t["result"] for t in s["tests"]] for s in change["scenarios"]}
+    assert coverage == {"AUTH-002.1": ["failed"], "AUTH-002.2": []}

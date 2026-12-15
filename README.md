@@ -40,7 +40,9 @@ claude plugin install maszynownia@maszynownia
 W repo docelowym skopiuj [templates/config.toml](templates/config.toml) do `.masz/config.toml`,
 [templates/openspec/config.yaml](templates/openspec/config.yaml) do `openspec/config.yaml` (dopisz opis projektu
 w `context`) i dopisz `.masz/tmp/` do `.gitignore`. Szablon pamięci zmiany
-[templates/change/stan.md](templates/change/stan.md) komendy pluginu kopiują same. Haki pluginu potrzebują `uv` (Pythona >= 3.13 dobiera sam); `masz akceptuj`
+[templates/change/stan.md](templates/change/stan.md) i projektu [templates/change/design.md](templates/change/design.md)
+komendy pluginu kopiują same. Repo z lintem markdown, który wymaga H1 na początku pliku, wyłącza go dla delt
+OpenSpec fragmentem [templates/standard.toml-snippet](templates/standard.toml-snippet) (osobny PR bramek, K3). Haki pluginu potrzebują `uv` (Pythona >= 3.13 dobiera sam); `masz akceptuj`
 człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`uv tool install git+...@<sha>`).
 
 ## `masz`
@@ -53,7 +55,7 @@ człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`u
 - `masz akceptuj <zmiana> --etap spec|plan --kto <imię> --dowod <link/cytat> [--wycofaj]` - akceptacja człowieka
   z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
-  zmiany i ich etap.
+  zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`).
 - `masz baseline --write` - zapisuje istniejące naruszenia U2/U3 jako dług początkowy, który może tylko maleć.
 
 Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md)).

@@ -4,7 +4,7 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij; przegląd człowieka przy K3
+enforced-by: komendy zmiana, plan, buduj, zamknij; przegląd człowieka przy K3; masz check L0 ([klasy])
 ---
 
 # ADR 0007: Klasy ryzyka zmiany K1-K3
@@ -52,17 +52,43 @@ Co klasa zmienia w procesie:
   `proposal.md` po cichu).
 - Opis PR podaje klasę; PR klasy K3 ma w tytule lub etykiecie `K3`, żeby człowiek widział, że scala sam.
 
+### Delegacja scalania K3
+
+Decyzja właściciela repo (2026-12-15), po pilocie, w którym PR K3 zawierał tylko zmianę konfiguracji bramki
+(wąskie wyłączenie reguły lintu markdown w `standard.toml` dla plików delt OpenSpec): „Kolejny razem sama merguj
+takie rzeczy.”
+
+- Repo może delegować agentowi scalanie wybranych PR K3 w `.masz/config.toml`:
+  `[klasy] agent_scala_k3 = ["bramki"]`. Lista zawiera wyzwalacze K3; domyślnie jest pusta, czyli każdy PR K3
+  scala człowiek, jak wyżej.
+- Delegowalne wyzwalacze: `bramki` (konfiguracja bramek: `standard.toml`, `.masz/config.toml`, pliki długu),
+  `ci` (potok CI), `wdrozenie` (obrazy bazowe, skrypty i manifesty wdrożenia).
+- Nigdy niedelegowalne: `sekrety`, `siec`, `uprawnienia`, `dane_uzytkownika`, `migracje`. `masz check` (L0)
+  odrzuca konfigurację, która je wpisuje, i każdą nieznaną nazwę.
+- Agent scala sam tylko wtedy, gdy każdy wyzwalacz K3 zmiany jest na liście w gałęzi docelowej (nie w samym PR),
+  CI jest zielone, a recenzja K3 nie ma P1 ani P2. Opis PR podaje, z której delegacji agent skorzystał i jakie
+  wyzwalacze miała zmiana.
+- PR, który zmienia listę `agent_scala_k3`, zawsze scala człowiek: agent nie rozszerza sam swoich uprawnień.
+
 ### Consequences
 
-- Dobre, bo klasa wynika z listy, którą można sprawdzić w diffie, a K3 zawsze kończy się decyzją człowieka.
-- Dobre, bo zmiana konfiguracji bramek jest K3: agent nie poluzuje sam reguł, które go pilnują.
+- Dobre, bo klasa wynika z listy, którą można sprawdzić w diffie, a K3 kończy się decyzją człowieka (poza
+  jawną delegacją niżej).
+- Dobre, bo zmiana konfiguracji bramek jest K3: agent nie poluzuje sam reguł, które go pilnują, chyba że właściciel
+  repo wprost to zdelegował; delegacja jest jawna w `.masz/config.toml` i w opisie każdego PR, który z niej
+  korzysta.
+- Dobre, bo wyzwalacze dotykające bezpieczeństwa i danych (sekrety, sieć, uprawnienia, dane użytkownika, migracje)
+  zawsze kończą się decyzją człowieka, a `masz check` pilnuje tego w konfiguracji.
+- Złe, bo zdelegowany PR bramek scala agent, który sam z tych bramek korzysta; ogranicza to recenzja K3 („zmiana
+  CI lub bramek nie luzuje reguł” ponad to, co opisuje PR) i jawność w opisie PR.
 - Złe, bo `masz check` klasy dziś nie sprawdza; wyzwalacze ścieżkowe (CI, `.masz/`) da się kiedyś zamienić
   w regułę, wyzwalacze treściowe (sekrety, dane użytkownika) zostają przy przeglądzie.
 
 ### Confirmation
 
 Komendy `zmiana` (klasa w `proposal.md`), `plan` (zatrzymanie przy nowym wyzwalaczu), `buduj` (tryb K3 recenzentki)
-i `zamknij` (klasa w opisie PR, brak scalenia K3 przez agenta); pierwsza zmiana pilotowa sprawdza, czy wyzwalacze
+i `zamknij` (klasa w opisie PR, brak scalenia K3 przez agenta poza delegacją `[klasy] agent_scala_k3`); test
+`masz check` L0 odrzucający niedelegowalne wyzwalacze w `tests/test_check.py`; pierwsza zmiana pilotowa sprawdza, czy wyzwalacze
 wystarczają do jednoznacznej klasy.
 
 ## Pros and Cons of the Options

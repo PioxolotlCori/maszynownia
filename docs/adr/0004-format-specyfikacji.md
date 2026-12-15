@@ -68,6 +68,10 @@ Zasady wynikające z badania:
 - Dobre, bo testy i wyniki mogą odwoływać się do `UPR-003` niezależnie od nazwy wymagania.
 - Dobre, bo `stan.md` i `akceptacja.yaml` leżą w katalogu zmiany i archiwizują się razem z nią.
 - Złe, bo każda delta `MODIFIED` musi kopiować linię ID; bez reguły w `masz check` łatwo ją zgubić.
+- Złe, bo delta zaczyna się od `## ADDED Requirements`, a lint markdown z regułą „pierwszy nagłówek to H1” ją
+  odrzuca. Repo z taką regułą wyłącza ją wąsko dla plików delt
+  ([templates/standard.toml-snippet](../../templates/standard.toml-snippet)); to zmiana bramek (K3, ADR 0007),
+  więc idzie osobnym PR przed pierwszą zmianą, a nie w PR zmiany zachowania.
 
 ### Confirmation
 

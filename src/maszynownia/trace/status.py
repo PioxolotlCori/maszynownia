@@ -17,7 +17,7 @@ from maszynownia.trace.coverage import cases_for
 from maszynownia.trace.gates import task_progress
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker, find_markers
-from maszynownia.trace.specs import SpecDoc, load_specs
+from maszynownia.trace.specs import Scenario, SpecDoc, load_specs
 
 
 @dataclass
@@ -57,6 +57,7 @@ class ChangeState:
     tasks_done: int = 0
     tasks_total: int = 0
     problems: list[str] = field(default_factory=list)
+    scenarios: list[ScenarioState] = field(default_factory=list)  # delta scenarios -> tests -> results
 
 
 @dataclass
@@ -77,27 +78,30 @@ def _result(marker: Marker, cases: list[Case] | None) -> str:
     return Outcome.PASSED.value
 
 
+def _scenario(scenario: Scenario, markers: list[Marker], cases: list[Case] | None) -> ScenarioState:
+    tests = [
+        TestRef(m.path, m.line, m.test, _result(m, cases))
+        for m in markers
+        if scenario.sid is not None and m.sid == scenario.sid
+    ]
+    return ScenarioState(scenario.sid, scenario.name, tests)
+
+
 def _capability(doc: SpecDoc, markers: list[Marker], cases: list[Case] | None) -> CapabilityState:
     state = CapabilityState(doc.capability, doc.path)
     for req in doc.with_content():
         req_state = RequirementState(req.rid, req.name)
-        for scenario in req.scenarios:
-            tests = [
-                TestRef(m.path, m.line, m.test, _result(m, cases))
-                for m in markers
-                if scenario.sid is not None and m.sid == scenario.sid
-            ]
-            req_state.scenarios.append(ScenarioState(scenario.sid, scenario.name, tests))
+        req_state.scenarios.extend(_scenario(scenario, markers, cases) for scenario in req.scenarios)
         state.requirements.append(req_state)
     return state
 
 
-def _change(repo: Repo, change: str) -> ChangeState:
+def _change(repo: Repo, change: str, deltas: list[ScenarioState]) -> ChangeState:
     done, total = task_progress(repo, change)
     try:
         entries = read_acceptance(repo, change) or {}
     except AcceptanceError as exc:
-        return ChangeState(change, "broken acceptance", tasks_done=done, tasks_total=total, problems=[str(exc)])
+        return ChangeState(change, "broken acceptance", {}, done, total, [str(exc)], deltas)
     problems = [
         f"{stage}: {problem}"
         for stage in STAGES
@@ -106,7 +110,20 @@ def _change(repo: Repo, change: str) -> ChangeState:
     ]
     stage = "plan accepted" if "plan" in entries else "spec accepted" if "spec" in entries else "draft"
     accepted_by = {name: f"{e.kto}, {e.kiedy}, {e.dowod}" for name, e in entries.items()}
-    return ChangeState(change, stage, accepted_by, done, total, problems)
+    return ChangeState(change, stage, accepted_by, done, total, problems, deltas)
+
+
+def _delta_scenarios(
+    docs: list[SpecDoc], change: str, markers: list[Marker], cases: list[Case] | None
+) -> list[ScenarioState]:
+    """Scenarios of the change's ADDED/MODIFIED blocks with their tests, so coverage is visible while building."""
+    return [
+        _scenario(scenario, markers, cases)
+        for doc in docs
+        if doc.change == change
+        for req in doc.with_content()
+        for scenario in req.scenarios
+    ]
 
 
 def status(repo: Repo, config: TraceConfig, cases: list[Case] | None) -> TraceStatus:
@@ -115,8 +132,16 @@ def status(repo: Repo, config: TraceConfig, cases: list[Case] | None) -> TraceSt
     markers = find_markers(repo, config)
     return TraceStatus(
         [_capability(doc, markers, cases) for doc in docs if doc.change is None],
-        [_change(repo, change) for change in active_changes(repo)],
+        [_change(repo, change, _delta_scenarios(docs, change, markers, cases)) for change in active_changes(repo)],
     )
+
+
+def _render_scenario(scenario: ScenarioState, indent: str) -> list[str]:
+    lines = [f"{indent}{scenario.id or '(no ID)'} {scenario.name}"]
+    lines.extend(f"{indent}  {t.path}::{t.test or f'line {t.line}'}  {t.result}" for t in scenario.tests)
+    if not scenario.tests:
+        lines.append(f"{indent}  (no test)")
+    return lines
 
 
 def render_status(state: TraceStatus) -> str:
@@ -126,13 +151,15 @@ def render_status(state: TraceStatus) -> str:
         for req in cap.requirements:
             lines.append(f"  {req.id or '(no ID)'} {req.name}")
             for scenario in req.scenarios:
-                lines.append(f"    {scenario.id or '(no ID)'} {scenario.name}")
-                lines.extend(f"      {t.path}::{t.test or f'line {t.line}'}  {t.result}" for t in scenario.tests)
-                if not scenario.tests:
-                    lines.append("      (no test)")
+                lines.extend(_render_scenario(scenario, "    "))
     lines.append("changes:" if state.changes else "changes: none open")
     for change in state.changes:
         lines.append(f"  {change.id}: {change.stage}, tasks {change.tasks_done}/{change.tasks_total}")
         lines.extend(f"    {stage} accepted: {who}" for stage, who in change.accepted_by.items())
         lines.extend(f"    ! {problem}" for problem in change.problems)
+        if change.scenarios:
+            tested = sum(1 for scenario in change.scenarios if scenario.tests)
+            lines.append(f"    delta scenarios: {tested}/{len(change.scenarios)} with a test")
+        for scenario in change.scenarios:
+            lines.extend(_render_scenario(scenario, "      "))
     return "\n".join(lines)

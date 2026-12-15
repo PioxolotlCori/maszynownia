@@ -15,6 +15,11 @@ z człowiekiem.
 
 1. Przeczytaj `openspec/config.yaml`, `.masz/config.toml`, specyfikacje dotkniętych zdolności w `openspec/specs/` i ADR
    w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory (a z nich prefiksy).
+   - Pierwsza zmiana w repo (brak `openspec/changes/archive/` i innych otwartych zmian): jeśli `standard.toml` repo
+     ma lint markdown z regułą „pierwszy nagłówek to H1” (R11), a jego `[markdown] skip` nie obejmuje delt, delta
+     nie przejdzie bramki. Zgłoś to człowiekowi jako osobną zmianę bramek (K3 „bramki”, fragment
+     `${CLAUDE_PLUGIN_ROOT}/templates/standard.toml-snippet`) do scalenia przed PR tej zmiany. Nie dopisuj
+     wyłączenia w PR zmiany zachowania.
 2. Ustalenie zakresu. Jeśli argument to brief albo zlecenie (tekst lub plik), najpierw wypisz z niego odpowiedzi na
    pytania wywiadu: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko (wyzwalacze klasy), jak sprawdzimy.
    - Pytania, na które brief odpowiada, pomiń; odpowiedzi zapisz jako założenia w `proposal.md` (sekcja

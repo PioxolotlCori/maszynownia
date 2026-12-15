@@ -18,6 +18,7 @@ from maszynownia.trace.acceptance import (
 from maszynownia.trace.specs import ARCHIVE_DIR, SpecDoc
 
 _TASK = re.compile(r"^[ \t]*[-*][ \t]+\[( |x|X)\][ \t]+(.*)$", re.MULTILINE)
+_SCENARIO_REF = re.compile(r"(?<![\w.-])[A-Z][A-Z0-9]*-\d{3,}\.\d+(?!\w|\.\d)")
 
 
 def _sum_findings(repo: Repo, change: str) -> tuple[list[Finding], set[str]]:
@@ -84,13 +85,26 @@ def task_progress(repo: Repo, change: str) -> tuple[int, int]:
     return sum(done for done, _ in tasks), len(tasks)
 
 
+def _ids_outside_tasks(path: str, text: str) -> list[Finding]:
+    """Scenario IDs on lines that are not `- [ ]` task lines (sub-bullets, prose): U6 does not count them."""
+    findings = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if _TASK.match(line):
+            continue
+        for sid in _SCENARIO_REF.findall(line):
+            message = f"line {number}: scenario {sid} outside a task line does not count; name it on the `- [ ]` line"
+            findings.append(Finding("U6", path, message))
+    return findings
+
+
 def uncovered_scenarios(repo: Repo, change: str, docs: list[SpecDoc]) -> list[Finding]:
-    """U6 findings of one change: delta scenarios that no line of its tasks.md names (none without tasks.md)."""
+    """U6 findings of one change: delta scenarios that no task line of its tasks.md names (none without tasks.md)."""
     tasks_path = change_dir(change) + "tasks.md"
     if tasks_path not in repo.files:
         return []
-    tasks = " ".join(text for _, text in _task_lines(repo.read(tasks_path)))
-    findings = []
+    text = repo.read(tasks_path)
+    tasks = " ".join(task for _, task in _task_lines(text))
+    findings = _ids_outside_tasks(tasks_path, text)
     for doc in docs:
         if doc.change != change:
             continue

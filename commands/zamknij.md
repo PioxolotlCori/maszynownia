@@ -19,7 +19,10 @@ Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/`
    przetrwały w `openspec/specs/`, i uruchom ponownie `masz check --base origin/master --junit <raport>` (U1, U2, U6).
 5. Przygotuj opis PR: podsumowanie w 6 liniach z `proposal.md`, klasa zmiany z uzasadnieniem, akceptacje (kto,
    kiedy, dowód z `akceptacja.yaml`), lista scenariuszy z testami (`masz stan`). Klasa K3: `K3` w tytule PR,
-   znaleziska recenzji bezpieczeństwa w opisie i informacja, że scala człowiek; agent nie scala PR klasy K3
-   (ADR 0007 maszynowni).
+   znaleziska recenzji bezpieczeństwa w opisie i informacja, kto scala. Agent nie scala PR klasy K3 (ADR 0007
+   maszynowni), chyba że każdy wyzwalacz K3 zmiany jest na liście `[klasy] agent_scala_k3` w `.masz/config.toml`
+   repo (stan z gałęzi docelowej, nie z PR), CI jest zielone, a recenzja K3 nie ma P1/P2. Wtedy opis PR podaje
+   wprost: „scalone przez agenta z delegacji `agent_scala_k3 = [...]`, wyzwalacze: ...”. PR, który zmienia samą
+   listę `agent_scala_k3`, zawsze scala człowiek.
 6. Dopisz w katalogu zmiany w archiwum pięć linii retrospektywy: rundy poprawek po przeglądzie, co wykryła bramka,
    co dopiero człowiek, co było niejasne w specyfikacji, ile trwało.

@@ -1,0 +1,8 @@
+# Snippet for the target repo's standard.toml (ADR 0004 of maszynownia). Needed when the repo runs rule R11
+# "the first heading is an H1": an OpenSpec delta (openspec/changes/<id>/specs/<capability>/spec.md) starts with
+# `## ADDED Requirements` and OpenSpec does not accept an H1 there. The skip is narrow: delta files only, not
+# openspec/specs/ (main specs keep their H1). Changing gate config is the K3 trigger "bramki" (ADR 0007): it goes in
+# its own PR, never inside the PR of a behaviour change. Merge it into an existing [markdown] table.
+
+[markdown]
+skip = ["openspec/changes/**/specs/**/spec.md"]
