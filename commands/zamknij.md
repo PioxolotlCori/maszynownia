@@ -11,8 +11,10 @@ Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/`
 kopii wg README maszynowni). Pytania do człowieka podają klasę decyzji wg ADR 0009 maszynowni (`[D2, default: ...,
 termin: ...]` albo `[D3]`); D3 bez odpowiedzi = czekasz, nigdy nie zakładasz zgody.
 
-1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, a tabela „Pytania do człowieka” w `stan.md` nie ma
-   otwartych D3. Inaczej przerwij i wypisz, czego brakuje.
+1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, `werdykty.md` ma wiersz `ZGODNE` dla każdego numeru
+   zadania i wiersz `recenzja` z `brak P1/P2` (szablon `${CLAUDE_PLUGIN_ROOT}/templates/change/werdykty.md`),
+   a tabela „Pytania do człowieka” w `stan.md` nie ma otwartych D3. Inaczej przerwij i wypisz, czego brakuje.
+   Zamknięcie idzie w tym samym PR co budowa, przed scaleniem: zbudowana, niezamknięta zmiana oblewa U6.
 2. Sprzeczność `proposal.md` i `design.md` (zakres, zachowanie, klasa): wygrywa `design.md` tylko wtedy, gdy zapisuje
    decyzję człowieka z datą (kto, kiedy, co rozstrzygnął). Inaczej zatrzymaj się i zadaj pytanie `[D3]` z obiema
    wersjami; zamknięcie czeka na odpowiedź.
@@ -35,7 +37,7 @@ termin: ...]` albo `[D3]`); D3 bez odpowiedzi = czekasz, nigdy nie zakładasz zg
    - Nowa zdolność: OpenSpec wpisuje w `## Purpose` tekst „TBD - created by archiving ...”. Zastąp go celem
      zdolności z `proposal.md` (sekcja Why, jedno-dwa zdania). `masz check` (L5) oblewa, gdy tekst zostanie.
    - Sprawdź, że linie `**ID**:` przetrwały w `openspec/specs/`.
-   - Uruchom ponownie `masz check --base origin/master --junit <raport>` (L5, U1, U2, U6). Raport z kroku 4 wolno
+   - Uruchom ponownie `masz check --base origin/master --junit <raport>` (L5, U1, U2, U5, U6, U7). Raport z kroku 4 wolno
      użyć tylko, gdy od jego commita zmieniły się wyłącznie pliki w `openspec/` i `docs/`:
      `git diff --name-only <sha raportu> -- . ':!openspec/' ':!docs/'` i
      `git status --porcelain --untracked-files=all -- . ':!openspec/' ':!docs/'` są puste. Inaczej uruchom testy

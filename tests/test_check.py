@@ -54,7 +54,10 @@ def test_l2_without_base_is_unmeasured_and_fails(repo: Path, capsys: pytest.Capt
 def test_l2_unknown_base_is_unmeasured(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: a typo in --base makes every legacy file look old (or new) instead of failing loudly."""
     write_file(repo, "docs/specs/001-old.md")
-    assert check(repo, capsys, "--base", "no-such-ref") == (1, [("L2", "docs/specs/", "UNMEASURED")])
+    code, found = check(repo, capsys, "--base", "no-such-ref")
+    assert code == 1
+    assert ("L2", "docs/specs/", "UNMEASURED") in found
+    assert all(status == "UNMEASURED" for _, _, status in found)
 
 
 def test_l3_rejects_working_notes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -45,7 +45,8 @@ zmiany zakładki procesu w atlasie).
 - `masz stan --json` (schemat `masz-stan/1`) zawsze wypisuje jeden dokument JSON: `schema`, `head` (commit repo
   albo `null`), `junit` (czy są wyniki testów), `errors` (repo lub konfiguracja nieczytelne, zły raport JUnit; kod
   wyjścia 1), `capabilities` (zdolność -> wymagania -> scenariusze -> testy z `result`) i `changes`: `id`, `title`
-  (H1 `proposal.md`), `stage` (`draft`, `spec_accepted`, `plan_accepted`, `unreadable`), `stale`, `acceptances`
+  (H1 `proposal.md`), `stage` (`draft`, `spec_accepted`, `plan_accepted`, `unreadable`), `stale`, `built` (wszystkie
+  zadania odhaczone: zmiana czeka na `zamknij`; pole dodane 2026-12-17 bez zmiany numeru schematu), `acceptances`
   (`spec`/`plan`: `kto`, `kiedy`, `dowod`, `current`, `problems`), `acceptance_error`, `tasks` (`done`, `total`
   albo `null` bez `tasks.md`), `coverage` (`scenarios`, `with_test`, `passed` albo `null` bez JUnit), `scenarios`.
   Uszkodzony plik zmiany to dane (`unreadable` z `acceptance_error`), nie wyjątek.

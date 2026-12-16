@@ -73,6 +73,11 @@ def _check_doc(doc: SpecDoc, owners: _Owners, scenarios: dict[str, str]) -> list
             findings.append(Finding("U1", doc.path, f"line {req.line}: {problem}"))
         elif req.rid is not None:
             owners.requirements.setdefault(req.rid, (doc.path, doc.capability, req.name))
+        if not req.scenarios:
+            hint = f"#### Scenario: {req.rid or 'ABC-123'}.1 ..."
+            findings.append(
+                Finding("U1", doc.path, f"line {req.line}: requirement {req.name!r} has no scenario ({hint})")
+            )
         seen = scenarios
         if req.section == MODIFIED:
             # The block repeats the scenarios of the requirement it replaces: those IDs are not duplicates.

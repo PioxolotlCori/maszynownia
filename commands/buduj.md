@@ -40,12 +40,17 @@ zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzen
       dla tego zadania, potem `masz tura zamknij` (każda zmiana w drzewie = tura odrzucona; cofnij zmiany i porzuć
       turę `masz tura porzuc`, werdykt takiej tury jest nieważny - uruchom weryfikację ponownie). Werdykt
       `NIEZGODNE` = nowa tura budowy dla poprawki.
-   6. Odhacz zadanie w `tasks.md` (`- [x]`; hak H2 to przepuszcza, bo odhaczenie nie zmienia sumy planu),
-      zaktualizuj w `stan.md` licznik zadań i następny krok i zacommituj oba pliki sama (poza turą, przed następną).
+   6. Odhacz zadanie w `tasks.md` (`- [x]`; hak H2 to przepuszcza, bo odhaczenie nie zmienia sumy planu), dopisz
+      werdykt do `werdykty.md` zmiany (szablon `${CLAUDE_PLUGIN_ROOT}/templates/change/werdykty.md`: numer
+      zadania, `ZGODNE`, commit tury budowy, `weryfikatorka-zgodnosci`), zaktualizuj w `stan.md` licznik zadań
+      i następny krok i zacommituj te pliki sama (poza turą, przed następną).
 4. Po ostatnim zadaniu otwórz turę tylko do odczytu `--rola recenzentka-jakosci` i uruchom agentkę
    `recenzentka-jakosci` na całym diffie (przy klasie K3 w trybie K3: także recenzja bezpieczeństwa), potem
    `masz tura zamknij`. Znaleziska P1 i P2 popraw w turach budowy (D1), o P3 zdecyduj sama i zapisz decyzję (D1).
-   W `stan.md` zapisz budowę jako zakończoną i wynik przeglądu.
+   Wynik przeglądu bez P1/P2 dopisz w `werdykty.md` jako wiersz `recenzja | brak P1/P2 | <commit> |
+   recenzentka-jakosci`. W `stan.md` zapisz budowę jako zakończoną i wynik przeglądu.
+   Zmiana z kompletem zadań jest zbudowana (`masz stan`: built) i `masz check` (U6) jest czerwone, dopóki nie
+   zostanie zamknięta: `zamknij` idzie w tym samym PR, przed scaleniem.
 5. Jeśli okaże się, że specyfikacja albo plan są błędne albo zadanie potrzebuje pliku lub decyzji spoza planu:
    zatrzymaj się i zadaj człowiekowi pytanie `[D3]` o wycofanie akceptacji
    (`masz akceptuj <id> --etap spec|plan --wycofaj` uruchamia orkiestratorka poza sesją etapu). Brak odpowiedzi =

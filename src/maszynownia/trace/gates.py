@@ -1,4 +1,5 @@
-"""U5 (accepted before built, unchanged since) and U6 (every delta scenario planned, closed changes done)."""
+"""U5 (accepted before built, unchanged since, also when archived) and U6 (scenarios planned, built changes closed,
+closed changes done and verified)."""
 
 from __future__ import annotations
 
@@ -15,9 +16,14 @@ from maszynownia.trace.acceptance import (
     drift,
     read_acceptance,
 )
+from maszynownia.trace.origin import new_archives
 from maszynownia.trace.specs import ARCHIVE_DIR, SpecDoc
 
 _TASK = re.compile(r"^[ \t]*[-*][ \t]+\[( |x|X)\][ \t]+(.*)$", re.MULTILINE)
+_TASK_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\b")
+VERDICTS = "werdykty.md"
+_REVIEW = "recenzja"
+_VERDICT_CELLS = 2
 _SCENARIO_REF = re.compile(r"(?<![\w.-])[A-Z][A-Z0-9]*-\d{3,}\.\d+(?!\w|\.\d)")
 
 
@@ -41,11 +47,28 @@ def _sum_findings(repo: Repo, change: str) -> tuple[list[Finding], set[str]]:
     return findings, set(entries)
 
 
+def _archive_findings(repo: Repo, base: str | None) -> list[Finding]:
+    """Changes archived in this diff carry their acceptances (spec; plan when planned), unchanged since."""
+    findings = []
+    for change in new_archives(repo, base):
+        drifted, stages = _sum_findings(repo, change)
+        findings.extend(drifted)
+        planned = change_dir(change) + "tasks.md" in repo.files
+        missing = [stage for stage in STAGES if stage not in stages and (stage == "spec" or planned)]
+        if missing:
+            message = f"archived without `{'` and `'.join(missing)}` acceptance; archive only accepted changes"
+            findings.append(Finding("U5", change_dir(change), message))
+    return findings
+
+
 def check_acceptance(repo: Repo, config: TraceConfig, base: str | None) -> RuleResult:
     """U5: accepted files match their checksums; a diff with code that touches a change needs both acceptances."""
     title = "changes with code are accepted and unchanged since"
     changes = active_changes(repo)
-    findings: list[Finding] = []
+    try:
+        findings = _archive_findings(repo, base)
+    except GitError as exc:
+        findings = [Finding("U5", ARCHIVE_DIR, f"cannot read base {base!r}: {exc}", Status.UNMEASURED)]
     accepted: dict[str, set[str]] = {}
     for change in changes:
         drifted, stages = _sum_findings(repo, change)
@@ -131,14 +154,48 @@ def check_tasks(repo: Repo, docs: list[SpecDoc], base: str | None) -> RuleResult
     findings = []
     for change in active_changes(repo):
         findings.extend(uncovered_scenarios(repo, change, docs))
+        done, total = task_progress(repo, change)
+        if total and done == total:
+            message = f"all {total} task(s) done: the change is built; close it (`zamknij`, archive) before merging"
+            findings.append(Finding("U6", change_dir(change) + "tasks.md", message))
     try:
         archives = _new_archives(repo, base)
     except GitError as exc:
         message = f"cannot read base {base!r}: {exc}"
         return RuleResult("U6", title, [*findings, Finding("U6", ARCHIVE_DIR, message, Status.UNMEASURED)])
     for path in archives:
-        open_tasks = [text for done, text in _task_lines(repo.read(path)) if not done]
+        tasks = _task_lines(repo.read(path))
+        open_tasks = [text for done, text in tasks if not done]
         if open_tasks:
             message = f"archived with {len(open_tasks)} open task(s), first: {open_tasks[0][:80]!r}"
             findings.append(Finding("U6", path, message))
+        findings.extend(_verdict_findings(repo, path.removesuffix("tasks.md") + VERDICTS, tasks))
     return RuleResult("U6", title, findings)
+
+
+def _rows(text: str) -> dict[str, str]:
+    """First cell -> second cell of the markdown table rows in werdykty.md."""
+    rows: dict[str, str] = {}
+    for line in text.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.lstrip().startswith("|") and len(cells) >= _VERDICT_CELLS:
+            rows.setdefault(cells[0].lower(), cells[1])
+    return rows
+
+
+def _verdict_findings(repo: Repo, path: str, tasks: list[tuple[bool, str]]) -> list[Finding]:
+    """werdykty.md of an archived change: `ZGODNE` for every numbered task and a quality review without P1/P2."""
+    if path not in repo.files:
+        return [Finding("U6", path, "missing: an archived change records the verdict of every task and the review")]
+    rows = _rows(repo.read(path))
+    problems = []
+    for _, text in tasks:
+        number = _TASK_NUMBER.match(text)
+        if number is None:
+            problems.append(f"task {text[:40]!r} has no number to match a verdict")
+        elif not rows.get(number.group(1), "").upper().startswith("ZGODNE"):
+            problems.append(f"task {number.group(1)} has no `ZGODNE` verdict")
+    review = next((value for key, value in rows.items() if key.startswith(_REVIEW)), None)
+    if review is None or not review.lower().startswith("brak p1"):
+        problems.append(f"no `{_REVIEW}` row with `brak P1/P2`")
+    return [Finding("U6", path, "; ".join(problems))] if problems else []

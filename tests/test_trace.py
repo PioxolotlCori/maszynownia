@@ -150,7 +150,7 @@ def test_u6_archived_change_with_open_tasks(traced: Path, capsys: pytest.Capture
     write_file(traced, "openspec/changes/archive/2026-12-14-logout/tasks.md", "- [x] 1.1 done\n- [ ] 1.2 open\n")
     code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
     assert code == 1
-    assert found == [("U6", "openspec/changes/archive/2026-12-14-logout/tasks.md", "ERROR")]
+    assert ("U6", "openspec/changes/archive/2026-12-14-logout/tasks.md", "ERROR") in found
 
 
 def test_u6_scenario_id_in_sub_bullet_is_reported(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:

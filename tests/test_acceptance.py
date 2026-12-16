@@ -36,7 +36,7 @@ def change(repo: Path) -> Path:
     write_file(repo, CHANGE + "proposal.md", "# Logout\n")
     write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
     write_file(repo, CHANGE + "design.md", "# Design\n")
-    write_file(repo, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n")
+    write_file(repo, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n")
     commit(repo)
     return repo
 
@@ -54,7 +54,7 @@ def test_accepted_change_with_code_passes(change: Path, capsys: pytest.CaptureFi
     assert accept(change, capsys, "spec")[0] == 0
     assert accept(change, capsys, "plan")[0] == 0
     write_file(change, "src/app.py", "x = 1\n")
-    write_file(change, CHANGE + "tasks.md", "- [x] 1.1 Logout endpoint (AUTH-002.1)\n")  # ticking is progress
+    write_file(change, CHANGE + "tasks.md", "- [x] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n")  # progress
     assert findings(change, capsys, "--base", base) == []
 
 
@@ -124,6 +124,10 @@ def test_stage_session_cannot_accept(
     assert run(change, capsys, "akceptuj", "logout", "--etap", "spec", "--wycofaj")[0] == 1
 
 
+def u0(found: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
+    return [finding for finding in found if finding[0] == "U0"]
+
+
 def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the baseline accepts new debt (it must only shrink) or keeps entries that are already fixed."""
     write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
@@ -135,7 +139,7 @@ def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.Captu
         repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login", "AUTH-001.1 Good", "AUTH-001.2 Bad"))
     )
     assert run(repo, capsys, "baseline", "--write")[0] == 0
-    assert findings(repo, capsys, "--base", base) == [("U0", ".masz/baseline.json", "ERROR")]
+    assert u0(findings(repo, capsys, "--base", base)) == [("U0", ".masz/baseline.json", "ERROR")]
     write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login")))
     assert ("U0", ".masz/baseline.json", "ERROR") in findings(repo, capsys, "--base", base)
 

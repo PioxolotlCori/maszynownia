@@ -4,7 +4,7 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz check L0-L6, U0-U6
+enforced-by: masz check L0-L6, U0-U7
 ---
 
 # ADR 0002: Reguły `masz check` - układ (L) i śledzenie ustaleń (U)
@@ -30,7 +30,7 @@ zmierzyć?
 
 ## Decision Outcome
 
-Wybrana opcja: L0-L6 (E0) i U0-U6 (E1), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
+Wybrana opcja: L0-L6 (E0), U0-U6 (E1) i U7 (E2.2), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
@@ -59,12 +59,13 @@ Reguły śledzenia ustaleń (E1; konfiguracja w `[trace]` w `.masz/config.toml`)
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
 | U0 | długiem, który rośnie albo udaje, że jest | `.masz/baseline.json`: poprawny format, tylko U2/U3, brak nieaktualnych wpisów, brak nowych wpisów względem pliku w `--base` (niepusty plik bez `--base`: `UNMEASURED`) |
-| U1 | specyfikacją bez identyfikatorów i literówkami w formacie | w `openspec/specs/**/spec.md` i deltach otwartych zmian (`ADDED`, `MODIFIED`): dokładnie jedna linia `**ID**: PREFIKS-NNN` na wymaganie, ID unikalne, scenariusze `ID.n` należące do swojego wymagania i unikalne; `MODIFIED` powtarza ID wymagania z głównej specyfikacji (ADR 0004); dwie otwarte zmiany nie dodają tego samego ID; prefiks ID należy do jednej zdolności (dwie różne `specs/<cap>` z tym samym prefiksem = błąd) |
+| U1 | specyfikacją bez identyfikatorów i literówkami w formacie | w `openspec/specs/**/spec.md` i deltach otwartych zmian (`ADDED`, `MODIFIED`): dokładnie jedna linia `**ID**: PREFIKS-NNN` na wymaganie, co najmniej jeden scenariusz na wymaganie (OpenSpec odrzuca wymaganie bez scenariusza), ID unikalne, scenariusze `ID.n` należące do swojego wymagania i unikalne; `MODIFIED` powtarza ID wymagania z głównej specyfikacji (ADR 0004); dwie otwarte zmiany nie dodają tego samego ID; prefiks ID należy do jednej zdolności (dwie różne `specs/<cap>` z tym samym prefiksem = błąd) |
 | U2 | ustaleniem bez testu | każdy scenariusz z `openspec/specs/` ma znacznik `spec: ID` w plikach `[trace] tests` |
 | U3 | testem osieroconym po usunięciu lub zmianie wymagania | każdy znacznik wskazuje scenariusz z głównej specyfikacji albo z delty otwartej zmiany |
 | U4 | testem, który istnieje, ale nie działa albo jest wyłączony | test ze znacznikiem w raporcie `--junit` jako zaliczony (nie pominięty, nie oblany, nie brakujący); bez `--junit`: `UNMEASURED`, chyba że `[trace] junit = "optional"` albo `--local` (tylko lokalnie); nieczytelny raport: `UNMEASURED` |
-| U5 | budową przed akceptacją i cichą zmianą specyfikacji lub planu po akceptacji | sumy z `akceptacja.yaml` wobec plików zmiany; diff `--base` z kodem (`[trace] code`), który dotyka katalogu zmiany, wymaga wpisów `spec` i `plan` (ADR 0006); otwarte zmiany bez `--base`: `UNMEASURED` |
-| U6 | wymaganiem zgubionym między specyfikacją a planem i zamknięciem niedokończonej zmiany | każdy scenariusz z delty występuje w linii zadania `tasks.md` (gdy `tasks.md` istnieje); identyfikator scenariusza poza linią zadania (podpunkt, opis) = błąd, bo nie jest liczony; zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) nie ma otwartych zadań |
+| U5 | budową przed akceptacją, cichą zmianą specyfikacji lub planu po akceptacji i zmianą wpisaną od razu do archiwum | sumy z `akceptacja.yaml` wobec plików zmiany; diff `--base` z kodem (`[trace] code`), który dotyka katalogu zmiany, wymaga wpisów `spec` i `plan` (ADR 0006); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) ma wpis `spec` (i `plan`, gdy ma `tasks.md`) zgodny z sumami; otwarte zmiany bez `--base`: `UNMEASURED` |
+| U6 | wymaganiem zgubionym między specyfikacją a planem, zbudowaną zmianą bez zamknięcia i zamknięciem niedokończonej albo niesprawdzonej zmiany | każdy scenariusz z delty występuje w linii zadania `tasks.md` (gdy `tasks.md` istnieje); identyfikator scenariusza poza linią zadania (podpunkt, opis) = błąd, bo nie jest liczony; otwarta zmiana z kompletem odhaczonych zadań = błąd („zbudowana = do zamknięcia”: `zamknij` w tym samym PR co budowa); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) nie ma otwartych zadań i ma `werdykty.md`: wiersz `ZGODNE` dla każdego numeru zadania i wiersz `recenzja` z `brak P1/P2` |
+| U7 | specyfikacją główną zmienioną albo dopisaną wprost, bez delty i akceptacji | wymaganie dodane, zmienione albo usunięte w `openspec/specs/` względem `--base` ma swój ID albo nazwę w delcie tej zdolności w zmianie zarchiwizowanej w tym diffie z wpisem `spec`; bez `--base` przy niepustej specyfikacji głównej: `UNMEASURED`; `--base` bez `.masz/config.toml` (repo wchodzi pod reguły w tym diffie): pomijana |
 
 Wyjście: linia `KOD ścieżka: opis` na każde znalezisko (`UNMEASURED` wypisane w opisie), potem podsumowanie
 `masz check: P/N rules passed, E errors, U unmeasured`. `--json` daje to samo maszynowo (`ok`, `summary`, `rules`).
@@ -89,7 +90,8 @@ w jednym PR i dodanie większego w następnym obchodzi tę zasadę; taki PR zmie
 
 ### Confirmation
 
-Testy w `tests/test_check.py` (L0-L6), `tests/test_trace.py` (U1-U4, U6) i `tests/test_acceptance.py` (U0, U5):
+Testy w `tests/test_check.py` (L0-L6), `tests/test_trace.py` (U1-U4, U6), `tests/test_acceptance.py` (U0, U5)
+i `tests/test_closing.py` (U1 bez scenariusza, U5 w archiwum, U6 zbudowana zmiana i werdykty, U7):
 każda reguła ma test łapiący naruszenie, a `UNMEASURED` ma test, że oblewa. Repo maszynowni sprawdza samo siebie
 w CI (`uv run masz check`).
 

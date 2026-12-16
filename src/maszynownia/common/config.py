@@ -69,7 +69,7 @@ class LayoutConfig:
 
 @dataclass(frozen=True)
 class TraceConfig:
-    """Where code and tests live, and how strict the JUnit requirement is (rules U1-U6)."""
+    """Where code and tests live, and how strict the JUnit requirement is (rules U1-U7)."""
 
     code: tuple[str, ...] = ("src/**",)
     tests: tuple[str, ...] = ("tests/**",)

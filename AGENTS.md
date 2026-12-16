@@ -13,7 +13,7 @@ uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pyt
 ## Układ
 
 - `src/maszynownia/` - moduły (katalogi): `common/` (wspólne: wynik, repo przez git, konfiguracja, globy),
-  `layout/` (reguły L1-L6), `trace/` (reguły U0-U6, akceptacja, haki, `stan`), `cli/` (korzeń kompozycji, `masz`).
+  `layout/` (reguły L1-L6), `trace/` (reguły U0-U7, akceptacja, haki, `stan`), `cli/` (korzeń kompozycji, `masz`).
   Moduły nie importują się nawzajem poza `common`.
 - `commands/`, `agents/`, `hooks/` - plugin (markdown, `hooks.json` + skrypt wołający `masz hook`); `packs/<język>/`
   - paczki językowe.

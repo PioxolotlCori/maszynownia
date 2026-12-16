@@ -48,6 +48,7 @@ def _change(change: ChangeState, with_results: bool) -> dict[str, Any]:
         "title": change.title,
         "stage": change.stage,
         "stale": change.stale,
+        "built": change.built,
         "acceptances": acceptances,
         "acceptance_error": change.acceptance_error,
         "tasks": tasks,

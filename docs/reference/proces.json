@@ -24,8 +24,8 @@
       "id": "buduj",
       "command": "commands/buduj.md",
       "who": ["glowna-sesja", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci"],
-      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu", "przegląd jakości całego diffu"],
-      "closes": "wszystkie zadania odhaczone, werdykt ZGODNE, brak P1 i P2",
+      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md)"],
+      "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), werdykt ZGODNE, brak P1 i P2",
       "acceptance": null,
       "adr": ["0005", "0008"]
     },
@@ -34,7 +34,7 @@
       "command": "commands/zamknij.md",
       "who": ["glowna-sesja", "czlowiek"],
       "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą zmiany"],
-      "closes": "scalenie PR przez agentkę wg klasy ryzyka (K3 bez delegacji: po zgodzie człowieka D3 z dowodem w PR)",
+      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy ryzyka (K3 bez delegacji: po zgodzie człowieka D3 z dowodem w PR)",
       "acceptance": null,
       "adr": ["0007", "0009", "0011"]
     }
@@ -75,7 +75,7 @@
     {"id": "result", "label": "wynik w raporcie JUnit", "example": "passed", "adr": "0002"}
   ],
   "gates": [
-    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6"], "adr": "0002"},
+    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7"], "adr": "0002"},
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
     {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj ani nie wyczyści MASZ_SESJA_ETAPU", "rules": [], "adr": "0006"},

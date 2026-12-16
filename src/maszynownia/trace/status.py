@@ -81,6 +81,11 @@ class ChangeState:
     scenarios: list[ScenarioState] = field(default_factory=list)  # delta scenarios -> tests -> results
 
     @property
+    def built(self) -> bool:
+        """Every task is ticked: the change waits for `zamknij` (archive), it must not stay open on the target."""
+        return self.tasks is not None and self.tasks[1] > 0 and self.tasks[0] == self.tasks[1]
+
+    @property
     def stale(self) -> bool:
         return any(not entry.current for entry in self.acceptances.values())
 
@@ -190,7 +195,8 @@ def render_status(state: TraceStatus) -> str:
     lines.append("changes:" if state.changes else "changes: none open")
     for change in state.changes:
         done, total = change.tasks or (0, 0)
-        lines.append(f"  {change.id}: {CHANGE_STAGES[change.stage]}, tasks {done}/{total}")
+        built = "built, close it (zamknij); " if change.built else ""
+        lines.append(f"  {change.id}: {built}{CHANGE_STAGES[change.stage]}, tasks {done}/{total}")
         for stage, entry in change.acceptances.items():
             lines.append(f"    {stage} accepted: {entry.kto}, {entry.kiedy}, {entry.dowod}")
             lines.extend(f"    ! {stage}: {problem}" for problem in entry.problems)

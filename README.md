@@ -79,7 +79,7 @@ jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki 
 
 ## `masz`
 
-- `masz check [--base <ref>] [--junit <raport.xml>] [--local]` - reguły układu L0-L6 i śledzenia ustaleń U0-U6
+- `masz check [--base <ref>] [--junit <raport.xml>] [--local]` - reguły układu L0-L6 i śledzenia ustaleń U0-U7
   ([ADR 0002](docs/adr/0002-reguly-masz-check.md)). Wypisuje linie `KOD ścieżka: opis` i podsumowanie; `--json`
   daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
   nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów. `--local` (tylko
