@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from maszynownia.common import GitError, git, matches, open_repo
-from maszynownia.turn.order import PROTECTED, ROLES, TURN_PATH, Turn, TurnError, drop_turn, load_turn, save_turn
+from maszynownia.turn.order import ROLES, TURN_PATH, Turn, TurnError, drop_turn, load_turn, protected, save_turn
 
 _LISTED = 5
 _STATUS = len("XY ")  # porcelain v1 entry prefix
@@ -80,7 +80,7 @@ def outside(turn: Turn, files: list[str]) -> list[str]:
     for path in files:
         if turn.read_only:
             problems.append(f"{path} (read-only turn of {turn.role}: no file may change)")
-        elif matches(path, PROTECTED):
+        elif matches(path, protected(turn.role)):
             problems.append(f"{path} (accepted change artifact: outside every turn's scope, ADR 0008)")
         elif not matches(path, turn.scope):
             problems.append(f"{path} (not in the scope {', '.join(turn.scope)})")

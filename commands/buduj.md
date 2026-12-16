@@ -14,9 +14,10 @@ zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzen
 ..., termin: ...]` albo `[D3]`); D1 robisz sama i meldujesz w `stan.md`.
 
 1. `masz stan`: jeśli zmiana nie ma etapu `plan accepted` albo ma problemy z sumami, przerwij. Akceptacja planu to
-   krok człowieka między komendami, więc etap ustawia dopiero ta komenda: w `stan.md` zapisz akceptację planu (kto,
-   kiedy - z `masz stan`) i budowę „w toku, 0/N zadań”; odczytaj klasę ryzyka. Sprawdź tabelę „Pytania do człowieka”
-   w `stan.md`: D2 po terminie zamknij defaultem i zapisz to; otwarte D3, które blokują budowę, = przerwij.
+   krok między komendami (zapis orkiestratorki po odpowiedzi właściciela albo, przy K2, po terminie D2), więc etap
+   ustawia dopiero ta komenda: w `stan.md` zapisz akceptację planu (kto, kiedy - z `masz stan`) i budowę „w toku,
+   0/N zadań”; odczytaj klasę ryzyka. Sprawdź tabelę „Pytania do człowieka” w `stan.md`: D2 po terminie zamknij
+   defaultem i zapisz to; otwarte D3, które blokują budowę, = przerwij.
 2. Odczytaj z `.masz/config.toml` i paczki językowej (`packs/<język>/pack.toml` w pluginie) polecenia testów
    z raportem JUnit i polecenie `check`. Drzewo musi być czyste (tura zaczyna się od HEAD): zmiany głównej sesji
    zacommituj przed pierwszą turą.
@@ -47,8 +48,8 @@ zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzen
    W `stan.md` zapisz budowę jako zakończoną i wynik przeglądu.
 5. Jeśli okaże się, że specyfikacja albo plan są błędne albo zadanie potrzebuje pliku lub decyzji spoza planu:
    zatrzymaj się i zadaj człowiekowi pytanie `[D3]` o wycofanie akceptacji
-   (`!masz akceptuj <id> --etap spec|plan --wycofaj`). Brak odpowiedzi = budowa czeka. Nigdy nie obchodź haka H2
-   ani zakresu tury.
+   (`masz akceptuj <id> --etap spec|plan --wycofaj` uruchamia orkiestratorka poza sesją etapu). Brak odpowiedzi =
+   budowa czeka. Nigdy nie obchodź haka H2 ani zakresu tury.
 6. Recenzja znalazła P1 w commicie z etapu specyfikacji albo planu (nie z budowy, np. zmiana konfiguracji bramki
    albo poprawka narzędzia dorzucona przy pisaniu delty): zatrzymaj się. Nie zmieniaj zaakceptowanych plików
    i nie poprawiaj tego w PR zmiany. Poprawkę wynieś do osobnego PR z własną klasą wg ADR 0007 (np. zmiana bramek

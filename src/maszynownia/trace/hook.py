@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from maszynownia.common import GitError, open_repo
+from maszynownia.trace.accept import STAGE_SESSION_ENV
 from maszynownia.trace.acceptance import (
     ACCEPTANCE,
     AcceptanceError,
@@ -21,17 +22,24 @@ from maszynownia.trace.specs import change_of
 _SELF_ACCEPT = re.compile(r"\bmasz(?:ynownia)?\b[^\n]*\bakceptuj\b")
 # Best effort: a shell command that names akceptacja.yaml and could write it (redirect or a writing program).
 _SHELL_WRITE = re.compile(r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b")
+# Clearing the stage session marker that makes `masz akceptuj` refuse (unset, env -u, empty assignment).
+_STAGE_ENV_CLEAR = re.compile(
+    rf"\bunset\b[^\n;&|]*\b{STAGE_SESSION_ENV}\b|-u\s*{STAGE_SESSION_ENV}\b|\b{STAGE_SESSION_ENV}=(?:\s|$|[;&|]|''|\"\")"
+)
 WRITE_TOOLS = ("Edit", "MultiEdit", "Write", "NotebookEdit")
+_RECORDED_OUTSIDE = (
+    "the owner accepts in the conversation and the orchestrator records it outside the stage session "
+    "(`masz akceptuj ... --dowod`, ADR 0006)"
+)
 
 
 def _h1(command: str) -> str | None:
     if _SELF_ACCEPT.search(command):
-        return (
-            "H1: acceptance is a human decision. Ask the human to run `masz akceptuj` in their own shell "
-            "(in Claude Code: `!masz akceptuj ...`)."
-        )
+        return f"H1: an agent never accepts; {_RECORDED_OUTSIDE}. End your stage with a [D3] question to the owner."
+    if _STAGE_ENV_CLEAR.search(command):
+        return f"H1: {STAGE_SESSION_ENV} marks this stage session; clearing it is refused."
     if ACCEPTANCE in command and _SHELL_WRITE.search(command):
-        return "H1: akceptacja.yaml is written only by `masz akceptuj`, run by a human; read it with cat or git show."
+        return f"H1: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}. Read it with cat."
     return None
 
 
@@ -92,7 +100,7 @@ def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
     root, rel, change = target
     name = rel.removeprefix(change_dir(change))
     if name == ACCEPTANCE:
-        return "H2: akceptacja.yaml is written only by `masz akceptuj`, run by a human."
+        return f"H2: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}."
     stage = stage_of(name)
     repo = open_repo(root)
     try:
@@ -108,8 +116,8 @@ def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
         return None  # e.g. ticking a box in tasks.md: the accepted content stays the same
     return (
         f"H2: {rel} is covered by the `{stage}` acceptance of change {change!r} ({entries[stage].kto}). "
-        f"Changing it needs a new acceptance: ask the human to run `masz akceptuj {change} --etap {stage} --wycofaj`, "
-        "then edit, then accept again."
+        "Changing it needs a new acceptance: stop and ask the owner a [D3] question about withdrawing it "
+        f"(the orchestrator runs `masz akceptuj {change} --etap {stage} --wycofaj`), then edit, then accept again."
     )
 
 

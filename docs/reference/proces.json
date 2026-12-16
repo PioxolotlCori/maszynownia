@@ -5,20 +5,20 @@
     {
       "id": "zmiana",
       "command": "commands/zmiana.md",
-      "who": ["glowna-sesja", "czlowiek"],
+      "who": ["glowna-sesja", "analityczka", "czlowiek", "orkiestratorka"],
       "produces": ["proposal.md (klasa ryzyka, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md"],
-      "closes": "akceptacja specyfikacji przez człowieka",
+      "closes": "akceptacja specyfikacji (D3) przez właściciela w kanale rozmowy, zapisana przez orkiestratorkę poza sesją etapu",
       "acceptance": "spec",
-      "adr": ["0004", "0006", "0007"]
+      "adr": ["0004", "0006", "0007", "0012"]
     },
     {
       "id": "plan",
       "command": "commands/plan.md",
-      "who": ["glowna-sesja"],
+      "who": ["glowna-sesja", "czlowiek", "orkiestratorka"],
       "produces": ["design.md (decyzje, pliki, ryzyka, wycofanie)", "tasks.md (zadania z ID scenariuszy)"],
-      "closes": "akceptacja planu przez człowieka",
+      "closes": "plan: przy K2 decyzja D2 (default: buduję po terminie), przy K3 akceptacja D3; zapis przez orkiestratorkę poza sesją etapu",
       "acceptance": "plan",
-      "adr": ["0006"]
+      "adr": ["0006", "0009"]
     },
     {
       "id": "buduj",
@@ -40,15 +40,27 @@
     }
   ],
   "roles": [
-    {"id": "czlowiek", "file": null, "does": "odpowiada na pytania D2 i D3, akceptuje specyfikację i plan, daje zgodę (D3) na scalenie PR K3 bez delegacji"},
-    {"id": "glowna-sesja", "file": null, "does": "prowadzi komendy, rozmawia z człowiekiem, otwiera i zamyka tury agentek"},
+    {"id": "czlowiek", "file": null, "does": "odpowiada w kanale rozmowy na pytania D2 i D3: akceptuje specyfikację (i plan K3), daje zgodę (D3) na scalenie PR K3 bez delegacji"},
+    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
+    {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu (MASZ_SESJA_ETAPU), otwiera i zamyka tury agentek; nigdy nie akceptuje"},
+    {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi zwraca głównej sesji"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
     {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, przy K3 także bezpieczeństwa"}
   ],
   "acceptances": [
-    {"id": "spec", "covers": ["proposal.md", "specs/**/spec.md"], "command": "masz akceptuj <zmiana> --etap spec", "adr": "0006"},
-    {"id": "plan", "covers": ["design.md", "tasks.md"], "command": "masz akceptuj <zmiana> --etap plan", "adr": "0006"}
+    {
+      "id": "spec",
+      "covers": ["proposal.md", "specs/**/spec.md"],
+      "command": "masz akceptuj <zmiana> --etap spec --kto <imię> --dowod <wiadomość, cytat, data>",
+      "adr": "0006"
+    },
+    {
+      "id": "plan",
+      "covers": ["design.md", "tasks.md"],
+      "command": "masz akceptuj <zmiana> --etap plan --kto <imię> --dowod <wiadomość, cytat, data>",
+      "adr": "0006"
+    }
   ],
   "change_stages": [
     {"id": "draft", "label": "projekt"},
@@ -66,14 +78,14 @@
     {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6"], "adr": "0002"},
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
-    {"id": "H1", "label": "hak: agent nie uruchomi masz akceptuj", "rules": [], "adr": "0006"},
+    {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj ani nie wyczyści MASZ_SESJA_ETAPU", "rules": [], "adr": "0006"},
     {"id": "H2", "label": "hak: agent nie zmieni zaakceptowanego pliku", "rules": [], "adr": "0006"},
     {"id": "H3", "label": "hak: brak git commit w otwartej turze", "rules": [], "adr": "0008"}
   ],
   "risk_classes": [
     {"id": "K1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie", "process": "bez komendy zmiana; zwykły PR", "merge": "agent po zielonym CI"},
-    {"id": "K2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, migracja tylko dodająca", "process": "zmiana, akceptacja spec, plan, akceptacja planu, buduj, zamknij; weryfikatorka i recenzentka", "merge": "agent po zielonym CI, werdykcie ZGODNE i bez P1"},
-    {"id": "K3", "triggers": "sekrety, sieć, uprawnienia, dane użytkownika, migracje zmieniające dane, CI i wdrożenie, konfiguracja bramek", "process": "jak K2 oraz recenzja bezpieczeństwa", "merge": "agent po zielonym CI i recenzji K3: z delegacji agent_scala_k3 bez pytania, inaczej po zgodzie człowieka D3 z dowodem w PR (ADR 0011)"}
+    {"id": "K2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, migracja tylko dodająca", "process": "zmiana, akceptacja spec (D3), plan, plan jako D2 z defaultem „buduję”, buduj, zamknij; weryfikatorka i recenzentka", "merge": "agent po zielonym CI, werdykcie ZGODNE i bez P1"},
+    {"id": "K3", "triggers": "sekrety, sieć, uprawnienia, dane użytkownika, migracje zmieniające dane, CI i wdrożenie, konfiguracja bramek", "process": "jak K2, ale plan to akceptacja D3; recenzja bezpieczeństwa", "merge": "agent po zielonym CI i recenzji K3: z delegacji agent_scala_k3 bez pytania, inaczej po zgodzie człowieka D3 z dowodem w PR (ADR 0011)"}
   ],
   "k3_delegation": {
     "config": ".masz/config.toml [klasy] agent_scala_k3",
@@ -97,6 +109,7 @@
     {"number": "0008", "file": "docs/adr/0008-kontrakt-tury.md", "title": "Kontrakt tury agenta", "status": "accepted"},
     {"number": "0009", "file": "docs/adr/0009-klasy-decyzji.md", "title": "Klasy decyzji D1-D3", "status": "accepted"},
     {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"},
-    {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "accepted"}
+    {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "accepted"},
+    {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"}
   ]
 }

@@ -112,7 +112,16 @@ def test_stan_json_change_without_acceptance(change: Path, capsys: pytest.Captur
 
 def test_stan_json_stale_acceptance(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: a spec changed after acceptance is still shown as accepted and current."""
-    accept = ["akceptuj", "logout", "--etap", "spec", "--kto", "Owner", "--dowod", "chat"]
+    accept = [
+        "akceptuj",
+        "logout",
+        "--etap",
+        "spec",
+        "--kto",
+        "Owner",
+        "--dowod",
+        "1582896817035550832: „ok”, 2026-12-14",
+    ]
     assert main([*accept, "--root", str(change)]) == 0
     capsys.readouterr()
     write_file(change, CHANGE + "proposal.md", "# Logout button\n\nWhy, rewritten.\n")

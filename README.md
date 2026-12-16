@@ -58,7 +58,24 @@ w `context`) i dopisz `.masz/tmp/` do `.gitignore`. Szablon pamięci zmiany
 [templates/change/stan.md](templates/change/stan.md) i projektu [templates/change/design.md](templates/change/design.md)
 komendy pluginu kopiują same. Repo z lintem markdown, który wymaga H1 na początku pliku, wyłącza go dla delt
 OpenSpec fragmentem [templates/standard.toml-snippet](templates/standard.toml-snippet) (osobny PR bramek, K3). Haki pluginu potrzebują `uv` (Pythona >= 3.13 dobiera sam); `masz akceptuj`
-człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`uv tool install git+...@<sha>`).
+orkiestratorka (albo człowiek) uruchamia poza sesją etapu przez `uvx` jak wyżej, z przypiętej kopii albo
+z zainstalowanego narzędzia (`uv tool install git+...@<sha>`).
+
+### Sesja etapu
+
+Etap (`zmiana`, `plan`, `buduj`, `zamknij`) to osobna sesja uruchamiana przez orkiestratorkę - agenta, który rozmawia
+z właścicielem - albo przez człowieka ([ADR 0012](docs/adr/0012-role-i-sesja-etapu.md)). Plugin ładuje się z kopii
+maszynowni przypiętej do tego samego sha co w CI repo docelowego, a zmienna `MASZ_SESJA_ETAPU` oznacza sesję
+etapu (`masz akceptuj` w niej odmawia):
+
+```sh
+cd <repo docelowe>
+MASZ_SESJA_ETAPU=zmiana claude -p --permission-mode bypassPermissions --plugin-dir <kopia> < brief.md
+```
+
+Brief zaczyna się od komendy, np. `/maszynownia:zmiana <ścieżka briefu albo opis>`. Z `--plugin-dir` działają
+komendy, agentki, haki H1-H3 i `masz` z `bin/`; `${CLAUDE_PLUGIN_ROOT}` jest podstawiany w treści komend, ale nie
+jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki pluginu nie działają.
 
 ## `masz`
 
@@ -67,8 +84,9 @@ człowiek uruchamia przez `uvx` jak wyżej albo z zainstalowanego narzędzia (`u
   daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
   nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów. `--local` (tylko
   lokalnie, nigdy w CI) działa jak `[trace] junit = "optional"`: bez `--junit` pomija U4 zamiast oblewać.
-- `masz akceptuj <zmiana> --etap spec|plan --kto <imię> --dowod <link/cytat> [--wycofaj]` - akceptacja człowieka
-  z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
+- `masz akceptuj <zmiana> --etap spec|plan --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"
+  [--wycofaj]` - zapis akceptacji właściciela z rozmowy z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
+  Dowód musi mieć wiadomość (link albo ID), cytat i datę. Odmawia w sesji etapu (`MASZ_SESJA_ETAPU`).
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
@@ -91,13 +109,13 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 - Komendy: `/maszynownia:zmiana` (wywiad albo brief, propozycja, delta), `/maszynownia:plan` (design i zadania),
   `/maszynownia:buduj` (zadanie po zadaniu, każda agentka w turze), `/maszynownia:zamknij` (retrospektywa,
   archiwizacja, PR i scalenie wg klasy). Każda aktualizuje `stan.md` zmiany.
-- Agentki: `wykonawczyni`, `weryfikatorka-zgodnosci`, `recenzentka-jakosci` (przy K3 także recenzja
-  bezpieczeństwa). `zmiana`, `plan` i `zamknij` prowadzi główna sesja sama, bez agentki analityczki: wywiad
-  i propozycja to rozmowa z człowiekiem, a podagent z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny
-  świeży kontekst (wykonanie zadania, weryfikacja, przegląd).
+- Agentki: `analityczka` (propozycja i delta w `zmiana`), `wykonawczyni`, `weryfikatorka-zgodnosci`,
+  `recenzentka-jakosci` (przy K3 także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
+  z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny świeży kontekst (propozycja, wykonanie zadania,
+  weryfikacja, przegląd). Mapowanie na role docelowej architektury agentów: [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).
 - `bin/masz`: Claude Code dodaje `bin/` pluginu do PATH powłoki agenta, więc `masz` działa bez instalacji
   (potrzebuje `uv`); poza pluginem `uvx` jak wyżej.
-- Haki: H1 (agent nie uruchomi `masz akceptuj`), H2 (agent nie zmieni zaakceptowanego pliku), H3 (brak `git commit`
+- Haki: H1 (agent nie uruchomi `masz akceptuj` ani nie wyczyści `MASZ_SESJA_ETAPU`), H2 (agent nie zmieni zaakceptowanego pliku), H3 (brak `git commit`
   w otwartej turze); logika w `masz hook pre-tool-use`.
 - Paczki językowe: [packs/python](packs/python/wzorce.md).
 
@@ -105,8 +123,9 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 
 Osobno od klas ryzyka zmiany K1-K3 każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)):
 D1 - odwracalna, agent robi sam i melduje; D2 - czeka na człowieka, po terminie obowiązuje default zapisany przy
-pytaniu; D3 - tylko jawna odpowiedź, brak odpowiedzi = dalej czeka (akceptacja specyfikacji i planu, zgoda na K3 bez
-delegacji). Komendy zadają pytania w postaci `[D2, default: ..., termin: ...] pytanie` albo `[D3] pytanie`.
+pytaniu (np. plan zmiany K2: default „buduję”); D3 - tylko jawna odpowiedź, brak odpowiedzi = dalej czeka
+(akceptacja specyfikacji, plan zmiany K3, zgoda na K3 bez delegacji). Akceptacja to odpowiedź właściciela w kanale
+rozmowy; zapis `masz akceptuj` z dowodem robi orkiestratorka poza sesją etapu, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D2, default: ..., termin: ...] pytanie` albo `[D3] pytanie`.
 
 Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md)): K1, K2 i K3 z delegacji `[klasy] agent_scala_k3`
 po zielonym CI, K3 bez delegacji i zmianę listy `agent_scala_k3` dopiero po jawnej zgodzie właściciela na pytanie D3

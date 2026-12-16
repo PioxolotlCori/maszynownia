@@ -4,21 +4,30 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz check U5; haki H1, H2 (masz hook pre-tool-use)
+enforced-by: masz check U5; masz akceptuj (dowód, odmowa w sesji etapu); haki H1, H2 (masz hook pre-tool-use)
 ---
 
 # ADR 0006: Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2
 
+Poprawiony 2026-12-17 decyzją właściciela repo (kanał rozmowy, wiadomość 1582896817035550832, odpowiedź „1a” na
+pytanie „Czym ma być akceptacja specyfikacji?”): akceptacja to decyzja właściciela w rozmowie, a `akceptacja.yaml`
+jest jej zapisem z dowodem, nie blokadą. Zapis robi orkiestratorka (agent, który uruchamia etapy i rozmawia
+z właścicielem) poza sesją etapu; sesja etapu nie akceptuje nigdy; scalenie PR nie jest akceptacją. Przy K2 plan
+jest decyzją D2 z defaultem ([ADR 0009](0009-klasy-decyzji.md)). Poprzednia wersja zakładała, że `masz akceptuj`
+uruchamia człowiek we własnej powłoce; w praktyce pilota zapis zawsze robiła orkiestratorka.
+
 ## Context and Problem Statement
 
 OpenSpec nie ma bramek akceptacji człowieka. Zmiana zachowania ma być budowana dopiero po zaakceptowaniu
-specyfikacji i planu, a po akceptacji nie może się po cichu zmienić. Jak zapisać akceptację, kto może ją zapisać
-i co pilnuje, że zaakceptowane pliki są tymi, które zbudowano?
+specyfikacji (a przy K3 także planu), a po akceptacji nie może się po cichu zmienić. Właściciel tylko odpowiada na
+pytania w kanale rozmowy ([ADR 0011](0011-zgoda-i-scalanie.md)). Jak zapisać akceptację, kto ją zapisuje i co
+pilnuje, że zaakceptowane pliki są tymi, które zbudowano?
 
 ## Decision Drivers
 
-- Akceptuje człowiek; agent nie może zaakceptować własnej pracy.
-- Zapis sprawdzalny w CI bez dostępu do kanału, w którym padła zgoda.
+- Akceptuje właściciel odpowiedzią w rozmowie; sesja, która napisała specyfikację albo plan, nie zapisuje ich
+  akceptacji.
+- Zapis z dowodem (wiadomość, cytat, data), sprawdzalny w CI bez dostępu do kanału, w którym padła zgoda.
 - Cicha zmiana specyfikacji albo planu po akceptacji jest wykrywana.
 - Odhaczanie zadań w trakcie budowy nie unieważnia planu.
 - Bez zależności runtime ([ADR 0003](0003-przenosnosc.md)).
@@ -58,8 +67,19 @@ plan:
   etap nie jest gotowy: spec bez `proposal.md`, bez delty albo z błędami U1; plan bez zaakceptowanej i niezmienionej
   specyfikacji, bez `tasks.md` albo z niepokrytym scenariuszem (U6). `--wycofaj` usuwa wpis (wycofanie spec usuwa
   też plan).
-- Kto: człowiek, we własnej powłoce albo w Claude Code przez `!masz akceptuj ...` (tryb powłoki użytkownika; że
-  haki go nie obejmują, potwierdzamy na pierwszej zmianie pilotowej).
+- Kto akceptuje: właściciel repo (`decision-makers`), jawną odpowiedzią w kanale rozmowy na pytanie o akceptację
+  (`[D3]` dla specyfikacji; dla planu `[D2]` z defaultem przy K2 i `[D3]` przy K3, ADR 0009). Odpowiedzi na pytania
+  otwarte, „ok” do innego pytania, cisza przy D3 i scalenie PR nie są akceptacją.
+- Kto zapisuje: orkiestratorka, poza sesją etapu, po odpowiedzi właściciela (przy planie K2 także po terminie D2,
+  wtedy dowód mówi „default D2 po terminie”); albo człowiek we własnej powłoce. Odpowiedź i akceptacja w jednej
+  wiadomości: najpierw zapis odpowiedzi w plikach zmiany i commit, potem akceptacja (sumy obejmują odpowiedź).
+- `--dowod` jest wymagany i musi wskazać wiadomość (link, numeryczne ID albo UUID), zacytować odpowiedź („...”)
+  i podać jej datę (`RRRR-MM-DD`), np. `--dowod "1582896817035550832: „akceptuję”, 2026-12-17"`; inaczej
+  `masz akceptuj` odmawia. Format sprawdza `masz akceptuj`, nie U5: dawne wpisy zostają ważne.
+- Sesja etapu (`zmiana`, `plan`, `buduj`, `zamknij`) nie akceptuje nigdy. Uruchamiacz etapu ustawia jej zmienną
+  środowiskową `MASZ_SESJA_ETAPU=<etap>`; `masz akceptuj` (także `--wycofaj`) przy ustawionej zmiennej odmawia,
+  a hak H1 odmawia poleceń, które ją czyszczą. To sygnał, nie zabezpieczenie: proces poza sesją etapu może zapisać
+  wszystko, więc ślad (dowód, autor commita, historia git) sprawdza przegląd.
 
 U5 w `masz check`:
 
@@ -69,8 +89,10 @@ U5 w `masz check`:
 
 Haki agenta (`hooks/hooks.json`, skrypt woła `masz hook pre-tool-use`; haki tylko odmawiają):
 
-- H1 (`Bash`): odmawia poleceń `masz akceptuj` (także przez `uvx` i `python -m maszynownia`) i poleceń powłoki,
-  które mogłyby zapisać `akceptacja.yaml` (przekierowanie, `sed`, `cp`, `mv`, `python` ...; lista orientacyjna).
+- H1 (`Bash`): odmawia poleceń `masz akceptuj` (także przez `uvx` i `python -m maszynownia`), poleceń
+  czyszczących `MASZ_SESJA_ETAPU` i poleceń powłoki, które mogłyby zapisać `akceptacja.yaml` (przekierowanie,
+  `sed`, `cp`, `mv`, `python` ...; lista orientacyjna). Komunikat mówi, że akceptację zapisuje orkiestratorka poza
+  sesją etapu, a sesja kończy pytaniem `[D3]`.
 - H2 (`Edit`, `MultiEdit`, `Write`, `NotebookEdit`): odmawia zapisu `akceptacja.yaml` i każdej zmiany pliku
   objętego zaakceptowanym wpisem, chyba że suma po zmianie jest taka sama (odhaczenie zadania). Dodanie nowej delty
   po akceptacji specyfikacji też jest odmawiane.
@@ -78,18 +100,22 @@ Haki agenta (`hooks/hooks.json`, skrypt woła `masz hook pre-tool-use`; haki tyl
 
 ### Consequences
 
-- Dobre, bo akceptacja i jej zakres są w repo, w historii git i w archiwum zmiany.
+- Dobre, bo akceptacja, jej zakres i dowód są w repo, w historii git i w archiwum zmiany.
+- Dobre, bo właściciel tylko odpowiada w rozmowie, a zapis robi agent, który i tak prowadzi rozmowę.
 - Dobre, bo każda zmiana zaakceptowanego pliku jest czerwona w CI, nawet gdy agent obszedł hak.
-- Złe, bo CI nie sprawdza, że `dowod` wskazuje prawdziwą zgodę: agent poza hakami (np. inne narzędzie bez haków)
-  może zapisać plik sam. Weryfikacja odnośnika przez polecenie z profilu repo jest planowana później.
+- Złe, bo to zapis, nie blokada: CI nie sprawdza, że `dowod` wskazuje prawdziwą odpowiedź właściciela, a agent
+  poza sesją etapu może zapisać plik sam. Zmyślona akceptacja przechodzi `masz check`; wykrywa ją dopiero
+  przegląd dowodu. Sygnał spoza zasięgu agenta (np. komentarz z konta właściciela sprawdzany przez API) to osobna,
+  późniejsza decyzja.
 - Złe, bo kod zmieniony w PR, który nie dotyka katalogu zmiany, nie jest przypisany do żadnej zmiany; taki PR
   obowiązuje tylko CI (klasa bez zmiany zachowania).
 
 ### Confirmation
 
 Testy w `tests/test_acceptance.py`: zmiana sumy po akceptacji i kod bez akceptacji planu dają U5 czerwone, plan
-bez specyfikacji jest odrzucany, H1 blokuje akceptację przez agenta, H2 blokuje edycję zaakceptowanego pliku
-i przepuszcza odhaczenie zadania.
+bez specyfikacji jest odrzucany, dowód bez wiadomości, cytatu albo daty jest odrzucany, `masz akceptuj` odmawia
+w sesji etapu, H1 blokuje akceptację przez agenta i czyszczenie `MASZ_SESJA_ETAPU`, H2 blokuje edycję
+zaakceptowanego pliku i przepuszcza odhaczenie zadania.
 
 ## Pros and Cons of the Options
 

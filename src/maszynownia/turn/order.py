@@ -12,7 +12,12 @@ from pathlib import Path
 TURN_PATH = ".masz/tmp/tura.json"
 
 # Agent role -> may it change files. Names match the plugin's agents/*.md.
-ROLES = {"wykonawczyni": True, "weryfikatorka-zgodnosci": False, "recenzentka-jakosci": False}
+ROLES = {
+    "analityczka": True,
+    "wykonawczyni": True,
+    "weryfikatorka-zgodnosci": False,
+    "recenzentka-jakosci": False,
+}
 
 # Accepted artifacts of a change (ADR 0006, U5) are outside every turn's scope, whatever the globs say;
 # `**/` also covers the archive. tasks.md stays with the globs: ticking a box keeps its checksum.
@@ -22,6 +27,14 @@ PROTECTED = (
     "openspec/changes/**/specs/**",
     "openspec/changes/**/akceptacja.yaml",
 )
+# The analyst writes the proposal and the deltas before anyone accepts them, so only the acceptance file and the
+# archive are outside her scope; once accepted, hook H2 and U5 guard those files.
+ANALYST_PROTECTED = ("openspec/changes/**/akceptacja.yaml", "openspec/changes/archive/**")
+
+
+def protected(role: str) -> tuple[str, ...]:
+    """Paths outside the scope of every turn of `role`, whatever its globs say."""
+    return ANALYST_PROTECTED if role == "analityczka" else PROTECTED
 
 
 class TurnError(Exception):

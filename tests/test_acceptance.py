@@ -41,8 +41,11 @@ def change(repo: Path) -> Path:
     return repo
 
 
-def accept(root: Path, capsys: pytest.CaptureFixture[str], stage: str) -> tuple[int, str]:
-    return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", "Owner", "--dowod", "chat 2026-12-14")
+EVIDENCE = "1582896817035550832: „accepted”, 2026-12-14"
+
+
+def accept(root: Path, capsys: pytest.CaptureFixture[str], stage: str, evidence: str = EVIDENCE) -> tuple[int, str]:
+    return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", "Owner", "--dowod", evidence)
 
 
 def test_accepted_change_with_code_passes(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -98,6 +101,29 @@ def test_plan_acceptance_needs_accepted_spec(change: Path, capsys: pytest.Captur
     assert not (change / CHANGE / "akceptacja.yaml").exists()
 
 
+def test_acceptance_needs_message_quote_and_date(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: an acceptance is recorded with evidence nobody can trace back to the owner's answer."""
+    for evidence in ("chat", "„accepted”, 2026-12-14", "1582896817035550832, 2026-12-14", "1582896817035550832: „ok”"):
+        code, out = accept(change, capsys, "spec", evidence)
+        assert code == 1, evidence
+        assert "--dowod" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+    link = 'https://chat.example.invalid/m/42: "accepted", 2026-12-14'
+    assert accept(change, capsys, "spec", link)[0] == 0
+
+
+def test_stage_session_cannot_accept(
+    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: the stage session that wrote the spec records its acceptance itself (the hook is not loaded)."""
+    monkeypatch.setenv("MASZ_SESJA_ETAPU", "zmiana")
+    code, out = accept(change, capsys, "spec")
+    assert code == 1
+    assert "MASZ_SESJA_ETAPU" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+    assert run(change, capsys, "akceptuj", "logout", "--etap", "spec", "--wycofaj")[0] == 1
+
+
 def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the baseline accepts new debt (it must only shrink) or keeps entries that are already fixed."""
     write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
@@ -134,6 +160,9 @@ def test_h1_agent_cannot_accept(
     for command in (
         "masz akceptuj logout --etap spec --kto x --dowod y",
         "uvx --from git+https://x masz akceptuj a --etap plan",
+        "unset MASZ_SESJA_ETAPU; uvx maszynownia check",
+        "env -u MASZ_SESJA_ETAPU sh -c true",
+        "MASZ_SESJA_ETAPU= sh -c true",
     ):
         reason = hook(
             {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch

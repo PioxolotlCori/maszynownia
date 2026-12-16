@@ -110,3 +110,20 @@ def test_h3_blocks_git_commit_during_a_turn(
     assert hook() == ""
     build_turn(repo, capsys, "src/**")
     assert json.loads(hook())["hookSpecificOutput"]["permissionDecisionReason"].startswith("H3")
+
+
+def test_analyst_turn_writes_the_proposal_but_not_the_acceptance(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: the analyst cannot write the proposal she is run for, or her turn may write the acceptance file."""
+    scope = ("--zakres", "openspec/changes/logout/**")
+    assert tura(repo, capsys, "start", "--rola", "analityczka", "--zmiana", "logout", *scope)[0] == 0
+    write_file(repo, "openspec/changes/logout/proposal.md", "# Logout\n")
+    write_file(repo, "openspec/changes/logout/specs/auth/spec.md", "## ADDED Requirements\n")
+    write_file(repo, "openspec/changes/logout/akceptacja.yaml", "spec:\n")
+    code, out = tura(repo, capsys, "zamknij", "-m", "docs: logout proposal")
+    assert code == 1
+    assert "openspec/changes/logout/akceptacja.yaml (accepted change artifact" in out
+    assert "proposal.md (" not in out and "spec.md (" not in out
+    (repo / "openspec/changes/logout/akceptacja.yaml").unlink()
+    assert tura(repo, capsys, "zamknij", "-m", "docs: logout proposal")[0] == 0

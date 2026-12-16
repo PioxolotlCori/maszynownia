@@ -10,9 +10,9 @@ Klasa ryzyka: K? (z `proposal.md`).
 | Etap | Stan | Kiedy | Kto |
 | --- | --- | --- | --- |
 | Propozycja i delta (`zmiana`) | w toku | RRRR-MM-DD | agent |
-| Akceptacja specyfikacji (`masz akceptuj --etap spec`) | brak | - | człowiek |
+| Akceptacja specyfikacji (D3; zapis `masz akceptuj --etap spec` poza sesją etapu) | brak | - | właściciel |
 | Plan: `design.md`, `tasks.md` (`plan`) | nie zaczęty | - | - |
-| Akceptacja planu (`masz akceptuj --etap plan`) | brak | - | człowiek |
+| Akceptacja planu (K2: D2 z defaultem, K3: D3; zapis poza sesją etapu) | brak | - | właściciel |
 | Budowa (`buduj`) | 0/N zadań | - | - |
 | Zamknięcie: archiwum, ADR, PR (`zamknij`) | - | - | - |
 

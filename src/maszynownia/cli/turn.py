@@ -8,7 +8,7 @@ import json
 import sys
 
 from maszynownia.common import GitError
-from maszynownia.turn import PROTECTED, ROLES, Outcome, Turn, TurnError, abandon, close, start
+from maszynownia.turn import ROLES, Outcome, Turn, TurnError, abandon, close, protected, start
 
 
 def add_turn_parser(sub: argparse._SubParsersAction[argparse.ArgumentParser], root: argparse.ArgumentParser) -> None:
@@ -44,7 +44,7 @@ def _brief(turn: Turn) -> str:
         [
             f"masz tura: open - {turn.role}, change {turn.change or '-'}, {turn.branch}@{turn.head[:12]}",
             f"scope: {scope}",
-            f"always outside the scope: {', '.join(PROTECTED)}",
+            f"always outside the scope: {', '.join(protected(turn.role))}",
             f"tools: {', '.join(turn.tools) or '-'}",
             f"budget: {budget}",
             f"expected result: {turn.expected or '-'}",

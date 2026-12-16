@@ -18,3 +18,4 @@ zamknięciu.
 | [0009](0009-klasy-decyzji.md) | Klasy decyzji D1-D3 | accepted |
 | [0010](0010-kontrakt-danych-procesu.md) | Kontrakt danych procesu dla konsumentów | accepted |
 | [0011](0011-zgoda-i-scalanie.md) | Zgoda człowieka oddzielona od scalenia | accepted |
+| [0012](0012-role-i-sesja-etapu.md) | Role agentek, analityczka i sesja etapu | accepted |

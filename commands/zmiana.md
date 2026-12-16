@@ -1,5 +1,5 @@
 ---
-description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md, delta specyfikacji OpenSpec z identyfikatorami i stan.md; kończy prośbą o akceptację
+description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka w turze) oraz stan.md; kończy pytaniem D3 o akceptację
 argument-hint: <opis zmiany albo ścieżka do briefu>
 ---
 
@@ -7,8 +7,9 @@ argument-hint: <opis zmiany albo ścieżka do briefu>
 
 Zmiana do opisania: $ARGUMENTS
 
-Komendę prowadzi główna sesja sama, bez agentki: wywiad to rozmowa z człowiekiem, a podagent nie rozmawia
-z człowiekiem.
+Komendę prowadzi główna sesja: wywiad to rozmowa z człowiekiem, a podagent z człowiekiem nie rozmawia. Pliki
+propozycji i delty pisze agentka `analityczka` w świeżym kontekście, w turze (ADR 0008 i ADR 0012 maszynowni);
+główna sesja przekazuje jej brief i odpowiedzi, a jej pytania zadaje człowiekowi.
 
 `masz` to polecenie z pluginu (Claude Code dodaje `bin/` pluginu do PATH powłoki agenta); bez niego
 `uvx --from git+https://github.com/PioxolotlHermes/maszynownia@<sha> masz` z tym samym sha co w CI repo albo
@@ -41,7 +42,13 @@ w `proposal.md` albo `stan.md`.
 3. Klasa ryzyka wg ADR 0007 maszynowni (`${CLAUDE_PLUGIN_ROOT}/docs/adr/0007-klasy-ryzyka.md`): sprawdź
    wyzwalacze K2 i K3 (sekrety, sieć, uprawnienia, dane użytkownika, migracje, CI i wdrożenie).
    Zmiana bez zmiany zachowania (K1) nie potrzebuje tej komendy - powiedz to i skończ.
-4. Utwórz `openspec/changes/<id>/` (id: krótki slug po angielsku, np. `add-logout`):
+4. Zmiana w `openspec/changes/<id>/` (id: krótki slug po angielsku, np. `add-logout`). Zacommituj zmiany głównej
+   sesji (tura zaczyna się od czystego drzewa), otwórz turę
+   `masz tura start --rola analityczka --zmiana <id> --zakres 'openspec/changes/<id>/**'
+   --narzedzia Read,Grep,Glob,Edit,Write,Bash --wynik "proposal.md i delta <zdolność>"` i uruchom agentkę
+   `analityczka` z briefem albo odpowiedziami z wywiadu, klasą z kroku 3, zajętymi ID i prefiksami oraz zleceniem
+   tury. Potem `masz tura zamknij -m "docs(<id>): proposal and delta"`; pytania z jej raportu, na które człowiek
+   może odpowiedzieć teraz, zadaj mu (krok 2) i uruchom ją ponownie w nowej turze. Pliki mają mieć:
    - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, założenia z briefu
      (jeśli były), „Klasa zmiany” (klasa, spełnione wyzwalacze, co podniosłoby klasę), poza zakresem (z powodem),
      „Pytania otwarte” jako tabela `| Pytanie | Klasa | Rekomendacja (default D2) | Termin | Co blokuje |`.
@@ -53,11 +60,16 @@ w `proposal.md` albo `stan.md`.
    - Prefiks nowej zdolności: 3 wielkie litery od jej nazwy (np. `repo-specs` -> `RSP`), nieużywane przez żadną inną
      zdolność w `openspec/specs/` ani w otwartych zmianach (`masz stan`); istniejąca zdolność zachowuje swój prefiks.
      `masz check` (U1) odrzuca prefiks dwóch zdolności.
-   - `stan.md` z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md` (katalog pluginu): etap propozycji,
-     klasa, zajęte ID i prefiks, następny krok.
+   - `stan.md` pisze główna sesja po turze analityczki, z szablonu
+     `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md` (katalog pluginu): etap propozycji, klasa, zajęte ID
+     i prefiks, następny krok; commit.
+   - Tryb zastępczy bez agentek pluginu (`--add-dir` zamiast `--plugin-dir`): pliki propozycji pisze główna sesja
+     sama i zapisuje to w `stan.md`.
 5. Sprawdź: `masz check --base origin/master --local` (U1 musi być zielone; `--local` pomija U4 bez raportu JUnit,
    nigdy w CI) oraz `openspec validate <id> --strict`, jeśli OpenSpec CLI jest dostępne.
-6. Zakończ prośbą o akceptację (`[D3]`: bez jawnej odpowiedzi nie ma planu ani budowy) i podaj gotowe polecenie
-   dla człowieka:
-   `!masz akceptuj <id> --etap spec --kto <imię> --dowod "<link albo cytat zgody>"`.
-   Nie uruchamiaj go sama: akceptuje człowiek (hak H1 odmówi). Wypisz pytania otwarte, które blokują akceptację.
+6. Zakończ pytaniem `[D3]` o akceptację specyfikacji (bez jawnej odpowiedzi nie ma planu ani budowy): wymagania
+   jako `ID + zdanie + liczba scenariuszy`, poza zakresem, pytania otwarte, które blokują akceptację. Akceptację
+   daje właściciel odpowiedzią w kanale rozmowy; zapisuje ją orkiestratorka (albo człowiek we własnej powłoce) poza
+   sesją etapu: `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`
+   (ADR 0006). Sesja etapu nigdy nie akceptuje: hak H1 odmówi, a `masz akceptuj` odmawia przy ustawionej zmiennej
+   `MASZ_SESJA_ETAPU`. Odpowiedzi na pytania otwarte ani scalenie PR nie są akceptacją.

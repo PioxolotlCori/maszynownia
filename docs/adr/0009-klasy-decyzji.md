@@ -9,6 +9,10 @@ enforced-by: komendy zmiana, plan, buduj, zamknij (klasa i default przy każdym 
 
 # ADR 0009: Klasy decyzji D1-D3
 
+Poprawiony 2026-12-17 decyzją właściciela repo (kanał rozmowy, wiadomość 1582896817035550832, odpowiedź „2a”):
+akceptacja planu zmiany K2 to D2 z defaultem „buduję po terminie”; przy K3 zostaje D3. Akceptację zapisuje
+orkiestratorka poza sesją etapu ([ADR 0006](0006-akceptacja.md)); scalenie PR nie jest odpowiedzią na pytanie.
+
 ## Context and Problem Statement
 
 Klasy K1-K3 ([ADR 0007](0007-klasy-ryzyka.md)) mówią, jak ryzykowna jest zmiana. Nie mówią, co agent robi, gdy
@@ -37,7 +41,7 @@ Wybrana opcja: trzy klasy decyzji, bo rozstrzygają jedyną sporną rzecz - co z
 | --- | --- | --- | --- |
 | D1 | decyzja odwracalna tanio (commit, poprawka, wybór w granicach zaakceptowanego planu) | agent sam; melduje w raporcie, `stan.md` albo opisie PR | nie dotyczy |
 | D2 | decyzja, którą człowiek powinien zobaczyć, ale której default jest bezpieczny | człowiek; agent zapisuje przy pytaniu default i termin | po terminie obowiązuje default zapisany przy pytaniu; agent zapisuje, że go użył |
-| D3 | decyzja nieodwracalna albo bramka człowieka (akceptacja, zgoda na K3 bez delegacji, sprzeczność bez zapisanej decyzji) | wyłącznie człowiek, jawną odpowiedzią | dalej czeka; nigdy domyślna zgoda |
+| D3 | decyzja nieodwracalna albo bramka człowieka (akceptacja specyfikacji, planu K3, zgoda na K3 bez delegacji, sprzeczność bez zapisanej decyzji) | wyłącznie człowiek, jawną odpowiedzią | dalej czeka; nigdy domyślna zgoda |
 
 - Pytanie do człowieka ma format `[D2, default: <co zrobię>, termin: <data albo zdarzenie>] <pytanie>` albo
   `[D3] <pytanie>`. Termin D2 to data albo zdarzenie w procesie (np. „akceptacja specyfikacji”: kto akceptuje
@@ -60,7 +64,8 @@ Decyzje w komendach pluginu:
 | `zmiana` | akceptacja specyfikacji | D3 | - |
 | `plan` | decyzje w `design.md` w granicach zaakceptowanej specyfikacji | D1 | - |
 | `plan` | plan dokłada wyzwalacz wyższej klasy (wycofanie akceptacji specyfikacji) | D3 | - |
-| `plan` | akceptacja planu | D3 | - |
+| `plan` | akceptacja planu zmiany K2 | D2 | buduję; termin: data i godzina w pytaniu (domyślnie 12 h po pytaniu) |
+| `plan` | akceptacja planu zmiany K3 | D3 | - |
 | `buduj` | poprawka po czerwonym teście, `masz check` albo `NIEZGODNE` | D1 | - |
 | `buduj` | poprawka P1/P2 z przeglądu jakości | D1 | - |
 | `buduj` | znalezisko P3 (poprawić albo zostawić) | D1 | - |
@@ -79,8 +84,9 @@ Decyzje w komendach pluginu:
 
 - Dobre, bo agent nie stoi na drobiazgach (D1), a cisza przy bramkach człowieka nie przepuszcza niczego (D3).
 - Dobre, bo default D2 jest zapisany przed odpowiedzią, więc człowiek widzi, na co się godzi milczeniem.
-- Złe, bo `masz check` nie sprawdza klas pytań; pilnują ich komendy i przegląd. D3 akceptacji wymuszają
-  `masz akceptuj` z hakami H1 i H2 ([ADR 0006](0006-akceptacja.md)), D3 zgody na K3 - dowód zgody w PR
+- Złe, bo `masz check` nie sprawdza klas pytań; pilnują ich komendy i przegląd. Akceptacje zapisuje `masz akceptuj`
+  z dowodem poza sesją etapu, a haki H1 i H2 nie pozwalają sesji etapu ich zapisać ani obejść
+  ([ADR 0006](0006-akceptacja.md)), D3 zgody na K3 - dowód zgody w PR
   ([ADR 0011](0011-zgoda-i-scalanie.md)) i przegląd.
 - Złe, bo termin D2 jako zdarzenie (akceptacja) działa tylko, gdy człowiek czyta propozycję przed akceptacją.
 

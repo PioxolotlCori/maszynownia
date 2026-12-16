@@ -4,7 +4,7 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij; przegląd człowieka przy K3; masz check L0 ([klasy])
+enforced-by: komendy zmiana, plan, buduj, zamknij; zgoda D3 właściciela przy K3 bez delegacji (ADR 0011); masz check L0 ([klasy])
 ---
 
 # ADR 0007: Klasy ryzyka zmiany K1-K3
@@ -12,6 +12,11 @@ enforced-by: komendy zmiana, plan, buduj, zamknij; przegląd człowieka przy K3;
 Zmieniony przez [ADR 0011](0011-zgoda-i-scalanie.md) (2026-12-16): scala zawsze agentka. Tam, gdzie niżej PR K3
 „scala człowiek” (K3 bez delegacji i zmiana listy `agent_scala_k3`), obowiązuje teraz jawna zgoda właściciela
 (pytanie D3) z dowodem w PR, a scala agentka. Klasy, wyzwalacze i delegowalne wyzwalacze bez zmian.
+
+Poprawiony 2026-12-17 decyzją właściciela repo (kanał rozmowy, wiadomość 1582896817035550832, odpowiedź „2a”):
+przy K2 jest jedna akceptacja D3 (specyfikacja), a plan to decyzja D2 z defaultem „buduję po terminie”; dwie
+akceptacje D3 zostają tylko przy K3. Tabela niżej uwzględnia też ADR 0011 i opisuje ścieżkę K3 bez zmiany
+zachowania oraz klasę przypięcia wersji narzędzia bramki.
 
 ## Context and Problem Statement
 
@@ -49,15 +54,21 @@ Co klasa zmienia w procesie:
 | Klasa | Specyfikacja i plan | Przegląd | Scalenie |
 | --- | --- | --- | --- |
 | K1 | bez komendy `zmiana`; zwykły PR (U5 nie wymaga akceptacji, gdy diff nie dotyka katalogu zmiany) | zielone CI | po zielonym CI |
-| K2 | `zmiana` -> akceptacja spec -> `plan` -> akceptacja planu -> `buduj` -> `zamknij` | weryfikatorka zgodności po każdym zadaniu, recenzentka jakości na całym diffie | po zielonym CI i werdykcie `ZGODNE`, bez P1 |
-| K3 | jak K2 | jak K2 oraz recenzja bezpieczeństwa: recenzentka jakości w trybie K3 przechodzi wyzwalacze z tabeli; znaleziska i odpowiedzi w opisie PR | tylko człowiek; agent nie scala |
+| K2 | `zmiana` -> akceptacja spec (D3) -> `plan` -> plan (D2, default: buduję po terminie) -> `buduj` -> `zamknij` | weryfikatorka zgodności po każdym zadaniu, recenzentka jakości na całym diffie | agentka po zielonym CI i werdykcie `ZGODNE`, bez P1 |
+| K3 | jak K2, ale plan to akceptacja D3 | jak K2 oraz recenzja bezpieczeństwa: recenzentka jakości w trybie K3 przechodzi wyzwalacze z tabeli; znaleziska i odpowiedzi w opisie PR | agentka: z delegacji `agent_scala_k3` po zielonym CI i recenzji K3 bez P1/P2, inaczej po jawnej zgodzie właściciela (D3) z dowodem w PR ([ADR 0011](0011-zgoda-i-scalanie.md)) |
 
 - `proposal.md` ma sekcję „Klasa zmiany”: klasa, spełnione wyzwalacze (albo „brak wyzwalaczy K3” przy K2) i co
   podniosłoby klasę w planie.
 - Klasa jest częścią zaakceptowanej propozycji. Jeśli plan albo budowa dokłada wyzwalacz wyższej klasy, agent
   zatrzymuje się i prosi człowieka o wycofanie akceptacji specyfikacji i poprawę klasy (hak H2 nie pozwala zmienić
   `proposal.md` po cichu).
-- Opis PR podaje klasę; PR klasy K3 ma w tytule lub etykiecie `K3`, żeby człowiek widział, że scala sam.
+- Opis PR podaje klasę; PR klasy K3 ma w tytule lub etykiecie `K3` i podstawę scalenia (delegacja albo zgoda D3).
+- K3 bez zmiany zachowania (tylko konfiguracja: przypięcie wersji narzędzia, wąski wyjątek bramki, potok CI,
+  `agent_scala_k3`): mały PR od gałęzi docelowej bez komend `zmiana`/`plan`/`buduj`, recenzja K3 diffu
+  i scalenie jak wyżej. Nigdy jako commit na gałęzi zmiany K2.
+- Przypięcie wersji narzędzia bramki w pliku CI (np. zmienna z sha maszynowni albo standardu kodu) to wyzwalacz
+  `bramki`, nie `ci`, gdy PR zmienia wyłącznie to sha: zmienia wersję reguł, nie kształt potoku. Każda inna zmiana
+  pliku CI to `ci`.
 
 ### Delegacja scalania K3
 
@@ -67,15 +78,17 @@ takie rzeczy.”
 
 - Repo może delegować agentowi scalanie wybranych PR K3 w `.masz/config.toml`:
   `[klasy] agent_scala_k3 = ["bramki"]`. Lista zawiera wyzwalacze K3; domyślnie jest pusta, czyli każdy PR K3
-  scala człowiek, jak wyżej.
-- Delegowalne wyzwalacze: `bramki` (konfiguracja bramek: `standard.toml`, `.masz/config.toml`, pliki długu),
+  wymaga jawnej zgody właściciela (D3, ADR 0011).
+- Delegowalne wyzwalacze: `bramki` (konfiguracja bramek: `standard.toml`, `.masz/config.toml`, pliki długu,
+  przypięte sha narzędzi bramek),
   `ci` (potok CI), `wdrozenie` (obrazy bazowe, skrypty i manifesty wdrożenia).
 - Nigdy niedelegowalne: `sekrety`, `siec`, `uprawnienia`, `dane_uzytkownika`, `migracje`. `masz check` (L0)
   odrzuca konfigurację, która je wpisuje, i każdą nieznaną nazwę.
 - Agent scala sam tylko wtedy, gdy każdy wyzwalacz K3 zmiany jest na liście w gałęzi docelowej (nie w samym PR),
   CI jest zielone, a recenzja K3 nie ma P1 ani P2. Opis PR podaje, z której delegacji agent skorzystał i jakie
   wyzwalacze miała zmiana.
-- PR, który zmienia listę `agent_scala_k3`, zawsze scala człowiek: agent nie rozszerza sam swoich uprawnień.
+- PR, który zmienia listę `agent_scala_k3`, wymaga zawsze jawnej zgody właściciela (D3, ADR 0011): agent nie
+  rozszerza sam swoich uprawnień.
 
 ### Consequences
 

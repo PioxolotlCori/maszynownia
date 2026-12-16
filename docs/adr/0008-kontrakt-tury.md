@@ -41,7 +41,7 @@ Każde uruchomienie agentki to tura z jawnym zleceniem (`masz tura start`, zapis
 
 | Pole | Opcja | Znaczenie |
 | --- | --- | --- |
-| rola | `--rola` | `wykonawczyni`, `weryfikatorka-zgodnosci` albo `recenzentka-jakosci` (nazwy agentek pluginu) |
+| rola | `--rola` | `analityczka` ([ADR 0012](0012-role-i-sesja-etapu.md)), `wykonawczyni`, `weryfikatorka-zgodnosci` albo `recenzentka-jakosci` (nazwy agentek pluginu) |
 | zmiana | `--zmiana` | identyfikator zmiany w `openspec/changes/` (pusty dla pracy poza zmianą) |
 | repo, gałąź, bazowy HEAD | - | odczytane z git przy starcie |
 | zakres | `--zakres` (wiele razy) | globy ścieżek, które agentka może zmienić (`*` - jeden segment, `**` - dowolna głębokość); role tylko do odczytu mają zakres pusty i `masz` odrzuca `--zakres` |
@@ -56,7 +56,8 @@ Każde uruchomienie agentki to tura z jawnym zleceniem (`masz tura start`, zapis
   narzędzia, budżet, oczekiwany wynik, zakaz commitu).
 - Zaakceptowane artefakty zmiany są zawsze poza zakresem, niezależnie od globów: `proposal.md`, `design.md`, delty
   `specs/**` i `akceptacja.yaml` w `openspec/changes/**` (także w archiwum). `tasks.md` podlega globom, bo
-  odhaczenie zadania nie zmienia sumy planu, a każdą inną zmianę łapie U5.
+  odhaczenie zadania nie zmienia sumy planu, a każdą inną zmianę łapie U5. Wyjątek: tura `analityczka` pisze
+  niezaakceptowane `proposal.md` i delty, więc poza jej zakresem są tylko `akceptacja.yaml` i archiwum (ADR 0012).
 - `masz tura zamknij -m "<wiadomość>"` porównuje drzewo z bazowym HEAD (`git status`: pliki śledzone i nieśledzone
   nieignorowane) i daje wynik: status (`committed`, `empty`, `rejected`), zmienione pliki, commit, koszt (`--koszt`,
   jeśli znany); `--json` zwraca to samo maszynowo.
