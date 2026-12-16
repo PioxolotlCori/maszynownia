@@ -105,8 +105,12 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 
 Osobno od klas ryzyka zmiany K1-K3 każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)):
 D1 - odwracalna, agent robi sam i melduje; D2 - czeka na człowieka, po terminie obowiązuje default zapisany przy
-pytaniu; D3 - tylko jawna odpowiedź, brak odpowiedzi = dalej czeka (akceptacja specyfikacji i planu, scalenie K3 bez
+pytaniu; D3 - tylko jawna odpowiedź, brak odpowiedzi = dalej czeka (akceptacja specyfikacji i planu, zgoda na K3 bez
 delegacji). Komendy zadają pytania w postaci `[D2, default: ..., termin: ...] pytanie` albo `[D3] pytanie`.
+
+Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md)): K1, K2 i K3 z delegacji `[klasy] agent_scala_k3`
+po zielonym CI, K3 bez delegacji i zmianę listy `agent_scala_k3` dopiero po jawnej zgodzie właściciela na pytanie D3
+w kanale rozmowy. Dowód zgody (kto, kiedy, ID wiadomości, cytat) agentka zapisuje w PR w formacie z ADR 0011.
 
 ## Uczenie po zmianie
 

@@ -22,7 +22,7 @@ w `proposal.md` albo `stan.md`.
    w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory (a z nich prefiksy).
    - Pierwsza zmiana w repo (brak `openspec/changes/archive/` i innych otwartych zmian): jeśli `standard.toml` repo
      ma lint markdown z regułą „pierwszy nagłówek to H1” (R11), a jego `[markdown] skip` nie obejmuje delt, delta
-     nie przejdzie bramki. Zgłoś to człowiekowi jako osobną zmianę bramek, pytanie `[D3]` o jej scalenie (K3
+     nie przejdzie bramki. Zgłoś to człowiekowi jako osobną zmianę bramek, pytanie `[D3]` o zgodę na jej scalenie (K3
      „bramki”; D1, gdy `[klasy] agent_scala_k3` zawiera `bramki`, fragment
      `${CLAUDE_PLUGIN_ROOT}/templates/standard.toml-snippet`) do scalenia przed PR tej zmiany. Nie dopisuj
      wyłączenia w PR zmiany zachowania.

@@ -45,8 +45,8 @@ DEFAULT_TEST_DEF = (
 
 JUNIT_MODES = ("required", "optional")
 
-# K3 triggers (ADR 0007). The owner may let the agent merge K3 changes whose triggers are all delegable;
-# the rest always end with a human merge, so the config cannot delegate them.
+# K3 triggers (ADR 0007). The owner may let the agent merge K3 changes whose triggers are all delegable without
+# asking; the rest always need explicit owner consent (D3, ADR 0011), so the config cannot delegate them.
 K3_DELEGABLE = ("bramki", "ci", "wdrozenie")
 K3_NEVER_DELEGABLE = ("sekrety", "siec", "uprawnienia", "dane_uzytkownika", "migracje")
 
@@ -79,7 +79,7 @@ class TraceConfig:
 
 @dataclass(frozen=True)
 class ClassesConfig:
-    """K3 triggers whose changes the agent may merge itself after green CI and a K3 review (ADR 0007)."""
+    """K3 triggers whose changes the agent merges without asking after green CI and a K3 review (ADR 0007, 0011)."""
 
     agent_merges_k3: tuple[str, ...] = ()
 
@@ -146,7 +146,10 @@ def _classes(raw: dict[str, object]) -> ClassesConfig:
     triggers = _strings(_table(raw, "klasy"), "klasy", "agent_scala_k3") or ()
     for trigger in triggers:
         if trigger in K3_NEVER_DELEGABLE:
-            raise ConfigError(f"[klasy] agent_scala_k3: {trigger!r} is never delegable, a human merges it (ADR 0007)")
+            raise ConfigError(
+                f"[klasy] agent_scala_k3: {trigger!r} is never delegable, "
+                "it needs explicit owner consent (D3, ADR 0011)"
+            )
         if trigger not in K3_DELEGABLE:
             raise ConfigError(f"[klasy] agent_scala_k3: unknown trigger {trigger!r}, one of {', '.join(K3_DELEGABLE)}")
     return ClassesConfig(agent_merges_k3=triggers)

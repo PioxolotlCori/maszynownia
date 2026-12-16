@@ -4,7 +4,7 @@ date: 2026-12-15
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij (klasa i default przy każdym pytaniu); masz akceptuj i haki H1, H2 (D3 akceptacji)
+enforced-by: komendy zmiana, plan, buduj, zamknij (klasa i default przy każdym pytaniu); masz akceptuj i haki H1, H2 (D3 akceptacji); dowód zgody w PR (D3 zgody na K3, ADR 0011)
 ---
 
 # ADR 0009: Klasy decyzji D1-D3
@@ -37,7 +37,7 @@ Wybrana opcja: trzy klasy decyzji, bo rozstrzygają jedyną sporną rzecz - co z
 | --- | --- | --- | --- |
 | D1 | decyzja odwracalna tanio (commit, poprawka, wybór w granicach zaakceptowanego planu) | agent sam; melduje w raporcie, `stan.md` albo opisie PR | nie dotyczy |
 | D2 | decyzja, którą człowiek powinien zobaczyć, ale której default jest bezpieczny | człowiek; agent zapisuje przy pytaniu default i termin | po terminie obowiązuje default zapisany przy pytaniu; agent zapisuje, że go użył |
-| D3 | decyzja nieodwracalna albo bramka człowieka (akceptacja, scalenie K3 bez delegacji, sprzeczność bez zapisanej decyzji) | wyłącznie człowiek, jawną odpowiedzią | dalej czeka; nigdy domyślna zgoda |
+| D3 | decyzja nieodwracalna albo bramka człowieka (akceptacja, zgoda na K3 bez delegacji, sprzeczność bez zapisanej decyzji) | wyłącznie człowiek, jawną odpowiedzią | dalej czeka; nigdy domyślna zgoda |
 
 - Pytanie do człowieka ma format `[D2, default: <co zrobię>, termin: <data albo zdarzenie>] <pytanie>` albo
   `[D3] <pytanie>`. Termin D2 to data albo zdarzenie w procesie (np. „akceptacja specyfikacji”: kto akceptuje
@@ -71,7 +71,8 @@ Decyzje w komendach pluginu:
 | `zamknij` | sprzeczność `proposal.md` i `design.md` bez decyzji człowieka z datą w `design.md` | D3 | - |
 | `zamknij` | scalenie PR K1/K2 po zielonym CI na ostatnim commicie | D1 | - |
 | `zamknij` | scalenie PR K3 z delegacji `agent_scala_k3` | D1 | - |
-| `zamknij` | scalenie PR K3 bez delegacji, PR zmieniający `agent_scala_k3` | D3 | - |
+| `zamknij` | zgoda na K3 bez delegacji, także PR zmieniający `agent_scala_k3` ([ADR 0011](0011-zgoda-i-scalanie.md)) | D3 | - |
+| `zamknij` | scalenie PR K3 po zapisaniu dowodu zgody w PR i zielonym CI | D1 | - |
 | `zamknij` | propozycje z retrospektywy (zmiana reguł lub komend) | D3 | status zostaje `proponowane` |
 
 ### Consequences
@@ -79,8 +80,8 @@ Decyzje w komendach pluginu:
 - Dobre, bo agent nie stoi na drobiazgach (D1), a cisza przy bramkach człowieka nie przepuszcza niczego (D3).
 - Dobre, bo default D2 jest zapisany przed odpowiedzią, więc człowiek widzi, na co się godzi milczeniem.
 - Złe, bo `masz check` nie sprawdza klas pytań; pilnują ich komendy i przegląd. D3 akceptacji wymuszają
-  `masz akceptuj` z hakami H1 i H2 ([ADR 0006](0006-akceptacja.md)), D3 scalenia K3 - uprawnienia platformy git
-  i przegląd.
+  `masz akceptuj` z hakami H1 i H2 ([ADR 0006](0006-akceptacja.md)), D3 zgody na K3 - dowód zgody w PR
+  ([ADR 0011](0011-zgoda-i-scalanie.md)) i przegląd.
 - Złe, bo termin D2 jako zdarzenie (akceptacja) działa tylko, gdy człowiek czyta propozycję przed akceptacją.
 
 ### Confirmation

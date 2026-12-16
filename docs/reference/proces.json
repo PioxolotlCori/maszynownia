@@ -34,13 +34,13 @@
       "command": "commands/zamknij.md",
       "who": ["glowna-sesja", "czlowiek"],
       "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą zmiany"],
-      "closes": "scalenie PR wg klasy ryzyka (K3: człowiek, chyba że delegacja)",
+      "closes": "scalenie PR przez agentkę wg klasy ryzyka (K3 bez delegacji: po zgodzie człowieka D3 z dowodem w PR)",
       "acceptance": null,
-      "adr": ["0007", "0009"]
+      "adr": ["0007", "0009", "0011"]
     }
   ],
   "roles": [
-    {"id": "czlowiek", "file": null, "does": "odpowiada na pytania D2 i D3, akceptuje specyfikację i plan, scala PR K3"},
+    {"id": "czlowiek", "file": null, "does": "odpowiada na pytania D2 i D3, akceptuje specyfikację i plan, daje zgodę (D3) na scalenie PR K3 bez delegacji"},
     {"id": "glowna-sesja", "file": null, "does": "prowadzi komendy, rozmawia z człowiekiem, otwiera i zamyka tury agentek"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
@@ -73,7 +73,7 @@
   "risk_classes": [
     {"id": "K1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie", "process": "bez komendy zmiana; zwykły PR", "merge": "agent po zielonym CI"},
     {"id": "K2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, migracja tylko dodająca", "process": "zmiana, akceptacja spec, plan, akceptacja planu, buduj, zamknij; weryfikatorka i recenzentka", "merge": "agent po zielonym CI, werdykcie ZGODNE i bez P1"},
-    {"id": "K3", "triggers": "sekrety, sieć, uprawnienia, dane użytkownika, migracje zmieniające dane, CI i wdrożenie, konfiguracja bramek", "process": "jak K2 oraz recenzja bezpieczeństwa", "merge": "człowiek, chyba że delegacja agent_scala_k3"}
+    {"id": "K3", "triggers": "sekrety, sieć, uprawnienia, dane użytkownika, migracje zmieniające dane, CI i wdrożenie, konfiguracja bramek", "process": "jak K2 oraz recenzja bezpieczeństwa", "merge": "agent po zielonym CI i recenzji K3: z delegacji agent_scala_k3 bez pytania, inaczej po zgodzie człowieka D3 z dowodem w PR (ADR 0011)"}
   ],
   "k3_delegation": {
     "config": ".masz/config.toml [klasy] agent_scala_k3",
@@ -93,9 +93,10 @@
     {"number": "0004", "file": "docs/adr/0004-format-specyfikacji.md", "title": "Format specyfikacji - OpenSpec z linią `**ID**:` i treścią po polsku", "status": "accepted"},
     {"number": "0005", "file": "docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md", "title": "Identyfikatory scenariuszy i znacznik `spec:` w teście", "status": "accepted"},
     {"number": "0006", "file": "docs/adr/0006-akceptacja.md", "title": "Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2", "status": "accepted"},
-    {"number": "0007", "file": "docs/adr/0007-klasy-ryzyka.md", "title": "Klasy ryzyka zmiany K1-K3", "status": "accepted"},
+    {"number": "0007", "file": "docs/adr/0007-klasy-ryzyka.md", "title": "Klasy ryzyka zmiany K1-K3", "status": "amended by ADR-0011"},
     {"number": "0008", "file": "docs/adr/0008-kontrakt-tury.md", "title": "Kontrakt tury agenta", "status": "accepted"},
     {"number": "0009", "file": "docs/adr/0009-klasy-decyzji.md", "title": "Klasy decyzji D1-D3", "status": "accepted"},
-    {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"}
+    {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"},
+    {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "accepted"}
   ]
 }

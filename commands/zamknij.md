@@ -1,5 +1,5 @@
 ---
-description: Zamknięcie zbudowanej zmiany - retrospektywa z propozycjami, archiwizacja OpenSpec, ADR z trwałych decyzji, PR z klasą zmiany, scalenie wg klasy
+description: Zamknięcie zbudowanej zmiany - retrospektywa z propozycjami, archiwizacja OpenSpec, ADR z trwałych decyzji, PR z klasą zmiany, scalenie wg klasy (K3 bez delegacji po zgodzie D3)
 argument-hint: <id zmiany>
 ---
 
@@ -43,13 +43,17 @@ termin: ...]` albo `[D3]`); D3 bez odpowiedzi = czekasz, nigdy nie zakładasz zg
 8. PR: otwórz jako draft (jeśli jeszcze go nie ma). Tytuł wg konwencji repo (np. conventional commits z `AGENTS.md`
    albo `CONTRIBUTING.md`), przy K3 z `K3` w tytule lub etykiecie. Opis: podsumowanie w 6 liniach z `proposal.md`,
    klasa zmiany z uzasadnieniem, akceptacje (kto, kiedy, dowód z `akceptacja.yaml`), lista scenariuszy z testami
-   (`masz stan`), plik retrospektywy z liczbą propozycji, przy K3 znaleziska recenzji bezpieczeństwa i informacja,
-   kto scala.
+   (`masz stan`), plik retrospektywy z liczbą propozycji, przy K3 znaleziska recenzji bezpieczeństwa i podstawa
+   scalenia (delegacja albo zgoda D3, ADR 0011 maszynowni).
 9. Scalenie. Dowód „zielone CI” dotyczy konkretnego commita: liczy się tylko przebieg CI na ostatnim commicie PR;
    każdy nowy commit = czekaj na nowy przebieg. Po zielonym CI przełącz PR z draft na ready.
    - K1, K2 (`D1`): scalasz sama po zielonym CI na ostatnim commicie; przy K2 także werdykt `ZGODNE` i brak P1.
    - K3 z delegacji (`D1`): tylko gdy każdy wyzwalacz K3 zmiany jest na liście `[klasy] agent_scala_k3`
      w `.masz/config.toml` gałęzi docelowej (nie z PR), CI jest zielone, a recenzja K3 nie ma P1/P2. Opis PR podaje
      wprost: „scalone przez agenta z delegacji `agent_scala_k3 = [...]`, wyzwalacze: ...”.
-   - K3 bez delegacji i PR, który zmienia samą listę `agent_scala_k3` (`D3`): nie scalasz. Zadaj pytanie `[D3]`
-     o scalenie i czekaj; brak odpowiedzi nie jest zgodą (ADR 0007 i 0009 maszynowni).
+     Po scaleniu zamelduj to w kanale rozmowy (D1, melduj po fakcie).
+   - K3 bez delegacji (wyzwalacz niedelegowalny albo spoza listy) i PR, który zmienia samą listę `agent_scala_k3`
+     (`D3`): zadaj w kanale rozmowy pytanie `[D3]` o zgodę na scalenie w formacie z ADR 0011 maszynowni (ryzyko,
+     diff w skrócie, sha commita, recenzja K3) i czekaj; brak odpowiedzi nie jest zgodą. Po jawnym „tak” właściciela
+     zapisz w PR komentarz z dowodem zgody (format w ADR 0011: kto, kiedy, ID wiadomości, cytat, commit) i scal sama
+     po zielonym CI. Nowy commit w PR po zgodzie = nowe pytanie.

@@ -52,5 +52,5 @@ zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzen
 6. Recenzja znalazła P1 w commicie z etapu specyfikacji albo planu (nie z budowy, np. zmiana konfiguracji bramki
    albo poprawka narzędzia dorzucona przy pisaniu delty): zatrzymaj się. Nie zmieniaj zaakceptowanych plików
    i nie poprawiaj tego w PR zmiany. Poprawkę wynieś do osobnego PR z własną klasą wg ADR 0007 (np. zmiana bramek
-   = K3, chyba że `.masz/config.toml` deleguje ją agentowi), a w `stan.md` opisz znalezisko, numer PR poprawki
+   = K3: scalasz z delegacji `.masz/config.toml` albo po zgodzie `[D3]`, ADR 0011 maszynowni), a w `stan.md` opisz znalezisko, numer PR poprawki
    i to, na co budowa czeka. Budowa rusza dalej po scaleniu poprawki.

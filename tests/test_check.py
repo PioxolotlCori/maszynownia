@@ -9,6 +9,7 @@ import pytest
 from conftest import GOOD_ADR, commit, git, write_file
 
 from maszynownia.cli import main
+from maszynownia.common.config import ConfigError, load_config
 
 
 def check(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, list[tuple[str, str, str]]]:
@@ -94,6 +95,7 @@ def test_l6_rejects_bad_adrs(repo: Path, capsys: pytest.CaptureFixture[str]) -> 
     write_file(repo, "docs/adr/0002-no-status.md", "# ADR\n")
     write_file(repo, "docs/adr/0003-bad-status.md", GOOD_ADR.replace("accepted", "maybe"))
     write_file(repo, "docs/adr/decision.md", GOOD_ADR)
+    write_file(repo, "docs/adr/0004-amended.md", GOOD_ADR.replace("accepted", "amended by ADR-0005"))
     code, found = check(repo, capsys)
     assert code == 1
     assert found == [
@@ -128,6 +130,13 @@ def test_l0_k3_merge_delegation_rejects_protected_triggers(
     write_file(repo, ".masz/config.toml", f"[klasy]\nagent_scala_k3 = {triggers}\n")
     expected = [] if code == 0 else [("L0", ".masz/config.toml", "ERROR")]
     assert check(repo, capsys) == (code, expected)
+
+
+def test_l0_protected_trigger_message_names_owner_consent(repo: Path) -> None:
+    """Defect: the L0 error tells the agent a human must merge, contradicting ADR 0011 (owner consent, agent merges)."""
+    write_file(repo, ".masz/config.toml", '[klasy]\nagent_scala_k3 = ["sekrety"]\n')
+    with pytest.raises(ConfigError, match=r"needs explicit owner consent \(D3, ADR 0011\)"):
+        load_config(repo)
 
 
 def test_l5_rejects_archive_placeholder_purpose(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:

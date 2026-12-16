@@ -9,7 +9,8 @@ from maszynownia.common import Finding, Repo, RuleResult
 ADR_DIR = "docs/adr/"
 _NAME = re.compile(r"^(\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _STATUSES = {"proposed", "rejected", "accepted", "deprecated"}
-_SUPERSEDED = re.compile(r"^superseded by (ADR-)?\d{4}\b", re.IGNORECASE)
+# `amended by`: a later ADR replaces only some parts; the rest of the decision still holds.
+_REPLACED = re.compile(r"^(superseded|amended) by (ADR-)?\d{4}\b", re.IGNORECASE)
 
 
 def _frontmatter_status(text: str) -> str | None:
@@ -29,9 +30,10 @@ def _status_problem(text: str) -> str | None:
     status = _frontmatter_status(text)
     if status is None:
         return "no `status:` in the MADR frontmatter"
-    if status in _STATUSES or _SUPERSEDED.match(status):
+    if status in _STATUSES or _REPLACED.match(status):
         return None
-    return f"status {status!r} is not a MADR status (proposed|rejected|accepted|deprecated|superseded by ADR-NNNN)"
+    allowed = "proposed|rejected|accepted|deprecated|superseded by ADR-NNNN|amended by ADR-NNNN"
+    return f"status {status!r} is not a MADR status ({allowed})"
 
 
 def check_adrs(repo: Repo) -> RuleResult:

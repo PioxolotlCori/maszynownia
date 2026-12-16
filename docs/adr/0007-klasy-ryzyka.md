@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0011
 date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,10 @@ enforced-by: komendy zmiana, plan, buduj, zamknij; przegląd człowieka przy K3;
 ---
 
 # ADR 0007: Klasy ryzyka zmiany K1-K3
+
+Zmieniony przez [ADR 0011](0011-zgoda-i-scalanie.md) (2026-12-16): scala zawsze agentka. Tam, gdzie niżej PR K3
+„scala człowiek” (K3 bez delegacji i zmiana listy `agent_scala_k3`), obowiązuje teraz jawna zgoda właściciela
+(pytanie D3) z dowodem w PR, a scala agentka. Klasy, wyzwalacze i delegowalne wyzwalacze bez zmian.
 
 ## Context and Problem Statement
 
