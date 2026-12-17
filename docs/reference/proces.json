@@ -37,6 +37,15 @@
       "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy ryzyka (K3 bez delegacji: po zgodzie człowieka D3 z dowodem w PR)",
       "acceptance": null,
       "adr": ["0007", "0009", "0011"]
+    },
+    {
+      "id": "opisz",
+      "command": "commands/opisz.md",
+      "who": ["glowna-sesja", "inwentaryzatorka", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci", "czlowiek", "orkiestratorka"],
+      "produces": ["inwentarz zdolności repo (.masz/zdolnosci.toml)", "proposal.md typu stan zastany (luki, pytania, podejrzenia błędów)", "delta tylko ADDED z liniami Status i Pochodzenie", "znaczniki spec: w istniejących testach"],
+      "closes": "akceptacja specyfikacji jako opis stanu zastanego (D3) w kanale rozmowy, zapisana przez orkiestratorkę poza sesją etapu; potem archiwum i PR klasy K1",
+      "acceptance": "spec",
+      "adr": ["0006", "0013"]
     }
   ],
   "roles": [
@@ -44,6 +53,7 @@
     {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
     {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu (MASZ_SESJA_ETAPU), otwiera i zamyka tury agentek; nigdy nie akceptuje"},
     {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi zwraca głównej sesji"},
+    {"id": "inwentaryzatorka", "file": "agents/inwentaryzatorka.md", "does": "tylko czyta: inwentarz zdolności repo albo tabela zachowań jednej zdolności z dowodami i etykietą pochodzenia"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
     {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, przy K3 także bezpieczeństwa"}
@@ -75,7 +85,7 @@
     {"id": "result", "label": "wynik w raporcie JUnit", "example": "passed", "adr": "0002"}
   ],
   "gates": [
-    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7"], "adr": "0002"},
+    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8"], "adr": "0002"},
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
     {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj ani nie wyczyści MASZ_SESJA_ETAPU", "rules": [], "adr": "0006"},
@@ -110,6 +120,7 @@
     {"number": "0009", "file": "docs/adr/0009-klasy-decyzji.md", "title": "Klasy decyzji D1-D3", "status": "accepted"},
     {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"},
     {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "accepted"},
-    {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"}
+    {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"},
+    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "accepted"}
   ]
 }

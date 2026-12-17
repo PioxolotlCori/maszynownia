@@ -39,6 +39,10 @@ w `proposal.md` albo `stan.md`.
    - Zakończ podsumowaniem w 6 liniach: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko, jak sprawdzimy.
      W trybie interaktywnym zapytaj `[D2, default: idę dalej, termin: akceptacja specyfikacji]`; w trybie z briefu
      idź dalej od razu, a potwierdzeniem jest akceptacja w kroku 6.
+   - Spec przy dotknięciu (ADR 0013): jeśli zmiana zmienia zachowanie zdolności, która nie ma specyfikacji
+     w `openspec/specs/`, a ma kod i testy, zatrzymaj się i powiedz, że najpierw trzeba ją opisać
+     (`/maszynownia:opisz <zdolność>`, osobny PR K1 z akceptacją jako stan zastany); potem ta zmiana dostaje
+     `MODIFIED`. Zdolność bez testów albo całkiem nowa: idź dalej z `ADDED`.
 3. Klasa ryzyka wg ADR 0007 maszynowni (`${CLAUDE_PLUGIN_ROOT}/docs/adr/0007-klasy-ryzyka.md`): sprawdź
    wyzwalacze K2 i K3 (sekrety, sieć, uprawnienia, dane użytkownika, migracje, CI i wdrożenie).
    Zmiana bez zmiany zachowania (K1) nie potrzebuje tej komendy - powiedz to i skończ.

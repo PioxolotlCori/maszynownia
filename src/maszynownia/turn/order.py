@@ -17,6 +17,7 @@ ROLES = {
     "wykonawczyni": True,
     "weryfikatorka-zgodnosci": False,
     "recenzentka-jakosci": False,
+    "inwentaryzatorka": False,
 }
 
 # Accepted artifacts of a change (ADR 0006, U5) are outside every turn's scope, whatever the globs say;

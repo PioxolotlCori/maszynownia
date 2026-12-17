@@ -4,7 +4,7 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz check L0-L6, U0-U7
+enforced-by: masz check L0-L6, U0-U8
 ---
 
 # ADR 0002: Reguły `masz check` - układ (L) i śledzenie ustaleń (U)
@@ -30,7 +30,7 @@ zmierzyć?
 
 ## Decision Outcome
 
-Wybrana opcja: L0-L6 (E0), U0-U6 (E1) i U7 (E2.2), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
+Wybrana opcja: L0-L6 (E0), U0-U6 (E1), U7 (E2.2) i U8 (E3, [ADR 0013](0013-opis-stanu-zastanego.md)), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ Wybrana opcja: L0-L6 (E0), U0-U6 (E1) i U7 (E2.2), `UNMEASURED` oblewa. Zasada: 
 | L2 | dopisywaniem nowych specyfikacji do legacy `docs/specs/` | pliki `docs/specs/**` w drzewie roboczym minus pliki w `--base` (`git ls-tree`); bez `--base` lub przy nieznanym `--base` `UNMEASURED`, chyba że `docs/specs/` nie istnieje |
 | L3 | commitowaniem notatek roboczych jako dokumentacji | słowa segmentów ścieżek w `docs/` i `openspec/` (poza `openspec/changes/`) wobec wzorców `notatk*`, `szkic*`, `draft*`, `todo*`, `dziennik*`, `wip`, `scratch`, `tmp` (+ `[layout] scratch_words`) |
 | L4 | wyciekiem pamięci roboczej sesji do git | brak plików `.masz/tmp/**` w indeksie git i `git check-ignore --no-index` dla `.masz/tmp/` |
-| L5 | mieszaniem obowiązującego kontraktu z deltami i plikami pobocznymi oraz specyfikacją bez celu po archiwizacji | w `openspec/specs/` tylko pliki `<capability>/**/spec.md`; nagłówek `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` w głównej specyfikacji = błąd; tekst zastępczy `TBD - created by archiving`, który `openspec archive` wpisuje w `## Purpose` nowej zdolności = błąd (E2a) |
+| L5 | mieszaniem obowiązującego kontraktu z deltami i plikami pobocznymi oraz specyfikacją bez celu po archiwizacji | w `openspec/specs/` tylko pliki `<capability>/**/spec.md`; nagłówek `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` w głównej specyfikacji = błąd; tekst zastępczy `TBD - created by archiving`, który `openspec archive` wpisuje w `## Purpose` nowej zdolności = błąd (E2a); etykieta niepewności opisu `[do potwierdzenia]` albo `[podejrzenie błędu]` = błąd (E3) |
 | L6 | ADR-ami, do których nie da się odwołać ani ufać | nazwa `NNNN-slug.md`, numer unikalny, `status:` z MADR (`proposed`, `rejected`, `accepted`, `deprecated`, `superseded by ADR-NNNN`, `amended by ADR-NNNN` przy częściowej zmianie) we frontmatter |
 
 Doprecyzowania względem pierwszej propozycji:
@@ -66,6 +66,7 @@ Reguły śledzenia ustaleń (E1; konfiguracja w `[trace]` w `.masz/config.toml`)
 | U5 | budową przed akceptacją, cichą zmianą specyfikacji lub planu po akceptacji i zmianą wpisaną od razu do archiwum | sumy z `akceptacja.yaml` wobec plików zmiany; diff `--base` z kodem (`[trace] code`), który dotyka katalogu zmiany, wymaga wpisów `spec` i `plan` (ADR 0006); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) ma wpis `spec` (i `plan`, gdy ma `tasks.md`) zgodny z sumami; otwarte zmiany bez `--base`: `UNMEASURED` |
 | U6 | wymaganiem zgubionym między specyfikacją a planem, zbudowaną zmianą bez zamknięcia i zamknięciem niedokończonej albo niesprawdzonej zmiany | każdy scenariusz z delty występuje w linii zadania `tasks.md` (gdy `tasks.md` istnieje); identyfikator scenariusza poza linią zadania (podpunkt, opis) = błąd, bo nie jest liczony; otwarta zmiana z kompletem odhaczonych zadań = błąd („zbudowana = do zamknięcia”: `zamknij` w tym samym PR co budowa); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) nie ma otwartych zadań i ma `werdykty.md`: wiersz `ZGODNE` dla każdego numeru zadania i wiersz `recenzja` z `brak P1/P2` |
 | U7 | specyfikacją główną zmienioną albo dopisaną wprost, bez delty i akceptacji | wymaganie dodane, zmienione albo usunięte w `openspec/specs/` względem `--base` ma swój ID albo nazwę w delcie tej zdolności w zmianie zarchiwizowanej w tym diffie z wpisem `spec`; bez `--base` przy niepustej specyfikacji głównej: `UNMEASURED`; `--base` bez `.masz/config.toml` (repo wchodzi pod reguły w tym diffie): pomijana |
+| U8 | zmianą kodu pod przykrywką opisu stanu zastanego i wymaganiem bez dowodu | zmiana z linią `**Typ**: stan zastany` w `proposal.md` (otwarta albo zarchiwizowana w tym diffie): diff `--base` nie dotyka `[trace] code`; delta ma tylko `ADDED`; każde wymaganie ma `**Status**: zastane` i jedną linię `**Pochodzenie**:` z etykietami `[z testu]`, `[z kodu]`, `[z dokumentacji]` i istniejącymi ścieżkami; w delcie brak `[do potwierdzenia]` i `[podejrzenie błędu]`; bez `--base`: `UNMEASURED` ([ADR 0013](0013-opis-stanu-zastanego.md)) |
 
 Wyjście: linia `KOD ścieżka: opis` na każde znalezisko (`UNMEASURED` wypisane w opisie), potem podsumowanie
 `masz check: P/N rules passed, E errors, U unmeasured`. `--json` daje to samo maszynowo (`ok`, `summary`, `rules`).
@@ -91,7 +92,8 @@ w jednym PR i dodanie większego w następnym obchodzi tę zasadę; taki PR zmie
 ### Confirmation
 
 Testy w `tests/test_check.py` (L0-L6), `tests/test_trace.py` (U1-U4, U6), `tests/test_acceptance.py` (U0, U5)
-i `tests/test_closing.py` (U1 bez scenariusza, U5 w archiwum, U6 zbudowana zmiana i werdykty, U7):
+`tests/test_closing.py` (U1 bez scenariusza, U5 w archiwum, U6 zbudowana zmiana i werdykty, U7)
+i `tests/test_described.py` (U8, L5 dla etykiet niepewności):
 każda reguła ma test łapiący naruszenie, a `UNMEASURED` ma test, że oblewa. Repo maszynowni sprawdza samo siebie
 w CI (`uv run masz check`).
 

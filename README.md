@@ -63,7 +63,7 @@ z zainstalowanego narzędzia (`uv tool install git+...@<sha>`).
 
 ### Sesja etapu
 
-Etap (`zmiana`, `plan`, `buduj`, `zamknij`) to osobna sesja uruchamiana przez orkiestratorkę - agenta, który rozmawia
+Etap (`zmiana`, `plan`, `buduj`, `zamknij`, `opisz`) to osobna sesja uruchamiana przez orkiestratorkę - agenta, który rozmawia
 z właścicielem - albo przez człowieka ([ADR 0012](docs/adr/0012-role-i-sesja-etapu.md)). Plugin ładuje się z kopii
 maszynowni przypiętej do tego samego sha co w CI repo docelowego, a zmienna `MASZ_SESJA_ETAPU` oznacza sesję
 etapu (`masz akceptuj` w niej odmawia):
@@ -79,7 +79,7 @@ jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki 
 
 ## `masz`
 
-- `masz check [--base <ref>] [--junit <raport.xml>] [--local]` - reguły układu L0-L6 i śledzenia ustaleń U0-U7
+- `masz check [--base <ref>] [--junit <raport.xml>] [--local]` - reguły układu L0-L6 i śledzenia ustaleń U0-U8
   ([ADR 0002](docs/adr/0002-reguly-masz-check.md)). Wypisuje linie `KOD ścieżka: opis` i podsumowanie; `--json`
   daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
   nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów. `--local` (tylko
@@ -108,8 +108,11 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 
 - Komendy: `/maszynownia:zmiana` (wywiad albo brief, propozycja, delta), `/maszynownia:plan` (design i zadania),
   `/maszynownia:buduj` (zadanie po zadaniu, każda agentka w turze), `/maszynownia:zamknij` (retrospektywa,
-  archiwizacja, PR i scalenie wg klasy). Każda aktualizuje `stan.md` zmiany.
-- Agentki: `analityczka` (propozycja i delta w `zmiana`), `wykonawczyni`, `weryfikatorka-zgodnosci`,
+  archiwizacja, PR i scalenie wg klasy), `/maszynownia:opisz` (opis stanu zastanego: bez argumentu inwentarz
+  zdolności repo w `.masz/zdolnosci.toml`, z argumentem specyfikacja jednej istniejącej zdolności z testów,
+  [ADR 0013](docs/adr/0013-opis-stanu-zastanego.md)). Każda aktualizuje `stan.md` zmiany.
+- Agentki: `analityczka` (propozycja i delta w `zmiana`), `inwentaryzatorka` (tylko czyta: inwentarz i zachowania
+  zdolności w `opisz`), `wykonawczyni`, `weryfikatorka-zgodnosci`,
   `recenzentka-jakosci` (przy K3 także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
   z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny świeży kontekst (propozycja, wykonanie zadania,
   weryfikacja, przegląd). Mapowanie na role docelowej architektury agentów: [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).

@@ -18,11 +18,12 @@ from maszynownia.trace.acceptance import (
     read_acceptance,
     render_acceptance,
 )
+from maszynownia.trace.described import description_problems, is_description
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
 from maszynownia.trace.specs import load_specs
 
-# Set by whoever launches a stage session (zmiana, plan, buduj, zamknij): that session never records an acceptance.
+# Set by whoever launches a stage session (zmiana, plan, buduj, zamknij, opisz): it never records an acceptance.
 STAGE_SESSION_ENV = "MASZ_SESJA_ETAPU"
 
 # The evidence names the owner's message (link, numeric ID or UUID), quotes the answer and dates it.
@@ -57,6 +58,8 @@ def _spec_problems(repo: Repo, change: str, sums: dict[str, str]) -> list[str]:
     docs = load_specs(repo)
     prefix = change_dir(change)
     problems.extend(f.line() for f in check_ids(docs).findings if f.path.startswith(prefix))
+    if is_description(repo, change):
+        problems.extend(f.line() for f in description_problems(repo, change))
     return problems
 
 

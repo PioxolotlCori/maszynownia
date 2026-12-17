@@ -1,4 +1,4 @@
-"""Trace rules U0-U7: requirement -> scenario -> test -> result, and acceptance of changes (ADR 0002, 0005, 0006)."""
+"""Trace rules U0-U8: requirement -> scenario -> test -> result, and acceptance of changes (ADR 0002, 0005, 0006)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from maszynownia.trace.acceptance import AcceptanceError
 from maszynownia.trace.baseline import BASELINE_PATH, apply_baseline, render_baseline
 from maszynownia.trace.contract import STATUS_SCHEMA, status_payload
 from maszynownia.trace.coverage import check_markers_known, check_results, check_scenarios_tested
+from maszynownia.trace.described import check_description
 from maszynownia.trace.gates import check_acceptance, check_tasks
 from maszynownia.trace.hook import pre_tool_use
 from maszynownia.trace.ids import check_ids
@@ -47,11 +48,12 @@ def _raw_rules(repo: Repo, config: TraceConfig, base: str | None, junit: list[Pa
         check_acceptance(repo, config, base),
         check_tasks(repo, docs, base),
         check_origin(repo, base),
+        check_description(repo, config, base),
     ]
 
 
 def run_trace_rules(repo: Repo, config: TraceConfig, base: str | None, junit: list[Path]) -> list[RuleResult]:
-    """Run U1-U7 with the baseline applied (U0 reports the baseline itself)."""
+    """Run U1-U8 with the baseline applied (U0 reports the baseline itself)."""
     return apply_baseline(repo, _raw_rules(repo, config, base, junit), base)
 
 

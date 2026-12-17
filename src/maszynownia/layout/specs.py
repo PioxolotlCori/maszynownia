@@ -11,6 +11,8 @@ SPEC_FILE = "spec.md"
 _DELTA = re.compile(r"^##\s+(ADDED|MODIFIED|REMOVED|RENAMED)\s+Requirements\b", re.MULTILINE)
 # `openspec archive` of a new capability writes this placeholder as its Purpose; the closing step replaces it.
 _PLACEHOLDER = "TBD - created by archiving"
+# Origin labels of a description (ADR 0013) that mean "not decided": they never belong in the contract.
+_UNCERTAIN = ("[do potwierdzenia]", "[podejrzenie b\u0142\u0119du]")
 
 
 def _file_problem(rest: str) -> str | None:
@@ -40,4 +42,7 @@ def check_specs(repo: Repo) -> RuleResult:
         if _PLACEHOLDER in text:
             message = f"placeholder Purpose `{_PLACEHOLDER} ...` left by the archive; write the goal from proposal.md"
             findings.append(Finding("L5", path, message))
-    return RuleResult("L5", "openspec/specs/ has only spec.md without deltas or placeholders", findings)
+        for label in (label for label in _UNCERTAIN if label in text):
+            message = f"uncertain label {label} in the main spec; open questions stay in the change's proposal.md"
+            findings.append(Finding("L5", path, message))
+    return RuleResult("L5", "openspec/specs/ has only spec.md without deltas, placeholders or open questions", findings)
