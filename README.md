@@ -149,4 +149,12 @@ uv sync
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest -q && uv run masz check
 ```
 
+Repo stosuje własne reguły: CI uruchamia `masz check --base <poprzedni commit albo master> --junit
+.masz/tmp/junit.xml` na raporcie z kroku testów. Zmiana zachowania samego narzędzia to zwykły PR z testem czerwonym
+przed kodem.
+
+### Znane błędy lokalne
+
+Brak. Lokalnie bez raportu JUnit: `uv run masz check --base origin/master --local` (pomija U4, nigdy w CI).
+
 Licencja: [MIT](LICENSE).

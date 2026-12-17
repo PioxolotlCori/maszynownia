@@ -70,12 +70,14 @@ steps:
       PYTHONDONTWRITEBYTECODE: "1"
     commands:
       - uv sync --frozen
-      - uv run pytest -q -p no:cacheprovider
+      # the JUnit report is read by the `masz` step (U4), so the tests run once
+      - uv run pytest -q -p no:cacheprovider --junitxml=.masz/tmp/junit.xml
 
-  # The repo checks itself with its own rules; the base is the previous commit (or master for a PR).
+  # The repo checks itself with its own rules on the JUnit report of `test`; the base is the previous commit (or
+  # master for a PR).
   - name: masz
     image: *uv_image
-    depends_on: []
+    depends_on: [test]
     environment:
       UV_PYTHON: "3.13"
       UV_PROJECT_ENVIRONMENT: /tmp/masz-venv
@@ -93,7 +95,7 @@ steps:
           base="$(git rev-parse HEAD)"
         fi
         uv sync --frozen
-        uv run masz check --base "$base"
+        uv run masz check --base "$base" --junit .masz/tmp/junit.xml
 
   # Security: known vulnerabilities in uv.lock (osv-scanner), secrets in the tree and history (gitleaks); the gate
   # decides. No image is built, so there is no image scan. Ignoring a finding needs a reviewed security-ignore.toml.
