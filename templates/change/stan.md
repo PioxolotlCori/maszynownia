@@ -12,7 +12,7 @@ Autorka: `<dostawca>/<model>` (recenzentka przyjmująca specyfikację i plan mus
 | Etap | Stan | Kiedy | Kto |
 | --- | --- | --- | --- |
 | Propozycja i delta (`zmiana`) | w toku | RRRR-MM-DD | agent |
-| Przyjęcie specyfikacji (Z2: `werdykt-spec.md`, Z3: D3; zapis `masz akceptuj --etap spec` poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel |
+| Przyjęcie specyfikacji (Z1 stanu zastanego i Z2: `werdykt-spec.md`, Z3: D3; zapis `masz akceptuj --etap spec` poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel |
 | Plan: `design.md`, `tasks.md` (`plan`) | nie zaczęty | - | - |
 | Przyjęcie planu (Z2: `werdykt-plan.md`, Z3: D3; zapis poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel |
 | Budowa (`buduj`) | 0/N zadań | - | - |

@@ -84,9 +84,13 @@ jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki 
   daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
   nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów. `--local` (tylko
   lokalnie, nigdy w CI) działa jak `[trace] junit = "optional"`: bez `--junit` pomija U4 zamiast oblewać.
-- `masz akceptuj <zmiana> --etap spec|plan --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"
-  [--wycofaj]` - zapis akceptacji właściciela z rozmowy z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md)).
-  Dowód musi mieć wiadomość (link albo ID), cytat i datę. Odmawia w sesji etapu (`MASZ_SESJA_ETAPU`).
+- `masz akceptuj <zmiana> --etap spec|plan --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
+  specyfikacji albo planu z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md),
+  [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)). Z1/Z2: `--kto <dostawca/model> --dowod werdykt-<etap>.md`;
+  plik werdyktu ([templates/change/werdykt.md](templates/change/werdykt.md)) pisze orkiestratorka z odpowiedzi
+  recenzentki innego dostawcy, a `masz akceptuj` wymaga decyzji `PRZYJMUJĘ` i sum zgodnych z bieżącymi plikami.
+  Z3: `--kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"` (wiadomość, cytat i data odpowiedzi
+  właściciela). Odmawia w sesji etapu (`MASZ_SESJA_ETAPU`).
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
@@ -118,7 +122,7 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   weryfikacja, przegląd). Mapowanie na role docelowej architektury agentów: [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).
 - `bin/masz`: Claude Code dodaje `bin/` pluginu do PATH powłoki agenta, więc `masz` działa bez instalacji
   (potrzebuje `uv`); poza pluginem `uvx` jak wyżej.
-- Haki: H1 (agent nie uruchomi `masz akceptuj` ani nie wyczyści `MASZ_SESJA_ETAPU`), H2 (agent nie zmieni zaakceptowanego pliku), H3 (brak `git commit`
+- Haki: H1 (agent nie uruchomi `masz akceptuj` ani nie wyczyści `MASZ_SESJA_ETAPU`), H2 (agent nie zmieni zaakceptowanego pliku, a sesja etapu nie napisze werdyktu), H3 (brak `git commit`
   w otwartej turze); logika w `masz hook pre-tool-use`.
 - Paczki językowe: [packs/python](packs/python/wzorce.md).
 
@@ -128,12 +132,15 @@ Klasa zmiany ([ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)) wynika z wyz
 Z1 - bez zmiany zachowania albo zaostrzenie kontroli; Z2 - zmiana zachowania, zależność, sieć, dane osobowe,
 migracja schematu, CI i wdrożenie, które niczego nie luzują; Z3 - sekrety, migracja danych, produkcja klienta,
 uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 przyjmuje recenzentka innego
-dostawcy niż autorka (werdykt `werdykt-spec.md` i `werdykt-plan.md` w katalogu zmiany), Z3 właściciel.
+dostawcy niż autorka (werdykt `werdykt-spec.md` i `werdykt-plan.md` w katalogu zmiany), Z3 właściciel. Z2 i Z3
+bez zmiany zachowania (np. podbita zależność, zmiana CI) idą ścieżką krótką: mały PR z recenzją całego diffu przez
+innego dostawcę. Każda recenzja sprawdza klasę wobec diffu (wyzwalacz spoza propozycji = P1) i przy zmianie CI,
+wdrożenia albo bramek, czy nie luzuje reguł (luzowanie = Z3).
 
 Każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)): D1 - agent robi sam i melduje,
 także pytanie bez odpowiedzi rozstrzyga założeniem zapisanym w `proposal.md` albo `design.md`; D3 - tylko jawna
 odpowiedź człowieka, brak odpowiedzi = dalej czeka (przyjęcie specyfikacji i planu Z3, zgoda na scalenie PR Z3,
-sprzeczność bez decyzji, zmiana reguł procesu). Zapis `masz akceptuj` z dowodem robi orkiestratorka poza sesją
+sprzeczność bez decyzji, czerwony test spoza listy znanych błędów lokalnych w README repo, zmiana reguł procesu). Zapis `masz akceptuj` z dowodem robi orkiestratorka poza sesją
 etapu, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D3] pytanie`.
 
 Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md)): Z1 i Z2 po zielonym CI i przeglądzie bez

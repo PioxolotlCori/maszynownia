@@ -45,8 +45,10 @@ maszynowni); D1 robisz sama i meldujesz w `stan.md`.
       zadania, `ZGODNE`, commit tury budowy, `weryfikatorka-zgodnosci`), zaktualizuj w `stan.md` licznik zadań
       i następny krok i zacommituj te pliki sama (poza turą, przed następną).
 4. Po ostatnim zadaniu otwórz turę tylko do odczytu `--rola recenzentka-jakosci` i uruchom agentkę
-   `recenzentka-jakosci` na całym diffie (przy Z3 oraz przy Z2 z siecią lub danymi osobowymi w trybie bezpieczeństwa), potem
-   `masz tura zamknij`. Znaleziska P1 i P2 popraw w turach budowy (D1), o P3 zdecyduj sama i zapisz decyzję (D1).
+   `recenzentka-jakosci` na całym diffie, potem `masz tura zamknij`. Zawsze sprawdza klasę wobec diffu (wyzwalacz
+   spoza propozycji albo za niska klasa = P1) i, gdy diff dotyka CI, wdrożenia albo bramek, czy nie luzują reguł;
+   tryb bezpieczeństwa przy Z3, przy Z2 z siecią lub danymi osobowymi i przy każdej zmianie CI, wdrożenia albo
+   bramek (ADR 0014). Znaleziska P1 i P2 popraw w turach budowy (D1), o P3 zdecyduj sama i zapisz decyzję (D1).
    Wynik przeglądu bez P1/P2 dopisz w `werdykty.md` jako wiersz `recenzja | brak P1/P2 | <commit> |
    recenzentka-jakosci`. W `stan.md` zapisz budowę jako zakończoną i wynik przeglądu.
    Zmiana z kompletem zadań jest zbudowana (`masz stan`: built) i `masz check` (U6) jest czerwone, dopóki nie

@@ -50,8 +50,8 @@ Wybrana opcja: trzy klasy decyzji, bo rozstrzygają jedyną sporną rzecz - co z
 
 - Pytanie do człowieka ma format `[D3] <pytanie>`. Pytań z defaultem i terminem nie ma: agent zapisuje założenie
   (D1) i idzie dalej, a recenzentka (przy Z3 człowiek) widzi je przy przyjęciu.
-- Otwarte pytania D3 zmiany są w `stan.md` (tabela „Pytania do człowieka”); założenia w `proposal.md`
-  („Założenia”) albo w `design.md`.
+- Otwarte pytania D3 zmiany są w `stan.md` (tabela „Pytania do człowieka”) i w `proposal.md` (tabela „Pytania
+  otwarte”); założenia D1 w `proposal.md` („Założenia”) albo w `design.md`.
 - Wątpliwość co do klasy = wyższa klasa.
 
 Decyzje w komendach pluginu:

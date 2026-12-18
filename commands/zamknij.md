@@ -16,7 +16,7 @@ odpowiedzi = czekasz, nigdy nie zakładasz zgody.
    a tabela „Pytania do człowieka” w `stan.md` nie ma otwartych D3. Inaczej przerwij i wypisz, czego brakuje.
    Zamknięcie idzie w tym samym PR co budowa, przed scaleniem: zbudowana, niezamknięta zmiana oblewa U6.
 2. Sprzeczność `proposal.md` i `design.md` (zakres, zachowanie, klasa): wygrywa `design.md` tylko wtedy, gdy zapisuje
-   decyzję człowieka z datą (kto, kiedy, co rozstrzygnął). Inaczej zatrzymaj się i zadaj pytanie `[D3]` z obiema
+   decyzję z datą (kto, kiedy, co rozstrzygnął), przyjętą razem z planem. Inaczej zatrzymaj się i zadaj pytanie `[D3]` z obiema
    wersjami; zamknięcie czeka na odpowiedź.
 3. Retrospektywa: utwórz `.masz/retro/<RRRR-MM-DD>-<id>.md` z szablonu
    `${CLAUDE_PLUGIN_ROOT}/templates/retro.md` (data zamknięcia). Pięć linii: rundy poprawek po przeglądzie, co
@@ -46,15 +46,20 @@ odpowiedzi = czekasz, nigdy nie zakładasz zgody.
    albo `CONTRIBUTING.md`), przy Z3 z `Z3` w tytule lub etykiecie. Opis: podsumowanie w 6 liniach z `proposal.md`,
    klasa zmiany z wyzwalaczami, autorka (dostawca i model), przyjęcia (kto, kiedy, dowód z `akceptacja.yaml`:
    werdykt recenzentki albo wiadomość właściciela), lista scenariuszy z testami (`masz stan`), plik retrospektywy
-   z liczbą propozycji, znaleziska recenzji bezpieczeństwa (Z3 oraz Z2 z siecią lub danymi osobowymi) i podstawa
-   scalenia (werdykty albo zgoda D3, ADR 0011 maszynowni).
+   z liczbą propozycji, wynik kontroli klasy wobec diffu, znaleziska recenzji bezpieczeństwa (Z3, Z2 z siecią lub
+   danymi osobowymi, każda zmiana CI, wdrożenia albo bramek) i podstawa scalenia (werdykty albo zgoda D3, ADR 0011
+   maszynowni).
 9. Scalenie. Dowód „zielone CI” dotyczy konkretnego commita: liczy się tylko przebieg CI na ostatnim commicie PR;
    każdy nowy commit = czekaj na nowy przebieg. Po zielonym CI przełącz PR z draft na ready.
+   PR ścieżki krótkiej (Z2 albo Z3 bez zmiany zachowania, bez katalogu zmiany, ADR 0014) nie przechodzi przez tę
+   komendę, ale scala się tak samo: recenzja całego diffu przez innego dostawcę, potem reguły niżej.
    - Z1, Z2 (`D1`): scalasz sama po zielonym CI na ostatnim commicie i bez P1/P2 w recenzji; przy Z2 także werdykt
      `ZGODNE` po każdym zadaniu i przyjęcia specyfikacji i planu z werdyktem recenzentki innego dostawcy. Z1 bez
      katalogu zmiany: recenzja całego diffu przez innego dostawcę niż autorka (orkiestratorka), wynik w opisie PR.
      Po scaleniu zamelduj to w kanale rozmowy (D1, melduj po fakcie).
+   - Z3 z migracją danych: najpierw próba na sucho na kopii danych (polecenie, liczba zmienionych rekordów, czas,
+     droga wstecz) i jej wynik w opisie PR; bez niej nie pytasz o zgodę i nie scalasz.
    - Z3 (`D3`): zadaj w kanale rozmowy pytanie `[D3]` o zgodę na scalenie w formacie z ADR 0011 maszynowni
-     (ryzyko, diff w skrócie, sha commita, recenzja bezpieczeństwa) i czekaj; brak odpowiedzi nie jest zgodą. Po
-     jawnym „tak” właściciela zapisz w PR komentarz z dowodem zgody (format w ADR 0011: kto, kiedy, ID wiadomości,
-     cytat, commit) i scal sama po zielonym CI. Nowy commit w PR po zgodzie = nowe pytanie.
+     (ryzyko, diff w skrócie, sha commita, recenzja bezpieczeństwa, przy migracji wynik próby na sucho) i czekaj;
+     brak odpowiedzi nie jest zgodą. Po jawnym „tak” właściciela zapisz w PR komentarz z dowodem zgody (format
+     w ADR 0011: kto, kiedy, ID wiadomości, cytat, commit) i scal sama po zielonym CI. Nowy commit w PR po zgodzie = nowe pytanie.

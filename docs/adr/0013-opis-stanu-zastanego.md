@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0014
 date: 2026-12-17
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,10 @@ enforced-by: komenda opisz; masz check U8, L5, U7; masz akceptuj; masz tura (rol
 ---
 
 # ADR 0013: Opis stanu zastanego - specyfikacja istniejących zdolności
+
+Zmieniony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): specyfikację stanu zastanego (klasa Z1)
+przyjmuje recenzentka innego dostawcy werdyktem `werdykt-spec.md`, nie właściciel; pytania z etykietami
+`[do potwierdzenia]` i `[podejrzenie błędu]` są założeniami D1, nie pytaniami D2.
 
 ## Context and Problem Statement
 

@@ -33,8 +33,9 @@ i odpowiedzi na pytania bez odpowiedzi ustalasz sama (D1) i zapisujesz w `stan.m
 5. Zmiana w `openspec/changes/opisz-<zdolność>/` (piszesz sama, poza turą; zacommituj przed następną turą):
    - `proposal.md`: linia `**Typ**: stan zastany`; Why, What Changes („bez zmiany zachowania”), Capabilities,
      Impact; „Klasa zmiany: Z1 (opis i testy), przyjęcie specyfikacji wymagane (ADR 0013, 0014)”; tabele „Luki”
-     (zachowania `[z kodu]` bez testu), „Pytania otwarte” i „Podejrzenia błędów” w formacie
-     `| Pytanie | Założenie (D1) | Co blokuje |`.
+     (zachowania `[z kodu]` bez testu) i „Podejrzenia błędów” (`| Zachowanie | Dowód | Dlaczego |`), sekcja
+     „Założenia” (D1, każde z powodem) i tabela „Pytania otwarte” tylko dla D3 (`| Pytanie | Rekomendacja | Co
+     blokuje |`).
    - `specs/<zdolność>/spec.md`: `## Purpose` (jedno-dwa zdania) i wyłącznie `## ADDED Requirements`. Pod każdym
      nagłówkiem wymagania kolejno linie `**ID**: PREFIKS-NNN`, `**Status**: zastane` i jedna linia
      `**Pochodzenie**: [etykieta] ścieżka[::test albo :linie][; [etykieta] ścieżka ...]` (każda ścieżka istnieje;
@@ -42,9 +43,11 @@ i odpowiedzi na pytania bez odpowiedzi ustalasz sama (D1) i zapisujesz w `stan.m
      ta sama specyfikacja ma sprawdzić implementację napisaną od nowa w innym języku. Scenariusz
      `#### Scenario: PREFIKS-NNN.n Nazwa` z `**GIVEN**`/`**WHEN**`/`**THEN**` powstaje tylko dla zachowania, które ma
      przechodzący test. Własnych sekcji `##` w delcie nie dodawaj: archiwizacja ich nie przenosi.
-   - `[do potwierdzenia]` i `[podejrzenie błędu]` nie wchodzą do delty (U8, L5). Zapisz je w `proposal.md` z założeniem
-     D1 „poza specyfikacją, zostaje w lukach albo idzie do zgłoszenia”; recenzentka widzi je przy przyjęciu.
-   - `stan.md` z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md`: etapy planu i budowy „nie dotyczy”.
+   - `[do potwierdzenia]` i `[podejrzenie błędu]` nie wchodzą do delty (U8, L5). Zapisz je w `proposal.md`: w sekcji
+     „Założenia” (D1: „poza specyfikacją, zostaje w lukach albo idzie do zgłoszenia”) i w „Podejrzeniach błędów”;
+     recenzentka widzi je przy przyjęciu.
+   - `stan.md` z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md`: autorka (dostawca i model, np.
+     `anthropic/<model>`), klasa Z1, etapy planu i budowy „nie dotyczy”.
 6. Znaczniki: `masz tura start --rola wykonawczyni --zmiana <id> --zakres 'tests/**' --narzedzia
    Read,Grep,Glob,Edit,Write,Bash --wynik "znaczniki spec: dla scenariuszy <lista>"`. Wykonawczyni dopisuje
    `spec: <ID scenariusza>` w docstringu albo nazwie istniejącego testu (nigdy w komentarzu nad dekoratorem: przypisze
@@ -61,13 +64,15 @@ i odpowiedzi na pytania bez odpowiedzi ustalasz sama (D1) i zapisujesz w `stan.m
 9. Zakończ kartą akceptacji (jeden ekran: liczba wymagań i scenariuszy wg pochodzenia, werdykt weryfikatorki
    i wynik mutacji, trzy scenariusze do przeczytania, luki, założenia D1) i prośbą do orkiestratorki o werdykt
    recenzentki innego dostawcy niż autorka (`werdykt-spec.md` w katalogu zmiany, ADR 0014): czy delta opisuje,
-   „jak system działa dziś”, nie „jak ma działać”. Po `PRZYJMUJĘ` orkiestratorka zapisuje poza sesją etapu
+   „jak system działa dziś”, nie „jak ma działać”. Recenzentka dostaje też cały diff PR (znaczniki `spec:`
+   w testach): to jest recenzja całego diffu wymagana dla Z1, a jej uwagi do testów idą do opisu PR (P1/P2
+   poprawiasz przed scaleniem). Przegląd `recenzentka-jakosci` z kroku 7 jej nie zastępuje (ten sam dostawca). Po `PRZYJMUJĘ` orkiestratorka zapisuje poza sesją etapu
    `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod werdykt-spec.md` (ADR 0006); sesja etapu nigdy
    (hak H1, `MASZ_SESJA_ETAPU`).
 10. Po akceptacji (osobne wywołanie albo orkiestratorka): `openspec archive <id> --yes`, sprawdź linie `**ID**:`,
     `**Status**:` i `**Pochodzenie**:` w `openspec/specs/`, `## Purpose` bez tekstu zastępczego (L5), stan
-    `opisana` w `.masz/zdolnosci.toml`, ponownie `masz check`. PR klasy Z1 z kartą akceptacji w opisie; scala
-    orkiestratorka po zielonym CI (ADR 0011).
+    `opisana` w `.masz/zdolnosci.toml`, ponownie `masz check`. PR klasy Z1 z kartą akceptacji i wynikiem recenzji
+    innego dostawcy w opisie; scala orkiestratorka po zielonym CI i recenzji bez P1/P2 (ADR 0011, 0014).
 
 Format `.masz/zdolnosci.toml` (miara, nie bramka; materiał pod diagram komponentów):
 

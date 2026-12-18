@@ -23,10 +23,11 @@ przyjęciu planu.
    w co najmniej jednym zadaniu (U6). Najpierw test, potem kod.
    - Identyfikatory scenariuszy stoją w linii zadania (`- [ ] ...`), nigdy w podpunkcie ani w opisie pod nim:
      U6 liczy tylko linie zadań, a identyfikator poza nimi zgłasza jako błąd.
-5. Klasa: jeśli plan dokłada wyzwalacz wyższej klasy niż w `proposal.md` (ADR 0014 maszynowni), zatrzymaj się.
-   Orkiestratorka wycofuje przyjęcie specyfikacji poza sesją etapu (`masz akceptuj <id> --etap spec --wycofaj`),
-   klasa jest poprawiana w nowej sesji `zmiana` i specyfikacja przyjmowana od nowa: nowy wyzwalacz Z3 = pytanie
-   `[D3]` do człowieka, Z2 = nowy werdykt recenzentki.
+5. Klasa (ADR 0014 maszynowni): plan ma tylko zmiana Z2 albo Z3. Jeśli plan zmiany Z2 dokłada wyzwalacz Z3,
+   zatrzymaj się: orkiestratorka wycofuje przyjęcie specyfikacji poza sesją etapu (`masz akceptuj <id> --etap spec
+   --wycofaj`), klasa jest poprawiana w nowej sesji `zmiana`, a specyfikację przyjmuje od nowa właściciel na pytanie
+   `[D3]`. Nowy wyzwalacz Z2 (np. kolejna zależność) klasy nie zmienia: zapisz go w `design.md` („Klasa po planie”),
+   recenzentka oceni go przy werdykcie planu.
 6. `masz check --base origin/master --local` (U6 zielone). Nie zmieniaj plików specyfikacji: są zaakceptowane (hak H2).
    W `stan.md` zapisz raz, na końcu: akceptację specyfikacji (kto, kiedy - z `masz stan`), plan „gotowy, czeka na
    akceptację planu”, liczbę zadań i następny krok. Etap budowy ustawia dopiero `buduj` po akceptacji.

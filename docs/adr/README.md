@@ -19,5 +19,5 @@ zamknięciu.
 | [0010](0010-kontrakt-danych-procesu.md) | Kontrakt danych procesu dla konsumentów | accepted |
 | [0011](0011-zgoda-i-scalanie.md) | Zgoda człowieka oddzielona od scalenia | amended by ADR-0014 |
 | [0012](0012-role-i-sesja-etapu.md) | Role agentek, analityczka i sesja etapu | accepted |
-| [0013](0013-opis-stanu-zastanego.md) | Opis stanu zastanego - specyfikacja istniejących zdolności | accepted |
+| [0013](0013-opis-stanu-zastanego.md) | Opis stanu zastanego - specyfikacja istniejących zdolności | amended by ADR-0014 |
 | [0014](0014-samodzielnosc-i-klasy-z.md) | Samodzielność i klasy Z1-Z3 | accepted |

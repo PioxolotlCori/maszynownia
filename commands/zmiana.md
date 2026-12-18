@@ -17,7 +17,8 @@ przypięta kopia przez `uv run --project <kopia>` z `UV_PROJECT_ENVIRONMENT=.mas
 
 Klasy zmian Z1-Z3 i decyzji D1/D3 wg ADR 0014 i 0009 maszynowni. Decyzje D1 (klasa z wyzwalaczy, identyfikator
 zmiany, prefiks, odpowiedź na pytanie bez odpowiedzi) podejmujesz sama i zapisujesz w `proposal.md` albo `stan.md`.
-Do człowieka idą tylko pytania `[D3]`: wyzwalacz Z3, sprzeczność bez zapisanej decyzji, zmiana reguł procesu.
+Do człowieka idą tylko pytania `[D3]`: wyzwalacz Z3, sprzeczność bez zapisanej decyzji, czerwony test spoza listy
+znanych błędów lokalnych w README repo, zmiana reguł procesu.
 
 1. Przeczytaj `openspec/config.yaml`, `.masz/config.toml`, specyfikacje dotkniętych zdolności w `openspec/specs/` i ADR
    w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory (a z nich prefiksy).
@@ -45,7 +46,10 @@ Do człowieka idą tylko pytania `[D3]`: wyzwalacz Z3, sprzeczność bez zapisan
 3. Klasa wg ADR 0014 maszynowni (`${CLAUDE_PLUGIN_ROOT}/docs/adr/0014-samodzielnosc-i-klasy-z.md`): sprawdź
    wyzwalacze Z2 (zmiana zachowania, zależność, sieć, dane osobowe, migracja schematu, CI i wdrożenie bez
    luzowania) i Z3 (sekrety, migracja danych, produkcja klienta, uprawnienia, osłabienie kontroli). Wątpliwość =
-   wyższa klasa. Zmiana bez zmiany zachowania (Z1) nie potrzebuje tej komendy - powiedz to i skończ.
+   wyższa klasa. Zmiana bez zmiany zachowania nie potrzebuje tej komendy - powiedz to i skończ: Z1 to zwykły PR,
+   a Z2 albo Z3 bez zmiany zachowania (np. podbita zależność, zmiana CI lub wdrożenia, poluzowanie bramki) idzie
+   ścieżką krótką z ADR 0014: mały PR od gałęzi docelowej z klasą, wyzwalaczami i oceną „zaostrza, zmienia czy
+   luzuje” w opisie, recenzja całego diffu przez innego dostawcę, scalenie wg klasy (`zamknij`, krok 9).
 4. Zmiana w `openspec/changes/<id>/` (id: krótki slug po angielsku, np. `add-logout`). Zacommituj zmiany głównej
    sesji (tura zaczyna się od czystego drzewa), otwórz turę
    `masz tura start --rola analityczka --zmiana <id> --zakres 'openspec/changes/<id>/**'

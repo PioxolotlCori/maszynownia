@@ -24,7 +24,7 @@
       "id": "buduj",
       "command": "commands/buduj.md",
       "who": ["glowna-sesja", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci"],
-      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md), przy Z3 oraz Z2 z siecią lub danymi osobowymi także bezpieczeństwa"],
+      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md): zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"],
       "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), werdykt ZGODNE, brak P1 i P2",
       "acceptance": null,
       "adr": ["0005", "0008", "0014"]
@@ -32,9 +32,9 @@
     {
       "id": "zamknij",
       "command": "commands/zamknij.md",
-      "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "czlowiek"],
+      "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "orkiestratorka", "czlowiek"],
       "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą Z1-Z3 i podstawą scalenia"],
-      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: po zgodzie właściciela D3 z dowodem w PR)",
+      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: próba na sucho przy migracji danych i zgoda właściciela D3 z dowodem w PR)",
       "acceptance": null,
       "adr": ["0009", "0011", "0014"]
     },
@@ -50,26 +50,26 @@
   ],
   "roles": [
     {"id": "czlowiek", "file": null, "does": "odpowiada w kanale rozmowy na pytania D3: przyjmuje specyfikację i plan zmian Z3, daje zgodę na scalenie PR Z3"},
-    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
-    {"id": "recenzentka-innego-dostawcy", "file": null, "does": "model innego dostawcy niż autorka, osobna sesja tylko do odczytu: werdykt specyfikacji i planu zmian Z1/Z2 (werdykt-spec.md, werdykt-plan.md) i recenzja diffu PR Z1"},
+    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, pisze plik werdyktu z jej odpowiedzi, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
+    {"id": "recenzentka-innego-dostawcy", "file": null, "does": "model innego dostawcy niż autorka, osobna sesja tylko do odczytu: decyzja i uwagi o specyfikacji i planie zmian Z1/Z2 (orkiestratorka zapisuje je jako werdykt-spec.md, werdykt-plan.md) i recenzja całego diffu PR Z1 i ścieżki krótkiej"},
     {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu (MASZ_SESJA_ETAPU), otwiera i zamyka tury agentek; nigdy nie akceptuje"},
     {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi zwraca głównej sesji"},
     {"id": "inwentaryzatorka", "file": "agents/inwentaryzatorka.md", "does": "tylko czyta: inwentarz zdolności repo albo tabela zachowań jednej zdolności z dowodami i etykietą pochodzenia"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
-    {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, przy Z3 oraz Z2 z siecią lub danymi osobowymi także bezpieczeństwa"}
+    {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek (czy nie luzują), przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"}
   ],
   "acceptances": [
     {
       "id": "spec",
       "covers": ["proposal.md", "specs/**/spec.md"],
-      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <werdykt-spec.md albo wiadomość, cytat, data>",
+      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <werdykt-spec.md (Z1/Z2) albo wiadomość, cytat, data (Z3)>",
       "adr": "0006"
     },
     {
       "id": "plan",
       "covers": ["design.md", "tasks.md"],
-      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <werdykt-plan.md albo wiadomość, cytat, data>",
+      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <werdykt-plan.md (Z1/Z2) albo wiadomość, cytat, data (Z3)>",
       "adr": "0006"
     }
   ],
@@ -90,17 +90,17 @@
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
     {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj ani nie wyczyści MASZ_SESJA_ETAPU", "rules": [], "adr": "0006"},
-    {"id": "H2", "label": "hak: agent nie zmieni zaakceptowanego pliku", "rules": [], "adr": "0006"},
+    {"id": "H2", "label": "hak: agent nie zmieni zaakceptowanego pliku, a sesja etapu nie napisze werdyktu", "rules": [], "adr": "0006"},
     {"id": "H3", "label": "hak: brak git commit w otwartej turze", "rules": [], "adr": "0008"}
   ],
   "risk_classes": [
-    {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR", "merge": "agent po zielonym CI i recenzji diffu przez innego dostawcę bez P1 i P2"},
-    {"id": "Z2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność, nowe połączenie sieciowe, port lub endpoint, nowe dane osobowe, migracja schematu bez zmiany istniejących danych, zmiana CI lub wdrożenia poza produkcją klienta, która niczego nie luzuje", "process": "zmiana, przyjęcie spec przez recenzentkę innego dostawcy, plan, przyjęcie planu tak samo, buduj, zamknij; weryfikatorka i recenzentka, przy sieci i danych osobowych także bezpieczeństwo", "merge": "agent po zielonym CI, werdykcie ZGODNE i bez P1 i P2"},
-    {"id": "Z3", "triggers": "sekrety, migracja danych bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2, ale specyfikację i plan przyjmuje właściciel (D3); recenzja bezpieczeństwa", "merge": "agent po zielonym CI i jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011); migracja danych po próbie na sucho"}
+    {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie i ich zależności, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR; recenzja całego diffu przez innego dostawcę (klasa wobec diffu, pliki CI, wdrożenia i bramek)", "merge": "agent po zielonym CI i recenzji diffu przez innego dostawcę bez P1 i P2"},
+    {"id": "Z2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, nowe połączenie sieciowe, port lub endpoint, nowe dane osobowe, migracja schematu bez zmiany i usuwania istniejących danych, z drogą wstecz, zmiana CI lub wdrożenia poza produkcją klienta, która niczego nie luzuje", "process": "ze zmianą zachowania: zmiana, przyjęcie spec przez recenzentkę innego dostawcy, plan, przyjęcie planu tak samo, buduj, zamknij; weryfikatorka i recenzentka; bez zmiany zachowania: ścieżka krótka (mały PR, recenzja całego diffu przez innego dostawcę); bezpieczeństwo przy sieci, danych osobowych i zmianach CI, wdrożenia albo bramek", "merge": "agent po zielonym CI i recenzji bez P1 i P2 (ze zmianą zachowania także werdykt ZGODNE po każdym zadaniu)"},
+    {"id": "Z3", "triggers": "sekrety, migracja danych zmieniająca lub usuwająca istniejące dane albo bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2 (także ścieżka krótka bez zmiany zachowania), ale specyfikację i plan przyjmuje właściciel (D3); recenzja bezpieczeństwa", "merge": "agent po zielonym CI i jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011); migracja danych po próbie na sucho z wynikiem w opisie PR"}
   ],
   "decision_classes": [
     {"id": "D1", "when": "decyzja odwracalna tanio, także dawne pytania z defaultem (założenie zapisane w proposal.md lub design.md)", "who": "agent sam, melduje", "no_answer": "nie dotyczy"},
-    {"id": "D3", "when": "wyzwalacz Z3, sprzeczność bez zapisanej decyzji, zmiana reguł procesu", "who": "wyłącznie człowiek, jawną odpowiedzią", "no_answer": "dalej czeka, nigdy domyślna zgoda"}
+    {"id": "D3", "when": "wyzwalacz Z3, sprzeczność bez zapisanej decyzji, czerwony test spoza listy znanych błędów lokalnych, zmiana reguł procesu", "who": "wyłącznie człowiek, jawną odpowiedzią", "no_answer": "dalej czeka, nigdy domyślna zgoda"}
   ],
   "adr": [
     {"number": "0001", "file": "docs/adr/0001-uklad-katalogow.md", "title": "Układ katalogów - docs/, openspec/, .masz/", "status": "accepted"},
@@ -115,7 +115,7 @@
     {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"},
     {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "amended by ADR-0014"},
     {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"},
-    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "accepted"},
+    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "amended by ADR-0014"},
     {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "accepted"}
   ]
 }
