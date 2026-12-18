@@ -11,6 +11,7 @@ import pytest
 from conftest import commit, git, requirement, spec, write_file
 
 from maszynownia.cli import main
+from maszynownia.trace.acceptance import checksum
 
 CHANGE = "openspec/changes/logout/"
 DELTA = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
@@ -190,3 +191,75 @@ def test_h2_blocks_edit_of_accepted_file(
     assert hook({"tool_name": "Write", "tool_input": fake, "cwd": str(change)}, capsys, monkeypatch) is not None
     tick = {"file_path": str(change / CHANGE / "tasks.md"), "old_string": "- [ ]", "new_string": "- [x]"}
     assert hook({"tool_name": "Edit", "tool_input": tick, "cwd": str(change)}, capsys, monkeypatch) is None
+
+
+def verdict(root: Path, stage: str, decision: str = "PRZYJMUJĘ", skip: str = "") -> None:
+    """Write werdykt-<stage>.md the way the orchestrator does: fields and checksums of the files the stage covers."""
+    names = ("proposal.md", "specs/auth/spec.md") if stage == "spec" else ("design.md", "tasks.md")
+    rows = "".join(
+        f"| {name} | {checksum(name, (root / CHANGE / name).read_text(encoding='utf-8'))} |\n"
+        for name in names
+        if name != skip
+    )
+    fields = (
+        f"- dostawca: other\n- model: other-1\n- data: 2026-12-19\n- autorka: author/model-1\n- decyzja: {decision}\n"
+    )
+    table = "| Plik | sha256 |\n| --- | --- |\n" + rows
+    write_file(root, CHANGE + f"werdykt-{stage}.md", f"# Werdykt\n\n{fields}\n## Sumy\n\n{table}\n## Uwagi\n\nbrak\n")
+
+
+def test_verdict_evidence_accepts_spec_and_plan(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the documented Z1/Z2 path (`--dowod werdykt-<etap>.md`) is refused, so no Z2 change can be accepted."""
+    verdict(change, "spec")
+    assert accept(change, capsys, "spec", "werdykt-spec.md")[0] == 0
+    verdict(change, "plan")
+    assert accept(change, capsys, "plan", "werdykt-plan.md")[0] == 0
+    assert '"werdykt-plan.md"' in (change / CHANGE / "akceptacja.yaml").read_text(encoding="utf-8")
+
+
+def test_verdict_with_reservations_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a verdict that says ZASTRZEŻENIA is recorded as an acceptance."""
+    verdict(change, "spec", decision="ZASTRZEŻENIA")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "not PRZYJMUJĘ" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_verdict_with_stale_or_missing_sums_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the spec changes after the review (or a delta was never reviewed) and still counts as accepted."""
+    verdict(change, "spec")
+    write_file(change, CHANGE + "proposal.md", "# Logout, rewritten after the review\n")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "proposal.md: changed after the review" in out
+    verdict(change, "spec", skip="specs/auth/spec.md")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "specs/auth/spec.md: not reviewed" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_verdict_file_must_exist_and_match_the_stage(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: evidence names a verdict that is not there, or the plan's verdict accepts the spec."""
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "does not exist" in out
+    verdict(change, "plan")
+    code, out = accept(change, capsys, "spec", "werdykt-plan.md")
+    assert code == 1
+    assert "must name werdykt-spec.md" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_h2_stage_session_cannot_write_a_verdict(
+    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: the stage session forges the reviewer's verdict and gets its own spec accepted."""
+    forged = {"file_path": str(change / CHANGE / "werdykt-spec.md"), "content": "- decyzja: PRZYJMUJĘ\n"}
+    payload = {"tool_name": "Write", "tool_input": forged, "cwd": str(change)}
+    monkeypatch.setenv("MASZ_SESJA_ETAPU", "zmiana")
+    reason = hook(payload, capsys, monkeypatch)
+    assert reason is not None and reason.startswith("H2")
+    monkeypatch.delenv("MASZ_SESJA_ETAPU")
+    assert hook(payload, capsys, monkeypatch) is None

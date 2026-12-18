@@ -27,10 +27,15 @@ PROTECTED = (
     "openspec/changes/**/design.md",
     "openspec/changes/**/specs/**",
     "openspec/changes/**/akceptacja.yaml",
+    "openspec/changes/**/werdykt-*.md",
 )
-# The analyst writes the proposal and the deltas before anyone accepts them, so only the acceptance file and the
-# archive are outside her scope; once accepted, hook H2 and U5 guard those files.
-ANALYST_PROTECTED = ("openspec/changes/**/akceptacja.yaml", "openspec/changes/archive/**")
+# The analyst writes the proposal and the deltas before anyone accepts them, so only the acceptance file, the
+# reviewers' verdicts and the archive are outside her scope; once accepted, hook H2 and U5 guard those files.
+ANALYST_PROTECTED = (
+    "openspec/changes/**/akceptacja.yaml",
+    "openspec/changes/**/werdykt-*.md",
+    "openspec/changes/archive/**",
+)
 
 
 def protected(role: str) -> tuple[str, ...]:
