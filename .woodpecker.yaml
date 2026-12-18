@@ -1,7 +1,7 @@
 # CI: code standard gate, security scans, tests and `masz check` on the repo itself (dogfooding, ADR 0002).
 when:
   - event: [push, pull_request, manual, cron]
-    branch: master
+    branch: main
 
 # full history + target branch of a PR for the standard diff guard (only the clone step has git credentials)
 clone:
@@ -44,10 +44,10 @@ steps:
         else
           base="${CI_PREV_COMMIT_SHA:-}"
         fi
-        # new branch / manual run (empty or all-zero sha) or unknown commit after a force push: what the branch adds to master
+        # new branch / manual run (empty or all-zero sha) or unknown commit after a force push: what the branch adds to main
         if [ -z "$(printf %s "$base" | tr -d 0)" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-          git fetch origin +master:refs/remotes/origin/master 2>/dev/null || true
-          base="$(git merge-base origin/master HEAD || git rev-parse HEAD)"
+          git fetch origin +main:refs/remotes/origin/main 2>/dev/null || true
+          base="$(git merge-base origin/main HEAD || git rev-parse HEAD)"
         fi
         echo "diff guard base: $base"
         if [ "$base" = "$(git rev-parse HEAD)" ]; then echo "WARNING diff guard skipped: no base to diff against, R7 not checked"; fi
@@ -74,7 +74,7 @@ steps:
       - uv run pytest -q -p no:cacheprovider --junitxml=.masz/tmp/junit.xml
 
   # The repo checks itself with its own rules on the JUnit report of `test`; the base is the previous commit (or
-  # master for a PR).
+  # main for a PR).
   - name: masz
     image: *uv_image
     depends_on: [test]
