@@ -106,11 +106,13 @@ jakości przy Z2 i Z3):
   `werdykt-plan.md` (`design.md` i `tasks.md`) w katalogu zmiany. Pola: dostawca, model, data, autorka
   (dostawca/model), decyzja `PRZYJMUJĘ` albo `ZASTRZEŻENIA`, sumy sha256 ocenianych plików (liczone przez
   orkiestratorkę tak jak w `akceptacja.yaml`) i uwagi. Przy zastrzeżeniach autorka poprawia pliki i orkiestratorka
-  prosi o nowy werdykt (nowa sesja). Sesja etapu nie pisze werdyktu: hak H2 i zakres tur go chronią.
+  prosi o nowy werdykt (nowa sesja). Sesja etapu nie pisze werdyktu: chronią go hak H1 (zapis
+  z powłoki), hak H2 (narzędzia edycji) i zakres tur.
 - Akceptację z werdyktem zapisuje orkiestratorka poza sesją etapu: `masz akceptuj <id> --etap spec|plan --kto
   <dostawca/model> --dowod werdykt-<etap>.md`. `masz akceptuj` przyjmuje taki dowód tylko wtedy, gdy plik
   `werdykt-<etap>.md` tego etapu istnieje w katalogu zmiany, ma wszystkie pola, decyzję `PRZYJMUJĘ` i sumy równe
-  bieżącym sumom plików, które obejmuje akceptacja. Przy Z3 dowodem zostaje wiadomość właściciela (ADR 0006).
+  bieżącym sumom plików, które obejmuje akceptacja. Pola czyta tylko przed pierwszą sekcją `##`, sumy tylko z sekcji
+  `## Sumy`; powtórzone pole albo wiersz sumy i plik nieczytelny jako UTF-8 = odmowa. Przy Z3 dowodem zostaje wiadomość właściciela (ADR 0006).
 - Specyfikację i plan przyjmuje recenzentka osobno, w tej samej kolejności co dotąd (plan powstaje na przyjętej
   specyfikacji, `masz akceptuj --etap plan` wymaga przyjętej i niezmienionej specyfikacji).
 - Osobny krok (N4): U5 w `masz check` odrzuci przy Z1/Z2 werdykt modelu tego samego dostawcy co autorka

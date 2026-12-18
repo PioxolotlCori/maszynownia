@@ -12,7 +12,8 @@ enforced-by: komendy zmiana, plan, buduj, zamknij (klasa przy każdym pytaniu, z
 Zmieniony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): **D2 znika**. Pytanie, które było D2
 z defaultem, agent rozstrzyga sam (D1) i zapisuje założenie z powodem w `proposal.md` („Założenia”) albo
 w `design.md`; recenzentka innego dostawcy widzi je przy przyjęciu specyfikacji lub planu. D3 to wyzwalacze Z3,
-sprzeczność bez zapisanej decyzji i zmiana reguł procesu. Delegacji `agent_scala_k3` nie ma. Tabele niżej są już
+sprzeczność bez zapisanej decyzji, czerwony test spoza listy znanych błędów lokalnych w README repo i zmiana reguł
+procesu. Delegacji `agent_scala_k3` nie ma. Tabele niżej są już
 w wersji po ADR 0014; akapity o D2 i K1-K3 opisują historię decyzji.
 
 Poprawiony 2026-12-17 decyzją właściciela repo (kanał rozmowy, wiadomość 1582896817035550832, odpowiedź „2a”):
@@ -46,7 +47,7 @@ Wybrana opcja: trzy klasy decyzji, bo rozstrzygają jedyną sporną rzecz - co z
 | Klasa | Kiedy | Kto decyduje | Brak odpowiedzi |
 | --- | --- | --- | --- |
 | D1 | decyzja odwracalna tanio (commit, poprawka, wybór w granicach przyjętego planu, pytanie bez odpowiedzi rozstrzygnięte założeniem zapisanym w `proposal.md` albo `design.md`) | agent sam; melduje w raporcie, `stan.md` albo opisie PR | nie dotyczy |
-| D3 | decyzja nieodwracalna albo bramka człowieka (wyzwalacz Z3: przyjęcie specyfikacji i planu Z3, zgoda na scalenie PR Z3; sprzeczność bez zapisanej decyzji; zmiana reguł procesu) | wyłącznie człowiek, jawną odpowiedzią | dalej czeka; nigdy domyślna zgoda |
+| D3 | decyzja nieodwracalna albo bramka człowieka (wyzwalacz Z3: przyjęcie specyfikacji i planu Z3, zgoda na scalenie PR Z3; sprzeczność bez zapisanej decyzji; czerwony test spoza listy znanych błędów lokalnych w README repo; zmiana reguł procesu) | wyłącznie człowiek, jawną odpowiedzią | dalej czeka; nigdy domyślna zgoda |
 
 - Pytanie do człowieka ma format `[D3] <pytanie>`. Pytań z defaultem i terminem nie ma: agent zapisuje założenie
   (D1) i idzie dalej, a recenzentka (przy Z3 człowiek) widzi je przy przyjęciu.

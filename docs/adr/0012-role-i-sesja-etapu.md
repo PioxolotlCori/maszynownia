@@ -57,7 +57,7 @@ Wybrana opcja: analityczka w `zmiana`, plugin z kopii przypiętej, mapowanie ró
 | PM | uruchamiacz etapu + główna sesja etapu | uruchamiacz startuje sesję z pluginem i `MASZ_SESJA_ETAPU`, wznawia od punktu kontrolnego; główna sesja prowadzi komendę i tury |
 | analityk | `analityczka` | `zmiana`: propozycja i delta |
 | programista | `wykonawczyni` | `buduj`: jedno zadanie w turze |
-| (kontrola jakości, brak osobnej roli) | `weryfikatorka-zgodnosci`, `recenzentka-jakosci` | `buduj`: werdykt po zadaniu, przegląd całego diffu, przy Z3 oraz Z2 z siecią lub danymi osobowymi bezpieczeństwo |
+| (kontrola jakości, brak osobnej roli) | `weryfikatorka-zgodnosci`, `recenzentka-jakosci` | `buduj`: werdykt po zadaniu, przegląd całego diffu, zawsze klasa wobec diffu, przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek bezpieczeństwo |
 | pisarz | brak agentki | ADR i `docs/` pisze główna sesja w `zamknij`; osobna agentka dopiero, gdy pokaże się realna potrzeba |
 
 Pytania do przeglądu: czy PM to proces uruchamiający (bez modelu) czy sesja z modelem; czy pisarz ma przejąć

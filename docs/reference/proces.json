@@ -53,7 +53,7 @@
     {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, pisze plik werdyktu z jej odpowiedzi, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
     {"id": "recenzentka-innego-dostawcy", "file": null, "does": "model innego dostawcy niż autorka, osobna sesja tylko do odczytu: decyzja i uwagi o specyfikacji i planie zmian Z1/Z2 (orkiestratorka zapisuje je jako werdykt-spec.md, werdykt-plan.md) i recenzja całego diffu PR Z1 i ścieżki krótkiej"},
     {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu (MASZ_SESJA_ETAPU), otwiera i zamyka tury agentek; nigdy nie akceptuje"},
-    {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi zwraca głównej sesji"},
+    {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi rozstrzyga założeniem D1 z powodem, głównej sesji zwraca tylko pytania D3"},
     {"id": "inwentaryzatorka", "file": "agents/inwentaryzatorka.md", "does": "tylko czyta: inwentarz zdolności repo albo tabela zachowań jednej zdolności z dowodami i etykietą pochodzenia"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},

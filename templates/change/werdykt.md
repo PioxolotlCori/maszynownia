@@ -4,7 +4,8 @@ Plik `werdykt-spec.md` albo `werdykt-plan.md` w katalogu zmiany (ADR 0014 maszyn
 sesją etapu z ustrukturyzowanej odpowiedzi recenzentki innego dostawcy (sesja recenzentki tylko czyta); sumy liczy
 orkiestratorka tak samo jak `masz akceptuj` (końce linii ujednolicone, w `tasks.md` odhaczone pola jak puste).
 `masz akceptuj <id> --etap <etap> --dowod werdykt-<etap>.md` przyjmuje etap tylko przy decyzji `PRZYJMUJĘ` i sumach
-zgodnych z bieżącymi plikami. Linie pól i tabelę sum zostaw w tym formacie: czyta je `masz`.
+zgodnych z bieżącymi plikami. Linie pól i tabelę sum zostaw w tym formacie: `masz` czyta pola tylko przed pierwszą sekcją `##`, sumy tylko
+z sekcji „Sumy” (sha256 w hex), a powtórzone pole albo wiersz sumy odrzuca. Plik w UTF-8.
 
 - dostawca: dostawca-modelu-recenzentki
 - model: model-recenzentki

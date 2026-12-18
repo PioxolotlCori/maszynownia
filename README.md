@@ -117,7 +117,8 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   [ADR 0013](docs/adr/0013-opis-stanu-zastanego.md)). Każda aktualizuje `stan.md` zmiany.
 - Agentki: `analityczka` (propozycja i delta w `zmiana`), `inwentaryzatorka` (tylko czyta: inwentarz i zachowania
   zdolności w `opisz`), `wykonawczyni`, `weryfikatorka-zgodnosci`,
-  `recenzentka-jakosci` (przy Z3 oraz Z2 z siecią lub danymi osobowymi także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
+  `recenzentka-jakosci` (zawsze klasa wobec diffu; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI,
+  wdrożenia albo bramek także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
   z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny świeży kontekst (propozycja, wykonanie zadania,
   weryfikacja, przegląd). Mapowanie na role docelowej architektury agentów: [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).
 - `bin/masz`: Claude Code dodaje `bin/` pluginu do PATH powłoki agenta, więc `masz` działa bez instalacji
