@@ -383,8 +383,45 @@ def test_h1_refuses_git_commands_that_write_a_protected_file(
             {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch
         )
         assert reason is not None and reason.startswith("H1"), command
-    status = {"tool_name": "Bash", "tool_input": {"command": "git status openspec/changes/logout/werdykty.md"}}
-    assert hook({**status, "cwd": str(tmp_path)}, capsys, monkeypatch) is None
+    for command in (
+        "git checkout -- openspec/changes/logout/werdykt-spec.md",
+        "git clean -f openspec/changes/logout/werdykt-spec.md",
+        "git -C repo restore openspec/changes/logout/werdykt-plan.md",
+    ):
+        reason = hook(
+            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch
+        )
+        assert reason is not None and reason.startswith("H1"), command
+
+
+def test_h1_lets_reading_git_commands_through(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: git status/diff/log/show is refused because a flag, branch or change name contains reset or merge."""
+    reads = (
+        "git status openspec/changes/reset-password/{f}",
+        "git diff --merge-base origin/main -- openspec/changes/reset-password/{f}",
+        "git log --oneline fix/cherry-pick-checkout -- openspec/changes/logout/{f}",
+        "git --no-pager show HEAD:openspec/changes/merge-accounts/{f}",
+    )
+    for stage, name in ((None, "akceptacja.yaml"), ("buduj", "werdykt-spec.md")):
+        if stage:
+            monkeypatch.setenv("MASZ_SESJA_ETAPU", stage)
+        for command in reads:
+            payload = {"tool_name": "Bash", "tool_input": {"command": command.format(f=name)}, "cwd": str(tmp_path)}
+            assert hook(payload, capsys, monkeypatch) is None, command.format(f=name)
+
+
+def test_h2_protects_a_change_path_in_any_letter_case(
+    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: `OpenSpec/changes/<id>/werdykt-spec.md` is the same file on Windows and macOS but escapes hook H2."""
+    monkeypatch.setenv("MASZ_SESJA_ETAPU", "zmiana")
+    for name in ("werdykt-spec.md", "akceptacja.yaml"):
+        target = str(change / "OpenSpec/Changes/logout" / name)
+        payload = {"tool_name": "Write", "tool_input": {"file_path": target, "content": "x"}, "cwd": str(change)}
+        reason = hook(payload, capsys, monkeypatch)
+        assert reason is not None and reason.startswith("H2"), name
 
 
 def test_verdict_must_be_the_exact_visible_file(change: Path, capsys: pytest.CaptureFixture[str]) -> None:

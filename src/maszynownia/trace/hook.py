@@ -19,17 +19,19 @@ from maszynownia.trace.acceptance import (
     read_acceptance,
     stage_of,
 )
-from maszynownia.trace.specs import change_of
+from maszynownia.trace.specs import CHANGES_DIR, change_of
 from maszynownia.trace.verdict import is_verdict
 
 # `masz akceptuj`, `uvx ... masz akceptuj`, `python -m maszynownia akceptuj`, on any line of the command.
 _SELF_ACCEPT = re.compile(r"\bmasz(?:ynownia)?\b[^\n]*\bakceptuj\b")
 # Best effort: a shell command that names akceptacja.yaml or a verdict file and could write it (redirect or a writing
 # program).
-# git commands that write the working tree count too (checkout, restore, apply, am, cherry-pick, stash, reset ...).
+# git commands that write the working tree count too: the subcommand right after `git` and its global options (as
+# _GIT_COMMIT in turn/close.py), so `git diff --merge-base` or a change named `reset-password` is not a write.
 _SHELL_WRITE = re.compile(
     r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b"
-    r"|\bgit\b[^\n;&|]*\b(?:checkout|restore|apply|am|cherry-pick|stash|reset|revert|merge|rebase|pull|switch)\b"
+    r"|(?:^|[\s;&|(])git(?:\s+-[-\w.]+(?:[ =][^\s;&|]+)?)*\s+"
+    r"(?:checkout|restore|apply|am|cherry-pick|stash|reset|revert|merge|rebase|pull|switch|clean)\b"
 )
 _ACCEPTANCE_NAME = re.compile(re.escape(ACCEPTANCE), re.IGNORECASE)
 # Clearing the stage session marker that makes `masz akceptuj` refuse (unset, env -u, empty assignment).
@@ -104,10 +106,13 @@ def _target(tool_input: dict[str, object], cwd: str) -> tuple[Path, str, str] | 
     if not isinstance(raw, str) or not raw:
         return None
     located = _repo_path(Path(cwd, raw))
-    change = change_of(located[1]) if located else None
-    if located is None or change is None:
+    if located is None:
         return None
-    return located[0], located[1], change
+    rel = located[1]
+    # Case-insensitive file systems: `OpenSpec/changes/<id>/...` is the same file (consistent with is_protected).
+    canonical = CHANGES_DIR + rel[len(CHANGES_DIR) :] if rel.lower().startswith(CHANGES_DIR) else rel
+    change = change_of(canonical)
+    return (located[0], rel, change) if change is not None else None
 
 
 def _written_elsewhere(name: str) -> str | None:
@@ -124,7 +129,7 @@ def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
     if target is None:
         return None
     root, rel, change = target
-    name = rel.removeprefix(change_dir(change))
+    name = rel[len(change_dir(change)) :]  # the prefix may differ in letter case only
     if reason := _written_elsewhere(name):
         return reason
     stage = stage_of(name)
