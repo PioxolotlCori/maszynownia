@@ -22,7 +22,10 @@ def git(root: Path, *args: str) -> str:
         done = subprocess.run(
             [executable, "-C", str(root), *args],
             capture_output=True,
-            text=True,
+            # git prints file contents and paths as UTF-8 bytes; the locale (cp1250 on Windows) would mangle Polish
+            # letters, so `read_at` and `read` would differ. "replace" matches Repo.read: one decoding on both sides.
+            encoding="utf-8",
+            errors="replace",
             check=False,
         )
     except OSError as exc:
