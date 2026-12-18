@@ -26,3 +26,10 @@ junit = "required"
 [repo]
 # Default branch: `masz check --base` without a value diffs against origin/<default_branch>.
 default_branch = "main"
+
+[gates]
+# Extra gate files (U9: gate files and code never change in one PR, so a loosened gate is reviewed on its own,
+# ADR 0014), globs added to the defaults: CI pipelines, clippy/deny/rustfmt/ruff/mypy/markdownlint/gitleaks configs,
+# security-ignore.toml, standard.toml and its baseline, .masz/**, **/tests/docs.rs, hooks/**; Cargo.toml and
+# pyproject.toml count only through their lint tables. The defaults cannot be removed.
+paths = []

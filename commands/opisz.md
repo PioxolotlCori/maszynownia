@@ -32,7 +32,8 @@ i odpowiedzi na pytania bez odpowiedzi ustalasz sama (D1) i zapisujesz w `stan.m
    `[z dokumentacji]`, `[do potwierdzenia]`, `[podejrzenie błędu]`.
 5. Zmiana w `openspec/changes/opisz-<zdolność>/` (piszesz sama, poza turą; zacommituj przed następną turą):
    - `proposal.md`: linia `**Typ**: stan zastany`; Why, What Changes („bez zmiany zachowania”), Capabilities,
-     Impact; „Klasa zmiany: Z1 (opis i testy), przyjęcie specyfikacji wymagane (ADR 0013, 0014)”; tabele „Luki”
+     Impact; „Klasa zmiany” z linią `**Klasa**: Z1` (czyta ją `masz`, N4) i zdaniem „opis i testy, przyjęcie
+     specyfikacji wymagane (ADR 0013, 0014)”; tabele „Luki”
      (zachowania `[z kodu]` bez testu) i „Podejrzenia błędów” (`| Zachowanie | Dowód | Dlaczego |`), sekcja
      „Założenia” (D1, każde z powodem) i tabela „Pytania otwarte” tylko dla D3 (`| Pytanie | Rekomendacja | Co
      blokuje |`).

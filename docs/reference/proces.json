@@ -86,7 +86,7 @@
     {"id": "result", "label": "wynik w raporcie JUnit", "example": "passed", "adr": "0002"}
   ],
   "gates": [
-    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8"], "adr": "0002"},
+    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9"], "adr": "0002"},
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
     {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj, nie wyczyści MASZ_SESJA_ETAPU ani nie zapisze akceptacja.yaml lub werdyktu poleceniem powłoki albo git", "rules": [], "adr": "0006"},
