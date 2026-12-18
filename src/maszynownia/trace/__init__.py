@@ -1,10 +1,10 @@
-"""Trace rules U0-U8: requirement -> scenario -> test -> result, and acceptance of changes (ADR 0002, 0005, 0006)."""
+"""Trace rules U0-U9: requirement -> scenario -> test -> result, and acceptance of changes (ADR 0002, 0005, 0006)."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from maszynownia.common import Repo, RuleResult, TraceConfig
+from maszynownia.common import GatesConfig, Repo, RuleResult, TraceConfig
 from maszynownia.trace.accept import accept, withdraw
 from maszynownia.trace.acceptance import AcceptanceError
 from maszynownia.trace.baseline import BASELINE_PATH, apply_baseline, render_baseline
@@ -17,6 +17,7 @@ from maszynownia.trace.hook import pre_tool_use
 from maszynownia.trace.ids import check_ids
 from maszynownia.trace.junit import Case, JunitError, read_junit
 from maszynownia.trace.origin import check_origin
+from maszynownia.trace.separation import check_separation
 from maszynownia.trace.specs import load_specs
 from maszynownia.trace.status import render_status, status
 
@@ -52,9 +53,12 @@ def _raw_rules(repo: Repo, config: TraceConfig, base: str | None, junit: list[Pa
     ]
 
 
-def run_trace_rules(repo: Repo, config: TraceConfig, base: str | None, junit: list[Path]) -> list[RuleResult]:
-    """Run U1-U8 with the baseline applied (U0 reports the baseline itself)."""
-    return apply_baseline(repo, _raw_rules(repo, config, base, junit), base)
+def run_trace_rules(
+    repo: Repo, config: TraceConfig, base: str | None, junit: list[Path], gates: GatesConfig | None = None
+) -> list[RuleResult]:
+    """Run U1-U9 with the baseline applied (U0 reports the baseline itself)."""
+    results = apply_baseline(repo, _raw_rules(repo, config, base, junit), base)
+    return [*results, check_separation(repo, config, gates or GatesConfig(), base)]
 
 
 def write_baseline(repo: Repo, config: TraceConfig) -> int:

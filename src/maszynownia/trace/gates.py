@@ -17,7 +17,9 @@ from maszynownia.trace.acceptance import (
     read_acceptance,
 )
 from maszynownia.trace.origin import new_archives
+from maszynownia.trace.provenance import verdict_provenance
 from maszynownia.trace.specs import ARCHIVE_DIR, SpecDoc
+from maszynownia.trace.verdict import names_verdict
 
 _TASK = re.compile(r"^[ \t]*[-*][ \t]+\[( |x|X)\][ \t]+(.*)$", re.MULTILINE)
 _TASK_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\b")
@@ -44,6 +46,9 @@ def _sum_findings(repo: Repo, change: str) -> tuple[list[Finding], set[str]]:
             for problem in drift(entries[stage].sha256, current_sums(repo, change, stage)):
                 message = f"{problem} ({stage} accepted by {entries[stage].kto}); accept again: masz akceptuj {change}"
                 findings.append(Finding("U5", change_dir(change) + problem.split(" ", 1)[0], message))
+            if names_verdict(entries[stage].dowod):  # N4: an other-provider verdict, never at Z3
+                for problem in verdict_provenance(repo, change, stage):
+                    findings.append(Finding("U5", path, f"{stage} accepted on a verdict: {problem}"))
     return findings, set(entries)
 
 

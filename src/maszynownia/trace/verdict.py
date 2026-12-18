@@ -3,7 +3,7 @@
 The orchestrator writes the file outside the stage session from the reviewer's structured answer (the reviewer only
 reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>.md` accepts the stage only when the
 verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
-reviewer's provider differs from the author's is checked by U5 later (ADR 0014, N4), not here.
+reviewer's provider differs from the author's (N4) is checked by trace/provenance.py, in `masz akceptuj` and U5.
 """
 
 from __future__ import annotations
@@ -102,6 +102,22 @@ def _sum_problems(listed: dict[str, str], now: dict[str, str]) -> list[str]:
     return problems
 
 
+def _read(repo: Repo, path: str) -> str:
+    try:
+        return (repo.root / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise AcceptanceError(f"{path} cannot be read as UTF-8: {exc}") from exc
+
+
+def verdict_fields(repo: Repo, path: str) -> dict[str, str]:
+    """Header fields of a verdict file (AcceptanceError when it cannot be read or repeats a field)."""
+    try:
+        header, _ = _sections(_read(repo, path))
+        return _fields(header)
+    except AcceptanceError as exc:
+        raise AcceptanceError(f"{path}: {exc}") from exc
+
+
 def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[str]:
     """Why `dowod` is not a valid verdict for this stage; empty when the verdict accepts the current files.
 
@@ -113,10 +129,7 @@ def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[st
     path = change_dir(change) + expected
     if path not in repo.files:  # exact name, not git-ignored (like akceptacja.yaml)
         return [f"{path} does not exist (exact name, not ignored by git)"]
-    try:
-        text = (repo.root / path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as exc:
-        raise AcceptanceError(f"{expected} cannot be read as UTF-8: {exc}") from exc
+    text = _read(repo, path)
     try:
         header, sections = _sections(text)
         problems = _field_problems(_fields(header))

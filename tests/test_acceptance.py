@@ -37,7 +37,8 @@ def findings(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> list
 def change(repo: Path) -> Path:
     """A change with proposal, delta, design and tasks, committed (nothing accepted yet)."""
     write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    write_file(repo, CHANGE + "proposal.md", "# Logout\n")
+    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z2\n")
+    write_file(repo, CHANGE + "stan.md", "# Stan\n\nAutorka: `author/model-1`\n")
     write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
     write_file(repo, CHANGE + "design.md", "# Design\n")
     write_file(repo, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n")
