@@ -305,3 +305,13 @@ def test_explicit_target_replaces_auto_discovered_one() -> None:
     assert cargo.place("app/src/main.rs").binary == "app::bin/server"
     assert cargo.place("app/tests/api.rs").binary == "app::z_api"
     assert cargo.place("app/tests/web.rs").binary == "app::web"
+
+
+def test_cfg_twin_after_fn_pointer_struct_is_ambiguous(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a `fn()` field before a #[cfg] twin hides the unmarked twin, so the marked one passes (round 3, P2)."""
+    web = "struct Hooks {\n    on_event: fn(),\n}\n" + "#[cfg(unix)]\n#[test]\nfn twin() {}\n"
+    web += marked("DEMO-001.1", "twin", "#[cfg(windows)]\n#[test]\n")
+    workspace(crate, **{"alpha-pkg/tests/web/main.rs": web})
+    found = u4(crate, capsys, report_with("twin"))
+    assert [path for path, _ in found] == ["alpha-pkg/tests/web/main.rs"]
+    assert "ambiguous" in found[0][1]

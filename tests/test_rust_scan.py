@@ -160,3 +160,54 @@ def test_span_does_not_reach_back_past_code_on_the_attribute_line() -> None:
     text = f"// {MARK} X-1.1\nfn helper() {{}} #[test] fn y() {{}}\n"
     (test,) = scan_tests(text)
     assert test.start > text.index(MARK)
+
+
+FN_TYPES = """struct Hooks {
+    on_event: fn(),
+}
+
+#[test]
+fn after_struct() {}
+
+enum E {
+    V { cb: fn() },
+}
+
+#[cfg(test)]
+mod sub {
+    #[test]
+    fn ok() {}
+}
+
+fn pick() -> fn() {
+    noop as fn()
+}
+
+#[test]
+fn after_cast() {}
+"""
+
+
+def test_fn_pointer_types_do_not_swallow_the_next_test() -> None:
+    """Defect: a `fn()` type in a struct, enum or cast hides the next test or `mod` (review round 3, P2)."""
+    found = {test.name: test.modules for test in scan_tests(FN_TYPES)}
+    assert found == {"after_struct": (), "ok": ("sub",), "after_cast": ()}
+
+
+MACROS = """macro_rules! parens (
+    () => { #[test] fn in_parens_a() {} };
+    (x) => { #[test] fn in_parens_b() {} };
+);
+
+macro_rules! brackets [
+    () => { #[test] fn in_brackets() {} };
+];
+
+#[test]
+fn real() {}
+"""
+
+
+def test_tests_in_parenthesized_macro_bodies_are_no_definitions() -> None:
+    """Defect: the second arm of `macro_rules! m ( ... );` counts its template test as a real one (round 3, P3)."""
+    assert [test.name for test in scan_tests(MACROS)] == ["real"]

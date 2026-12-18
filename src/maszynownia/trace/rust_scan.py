@@ -44,6 +44,7 @@ class _Frame:
     name: str = ""
     test: RustTest | None = None
     nest: int = 0  # ( and [ depth outside this block, restored at its `}`
+    macro_nest: int = 0  # the same for a parenthesized macro body around this block
 
 
 class _Scanner:
@@ -54,6 +55,7 @@ class _Scanner:
         self.item = _Item()
         self.opening: _Frame | None = None  # the frame the next `{` opens (after `mod x` or `fn x(...)`)
         self.nest = 0  # ( and [ depth: a `;` inside them (`-> [u8; 3]`) does not end a signature
+        self.macro_nest = 0  # nest of a `macro_rules! m ( ... )` / `[ ... ]` body, 0 outside one
         self.tests: list[RustTest] = []
 
     def run(self) -> list[RustTest]:
@@ -109,6 +111,8 @@ class _Scanner:
             self.item = _Item()
 
     def _function(self, name: str) -> None:
+        if not name:
+            return  # `fn(...)` pointer type, not an item
         test = None
         in_macro = any(frame.kind == "macro" for frame in self.stack)
         if not in_macro and any(_TEST_ATTR.match(attr) for attr in self.item.attrs):
@@ -122,23 +126,31 @@ class _Scanner:
 
     def _punct(self, char: str) -> None:
         if char in "([":
-            self.nest += 1
+            self._open_group()
         elif char in ")]":
             self.nest = max(0, self.nest - 1)
+            if self.nest < self.macro_nest:
+                self.macro_nest = 0
         elif char == "{":
-            frame = self.opening or _Frame("block")
-            frame.nest = self.nest
+            in_macro_body = self.macro_nest and self.nest >= self.macro_nest
+            frame = self.opening or (_Frame("macro") if in_macro_body else _Frame("block"))
+            frame.nest, frame.macro_nest = self.nest, self.macro_nest
             self.stack.append(frame)
-            self.opening, self.nest = None, 0
+            self.opening, self.nest, self.macro_nest = None, 0, 0
         elif char == "}":
             frame = self.stack.pop() if self.stack else _Frame("block")
-            self.nest = frame.nest
+            self.nest, self.macro_nest, self.opening = frame.nest, frame.macro_nest, None
             if frame.test is not None:
                 self.tests.append(_ended(frame.test, self.i))
         elif char == ";" and self.nest == 0:
             self.opening = None
         if char in "{}" or (char == ";" and self.nest == 0):
             self.item = _Item()
+
+    def _open_group(self) -> None:
+        self.nest += 1
+        if self.opening is not None and self.opening.kind == "macro":
+            self.opening, self.macro_nest = None, self.nest  # every `{ ... }` arm inside is a macro body
 
     def _next_word(self) -> str:
         while self.i < len(self.text) and self._trivia():
