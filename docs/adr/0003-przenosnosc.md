@@ -32,7 +32,7 @@ sam wynik u agenta i w CI. W jakiej postaci dostarczać logikę, żeby nie przyw
 Wybrana opcja: rdzeń CLI w bibliotece standardowej i markdown, bo jest jedynym miejscem, z którego korzystają
 wszystkie narzędzia i CI.
 
-- `masz` uruchamia się bez instalacji: `uvx --from git+https://github.com/PioxolotlHermes/maszynownia@<sha> masz check`.
+- `masz` uruchamia się bez instalacji: `uvx --from git+https://github.com/PioxolotlCori/maszynownia@<sha> masz check`.
   Python >= 3.13, zero zależności runtime (TOML przez `tomllib`, git przez `subprocess`).
 - Skille, komendy i role to pliki markdown w repo (od E1); każde narzędzie czyta je przez własny mechanizm.
 - Plugin Claude Code to `.claude-plugin/plugin.json` i `.claude-plugin/marketplace.json` (`"source": "./"`),

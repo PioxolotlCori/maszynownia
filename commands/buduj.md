@@ -29,7 +29,7 @@ maszynowni); D1 robisz sama i meldujesz w `stan.md`.
       `--koszt`). Zaakceptowanych artefaktów (`proposal.md`, delty, `design.md`) tura nie obejmie nigdy.
    2. Uruchom agentkę `wykonawczyni` z treścią zadania, identyfikatorami scenariuszy, plikami z planu, decyzjami
       z `design.md`, które jej dotyczą, i zleceniem wypisanym przez `masz tura start` (zakres, budżet, wynik).
-   3. Uruchom testy z raportem JUnit w `.masz/tmp/` i `masz check --base origin/master --junit <raport>`; czerwone = wróć do
+   3. Uruchom testy z raportem JUnit w `.masz/tmp/` i `masz check --base --junit <raport>`; czerwone = wróć do
       wykonawczyni z wynikiem (ta sama tura). `masz stan --junit <raport>` pokazuje przy zmianie scenariusze delty
       z testami i wynikami: scenariusze zadania mają test `passed`.
    4. `masz tura zamknij -m "<typ>(<zakres>): <zadanie N.M>"` (conventional commits). Odrzucenie (kod != 0) wypisuje

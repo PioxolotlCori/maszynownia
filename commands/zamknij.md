@@ -25,7 +25,7 @@ odpowiedzi = czekasz, nigdy nie zakładasz zgody.
    Nie zmieniasz reguł, komend ani konfiguracji bramek sama: przyjęcie propozycji to decyzja `[D3]` właściciela
    i osobny PR, który zmienia regułę i status na `przyjęte (PR ...)`; odrzucenie zmienia status na `odrzucone`
    z powodem. Zacommituj plik.
-4. Testy z raportem JUnit (w `.masz/tmp/`) i `masz check --base origin/master --junit <raport>` na czystym drzewie;
+4. Testy z raportem JUnit (w `.masz/tmp/`) i `masz check --base --junit <raport>` na czystym drzewie;
    zapisz sha HEAD, przy którym powstał raport. Wynik ma być zielony. Dopuszczalne są tylko błędy, które README repo
    wymienia jako znane błędy lokalne (np. brak narzędzia w środowisku lokalnym), dokładnie w opisanej tam postaci.
    Każdy inny czerwony test albo reguła = stop i pytanie `[D3]`; nie zamykaj zmiany z czerwonymi testami.
@@ -37,7 +37,7 @@ odpowiedzi = czekasz, nigdy nie zakładasz zgody.
    - Nowa zdolność: OpenSpec wpisuje w `## Purpose` tekst „TBD - created by archiving ...”. Zastąp go celem
      zdolności z `proposal.md` (sekcja Why, jedno-dwa zdania). `masz check` (L5) oblewa, gdy tekst zostanie.
    - Sprawdź, że linie `**ID**:` przetrwały w `openspec/specs/`.
-   - Uruchom ponownie `masz check --base origin/master --junit <raport>` (L5, U1, U2, U5, U6, U7). Raport z kroku 4 wolno
+   - Uruchom ponownie `masz check --base --junit <raport>` (L5, U1, U2, U5, U6, U7). Raport z kroku 4 wolno
      użyć tylko, gdy od jego commita zmieniły się wyłącznie pliki w `openspec/` i `docs/`:
      `git diff --name-only <sha raportu> -- . ':!openspec/' ':!docs/'` i
      `git status --porcelain --untracked-files=all -- . ':!openspec/' ':!docs/'` są puste. Inaczej uruchom testy

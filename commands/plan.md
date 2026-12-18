@@ -28,7 +28,7 @@ przyjęciu planu.
    --wycofaj`), klasa jest poprawiana w nowej sesji `zmiana`, a specyfikację przyjmuje od nowa właściciel na pytanie
    `[D3]`. Nowy wyzwalacz Z2 (np. kolejna zależność) klasy nie zmienia: zapisz go w `design.md` („Klasa po planie”),
    recenzentka oceni go przy werdykcie planu.
-6. `masz check --base origin/master --local` (U6 zielone). Nie zmieniaj plików specyfikacji: są zaakceptowane (hak H2).
+6. `masz check --base --local` (U6 zielone). Nie zmieniaj plików specyfikacji: są zaakceptowane (hak H2).
    W `stan.md` zapisz raz, na końcu: akceptację specyfikacji (kto, kiedy - z `masz stan`), plan „gotowy, czeka na
    akceptację planu”, liczbę zadań i następny krok. Etap budowy ustawia dopiero `buduj` po akceptacji.
 7. Zakończ przyjęciem planu wg klasy z `proposal.md` (ADR 0006 i 0014 maszynowni); podsumowanie: liczba zadań,

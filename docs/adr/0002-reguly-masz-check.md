@@ -34,7 +34,7 @@ Wybrana opcja: L0-L6 (E0), U0-U6 (E1), U7 (E2.2) i U8 (E3, [ADR 0013](0013-opis-
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
-| L0 | fałszywym zaliczeniem, gdy nie da się czytać repo lub konfiguracji | `git rev-parse` w katalogu (poza repo: `UNMEASURED`) i poprawność `.masz/config.toml` (nieznany klucz = błąd; tabela `[klasy]` = błąd z odesłaniem do ADR 0014) |
+| L0 | fałszywym zaliczeniem, gdy nie da się czytać repo lub konfiguracji | `git rev-parse` w katalogu (poza repo: `UNMEASURED`) i poprawność `.masz/config.toml` (nieznany klucz = błąd; tabela `[klasy]` = błąd z odesłaniem do ADR 0014; `[repo] default_branch` musi być nazwą gałęzi) |
 | L1 | zaśmiecaniem `docs/` treścią, której generator dokumentacji nie powinien widzieć | każdy plik w `docs/` pasuje do listy dozwolonych ścieżek (domyślne + `[layout] docs_allow`) |
 | L2 | dopisywaniem nowych specyfikacji do legacy `docs/specs/` | pliki `docs/specs/**` w drzewie roboczym minus pliki w `--base` (`git ls-tree`); bez `--base` lub przy nieznanym `--base` `UNMEASURED`, chyba że `docs/specs/` nie istnieje |
 | L3 | commitowaniem notatek roboczych jako dokumentacji | słowa segmentów ścieżek w `docs/` i `openspec/` (poza `openspec/changes/`) wobec wzorców `notatk*`, `szkic*`, `draft*`, `todo*`, `dziennik*`, `wip`, `scratch`, `tmp` (+ `[layout] scratch_words`) |
@@ -62,7 +62,7 @@ Reguły śledzenia ustaleń (E1; konfiguracja w `[trace]` w `.masz/config.toml`)
 | U1 | specyfikacją bez identyfikatorów i literówkami w formacie | w `openspec/specs/**/spec.md` i deltach otwartych zmian (`ADDED`, `MODIFIED`): dokładnie jedna linia `**ID**: PREFIKS-NNN` na wymaganie, co najmniej jeden scenariusz na wymaganie (OpenSpec odrzuca wymaganie bez scenariusza), ID unikalne, scenariusze `ID.n` należące do swojego wymagania i unikalne; `MODIFIED` powtarza ID wymagania z głównej specyfikacji (ADR 0004); dwie otwarte zmiany nie dodają tego samego ID; prefiks ID należy do jednej zdolności (dwie różne `specs/<cap>` z tym samym prefiksem = błąd) |
 | U2 | ustaleniem bez testu | każdy scenariusz z `openspec/specs/` ma znacznik `spec: ID` w plikach `[trace] tests` |
 | U3 | testem osieroconym po usunięciu lub zmianie wymagania | każdy znacznik wskazuje scenariusz z głównej specyfikacji albo z delty otwartej zmiany |
-| U4 | testem, który istnieje, ale nie działa albo jest wyłączony | test ze znacznikiem w raporcie `--junit` jako zaliczony (nie pominięty, nie oblany, nie brakujący); bez `--junit`: `UNMEASURED`, chyba że `[trace] junit = "optional"` albo `--local` (tylko lokalnie); nieczytelny raport: `UNMEASURED` |
+| U4 | testem, który istnieje, ale nie działa albo jest wyłączony | test ze znacznikiem w raporcie `--junit` jako zaliczony (nie pominięty, nie oblany, nie brakujący); bez `--junit`: `UNMEASURED`, chyba że `[trace] junit = "optional"` albo `--local` (tylko lokalnie); nieczytelny raport: `UNMEASURED`. Dopasowanie przypadku: identyfikator w nazwie przypadku albo nazwa testu z tego samego pliku; dla plików `.rs` nazwa z raportu nextest (`moduł::ścieżka::test`, binarka w `classname`): ścieżka modułu z ścieżki pliku (`src/a/tests.rs` = `a::tests`, `tests/x.rs` = binarka `x`) jako prefiks nazwy (moduły wewnątrz pliku) i pasująca binarka; kilka różnych przypadków dla jednego testu (biblioteka i binarka, moduły wewnątrz pliku) = błąd „niejednoznaczny”. Testy `#[ignore]` nextest pomija w raporcie, więc są brakujące |
 | U5 | budową przed akceptacją, cichą zmianą specyfikacji lub planu po akceptacji i zmianą wpisaną od razu do archiwum | sumy z `akceptacja.yaml` wobec plików zmiany; diff `--base` z kodem (`[trace] code`), który dotyka katalogu zmiany, wymaga wpisów `spec` i `plan` (ADR 0006); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) ma wpis `spec` (i `plan`, gdy ma `tasks.md`) zgodny z sumami; otwarte zmiany bez `--base`: `UNMEASURED` |
 | U6 | wymaganiem zgubionym między specyfikacją a planem, zbudowaną zmianą bez zamknięcia i zamknięciem niedokończonej albo niesprawdzonej zmiany | każdy scenariusz z delty występuje w linii zadania `tasks.md` (gdy `tasks.md` istnieje); identyfikator scenariusza poza linią zadania (podpunkt, opis) = błąd, bo nie jest liczony; otwarta zmiana z kompletem odhaczonych zadań = błąd („zbudowana = do zamknięcia”: `zamknij` w tym samym PR co budowa); zmiana zarchiwizowana w tym diffie (bez `--base`: każda w archiwum) nie ma otwartych zadań i ma `werdykty.md`: wiersz `ZGODNE` dla każdego numeru zadania i wiersz `recenzja` z `brak P1/P2` |
 | U7 | specyfikacją główną zmienioną albo dopisaną wprost, bez delty i akceptacji | wymaganie dodane, zmienione albo usunięte w `openspec/specs/` względem `--base` ma swój ID albo nazwę w delcie tej zdolności w zmianie zarchiwizowanej w tym diffie z wpisem `spec`; bez `--base` przy niepustej specyfikacji głównej: `UNMEASURED`; `--base` bez `.masz/config.toml` (repo wchodzi pod reguły w tym diffie): pomijana |
@@ -70,7 +70,8 @@ Reguły śledzenia ustaleń (E1; konfiguracja w `[trace]` w `.masz/config.toml`)
 
 Wyjście: linia `KOD ścieżka: opis` na każde znalezisko (`UNMEASURED` wypisane w opisie), potem podsumowanie
 `masz check: P/N rules passed, E errors, U unmeasured`. `--json` daje to samo maszynowo (`ok`, `summary`, `rules`).
-Kod wyjścia 1 przy każdym błędzie lub `UNMEASURED`, inaczej 0.
+Kod wyjścia 1 przy każdym błędzie lub `UNMEASURED`, inaczej 0. `--base` bez wartości oznacza `origin/<gałąź>`
+z `[repo] default_branch` (domyślnie `main`).
 
 ### Dług początkowy
 
