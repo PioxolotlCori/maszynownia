@@ -1,5 +1,5 @@
 ---
-description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka w turze) oraz stan.md; kończy przyjęciem specyfikacji (Z2: recenzentka innego dostawcy, Z3: pytanie D3)
+description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka w turze) oraz stan.md; kończy przyjęciem specyfikacji (Z2 - werdykt recenzentki innego dostawcy, Z3 - pytanie D3)
 argument-hint: <opis zmiany albo ścieżka do briefu>
 ---
 
