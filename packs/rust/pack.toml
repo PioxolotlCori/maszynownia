@@ -1,0 +1,29 @@
+# Language pack: Rust (cargo-nextest with a JUnit report, clippy, rustfmt). No mutation testing yet.
+# The core knows no language: copy the [trace] and [repo] tables into .masz/config.toml.
+# nextest needs the JUnit report enabled in `.config/nextest.toml`:
+#   [profile.ci]
+#   fail-fast = false
+#   [profile.ci.junit]
+#   path = "junit.xml"        # -> target/nextest/ci/junit.xml
+
+[pack]
+name = "rust"
+extensions = [".rs"]
+
+[trace]
+code = ["src/**", "migrations/**", "Cargo.toml", "Cargo.lock"]
+tests = ["src/**/tests.rs", "src/**/tests/**", "tests/**"]
+# A test definition: `#[test]`, `#[tokio::test(...)]` or any `#[<path>::test]`, other attributes and comments around
+# it, then `fn name(` (also `pub`, `pub(crate)`, `async`). The match starts at the comment block above the attribute,
+# so a marker may stand in that block or in the test body. Group 1 = the function name; U4 matches it with the module
+# path from the file path against the nextest case name (`config::tests::name`, ADR 0002).
+test_def = ['^(?:[ \t]*(?://[^\n]*|#\[[^\n]*\])[ \t]*\n)*?[ \t]*#\[(?:\w+::)*test(?:\([^\n]*\))?\][ \t]*\n(?:[ \t]*(?://[^\n]*|#\[[^\n]*\])[ \t]*\n)*[ \t]*(?:pub(?:\([^)\n]*\))?[ \t]+)?(?:async[ \t]+)?fn[ \t]+(\w+)']
+
+[repo]
+default_branch = "main"
+
+[commands]
+test = "cargo nextest run --profile ci"
+lint = "cargo clippy --all-targets -- -D warnings"
+format = "cargo fmt --check"
+check = "masz check --base --junit target/nextest/ci/junit.xml"

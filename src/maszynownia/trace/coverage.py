@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 from maszynownia.common import Finding, RuleResult, Status
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker
+from maszynownia.trace.rust import ambiguous, is_rust, rust_cases
 from maszynownia.trace.specs import SCENARIO_ID, SpecDoc, known_scenarios
 
 
@@ -42,18 +43,19 @@ def check_markers_known(docs: list[SpecDoc], markers: list[Marker]) -> RuleResul
 
 
 def cases_for(marker: Marker, cases: list[Case]) -> list[Case]:
-    """JUnit cases of a marked test: the ID in the case name, or the test name in the same file/module."""
+    """JUnit cases of a marked test: the ID in the case name, or the test name in the same file/module.
+
+    Rust files match nextest names (module path + test, binary in `classname`), the rest pytest-like names.
+    """
     stem = PurePosixPath(marker.path).stem
     in_name = re.compile(rf"(?<![\w.-]){re.escape(marker.sid)}(?!\w|\.\d)")
-    found = []
-    for case in cases:
-        if in_name.search(case.name):
-            found.append(case)
-        elif marker.test is not None and marker.test in (case.base_name, case.name):
-            same_file = case.file == marker.path or stem in case.classname.split(".")
-            if same_file:
-                found.append(case)
-    return found
+    found = [case for case in cases if in_name.search(case.name)]
+    if marker.test is None:
+        return found
+    if is_rust(marker.path):
+        return found + [case for case in rust_cases(marker.path, marker.test, cases) if case not in found]
+    same_test = [case for case in cases if case not in found and marker.test in (case.base_name, case.name)]
+    return found + [case for case in same_test if case.file == marker.path or stem in case.classname.split(".")]
 
 
 def check_results(markers: list[Marker], cases: list[Case] | None, unmeasured: str | None) -> RuleResult:
@@ -73,8 +75,15 @@ def check_results(markers: list[Marker], cases: list[Case] | None, unmeasured: s
             message = f"test {test} (spec: {marker.sid}) is not in the JUnit report"
             findings.append(Finding("U4", marker.path, message))
             continue
+        several = ambiguous(matched) if is_rust(marker.path) else []
         bad = sorted({case.outcome.value for case in matched if case.outcome is not Outcome.PASSED})
-        if bad:
+        if several:
+            message = (
+                f"test {test} (spec: {marker.sid}) is ambiguous: one name, several tests ({'; '.join(several)}); "
+                "rename the test or move the marker"
+            )
+            findings.append(Finding("U4", marker.path, message))
+        elif bad:
             message = f"test {test} (spec: {marker.sid}) did not pass: {', '.join(bad)}"
             findings.append(Finding("U4", marker.path, message))
     return RuleResult("U4", title, findings)

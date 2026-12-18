@@ -37,6 +37,9 @@ from maszynownia.trace import (
 )
 from maszynownia.turn import commit_guard
 
+# `masz check --base` without a value: the config decides (origin/<[repo] default_branch>).
+DEFAULT_BASE = "\0default-branch"
+
 
 class SetupError(Exception):
     """The repository or its config cannot be read; carries the L0 result."""
@@ -67,8 +70,9 @@ def check(args: argparse.Namespace) -> int:
     else:
         if args.local:
             config = dataclasses.replace(config, trace=dataclasses.replace(config.trace, junit="optional"))
-        results = run_layout_rules(repo, config.layout, args.base)
-        results += run_trace_rules(repo, config.trace, args.base, args.junit)
+        base = config.repo.default_base if args.base == DEFAULT_BASE else args.base
+        results = run_layout_rules(repo, config.layout, base)
+        results += run_trace_rules(repo, config.trace, base, args.junit)
     report(results, args.json)
     return 0 if all(result.passed for result in results) else 1
 

@@ -130,6 +130,15 @@ def test_l0_rejects_removed_merge_delegation(repo: Path, capsys: pytest.CaptureF
         load_config(repo)
 
 
+@pytest.mark.parametrize("value", ["1", '"-x"', '"a..b"', '"has space"', '""'])
+def test_l0_rejects_bad_default_branch(repo: Path, capsys: pytest.CaptureFixture[str], value: str) -> None:
+    """Defect: a mistyped default branch becomes a git option or a wrong base for `masz check --base`."""
+    write_file(repo, ".masz/config.toml", f"[repo]\ndefault_branch = {value}\n")
+    assert check(repo, capsys) == (1, [("L0", ".masz/config.toml", "ERROR")])
+    with pytest.raises(ConfigError, match=r"default_branch must be a branch name"):
+        load_config(repo)
+
+
 def test_l5_rejects_archive_placeholder_purpose(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: a new capability keeps OpenSpec's `TBD` Purpose after archiving, so the contract has no stated goal."""
     purpose = "## Purpose\n\nTBD - created by archiving change add-pay. Update Purpose after archive.\n"
