@@ -89,8 +89,8 @@
     {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8"], "adr": "0002"},
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
-    {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj ani nie wyczyści MASZ_SESJA_ETAPU", "rules": [], "adr": "0006"},
-    {"id": "H2", "label": "hak: agent nie zmieni zaakceptowanego pliku, a sesja etapu nie napisze werdyktu", "rules": [], "adr": "0006"},
+    {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj, nie wyczyści MASZ_SESJA_ETAPU ani nie zapisze akceptacja.yaml lub werdyktu poleceniem powłoki albo git", "rules": [], "adr": "0006"},
+    {"id": "H2", "label": "hak: agent nie zmieni zaakceptowanego pliku, a sesja etapu nie napisze werdyktu narzędziem edycji (nazwy bez względu na wielkość liter)", "rules": [], "adr": "0006"},
     {"id": "H3", "label": "hak: brak git commit w otwartej turze", "rules": [], "adr": "0008"}
   ],
   "risk_classes": [

@@ -4,7 +4,7 @@ date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); hak H2 i zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (dostawca werdyktu, krok N4); recenzja innego dostawcy
+enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (dostawca werdyktu, krok N4); recenzja innego dostawcy
 ---
 
 # ADR 0014: Samodzielność i klasy Z1-Z3
@@ -107,7 +107,10 @@ jakości przy Z2 i Z3):
   (dostawca/model), decyzja `PRZYJMUJĘ` albo `ZASTRZEŻENIA`, sumy sha256 ocenianych plików (liczone przez
   orkiestratorkę tak jak w `akceptacja.yaml`) i uwagi. Przy zastrzeżeniach autorka poprawia pliki i orkiestratorka
   prosi o nowy werdykt (nowa sesja). Sesja etapu nie pisze werdyktu: chronią go hak H1 (zapis
-  z powłoki), hak H2 (narzędzia edycji) i zakres tur.
+  z powłoki i poleceniami git, które piszą w drzewie), hak H2 (narzędzia edycji) i zakres tur, z nazwami bez względu
+  na wielkość liter. Jak przy akceptacji to sygnał, nie zabezpieczenie (ADR 0006): łatka napisana gdzie indziej
+  i nałożona bez nazwy pliku przejdzie hak; łapie ją przegląd i diff PR. `masz akceptuj` czyta tylko plik
+  o dokładnej nazwie, widoczny dla git (nie ignorowany).
 - Akceptację z werdyktem zapisuje orkiestratorka poza sesją etapu: `masz akceptuj <id> --etap spec|plan --kto
   <dostawca/model> --dowod werdykt-<etap>.md`. `masz akceptuj` przyjmuje taki dowód tylko wtedy, gdy plik
   `werdykt-<etap>.md` tego etapu istnieje w katalogu zmiany, ma wszystkie pola, decyzję `PRZYJMUJĘ` i sumy równe
