@@ -122,13 +122,13 @@ def test_every_target_kind_matches_its_own_binary(crate: Path, capsys: pytest.Ca
 
 
 def test_same_path_in_another_workspace_member_does_not_count(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P1): an ignored test passes U4 on the result of the same-named test of another workspace member."""
+    """Defect: an ignored test passes U4 on the result of the same-named test of another workspace member (review P1)"""
     workspace(crate, **{"alpha-pkg/src/config/tests.rs": marked("DEMO-001.1", "skipped")})
     assert [path for path, _ in u4(crate, capsys)] == ["alpha-pkg/src/config/tests.rs"]
 
 
 def test_other_binary_target_does_not_count(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P1): the main binary's test passes U4 on the result of `tests::shared` in another binary target."""
+    """Defect: the main binary's test passes U4 on `tests::shared` of another binary target (review P1)"""
     workspace(crate, **{"alpha-pkg/src/main.rs": IN_MOD.format(marked("DEMO-001.1"))})
     report = NEXTEST.replace('<testcase name="tests::shared" classname="alpha-pkg::bin/alpha-pkg"/>', "")
     report = report.replace('<testcase name="tests::shared" classname="alpha-pkg::bin/multi"/>', "")
@@ -136,7 +136,7 @@ def test_other_binary_target_does_not_count(crate: Path, capsys: pytest.CaptureF
 
 
 def test_inline_module_sibling_does_not_count(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P1): an ignored test in `mod v2` passes U4 on the result of `v1::ok` (module prefix match)."""
+    """Defect: an ignored test in `mod v2` passes U4 on the result of `v1::ok` (module prefix match) (review P1)"""
     v2 = marked("DEMO-001.1", "ok", '#[test]\n#[ignore = "later"]\n')
     workspace(crate, **{"alpha-pkg/tests/api.rs": "mod v1 {\n" + rust_fn("ok") + "}\nmod v2 {\n" + v2 + "}\n"})
     found = u4(crate, capsys)
@@ -145,7 +145,7 @@ def test_inline_module_sibling_does_not_count(crate: Path, capsys: pytest.Captur
 
 
 def test_submodule_test_does_not_count_for_parent(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P1): a missing test passes U4 on the same-named test in a nested module of its file."""
+    """Defect: a missing test passes U4 on the same-named test in a nested module of its file (review P1)"""
     tests = marked("DEMO-001.1") + "mod deeper {\n    #[test] fn shared() {}\n}\n"
     workspace(crate, **{"alpha-pkg/src/config/tests.rs": tests})
     report = NEXTEST.replace('<testcase name="config::tests::shared" classname="alpha-pkg"/>', "")
@@ -166,7 +166,7 @@ def test_submodule_test_does_not_count_for_parent(crate: Path, capsys: pytest.Ca
 def test_marker_of_unusual_test_is_not_given_to_previous_test(
     crate: Path, capsys: pytest.CaptureFixture[str], attrs: str
 ) -> None:
-    """Defect (P1): a test the definition pattern misses hands its marker to the passing test above it."""
+    """Defect: a test the definition pattern misses hands its marker to the passing test above it (review P1)"""
     workspace(crate, **{"alpha-pkg/tests/web/main.rs": rust_fn("shared") + marked("DEMO-001.1", "later", attrs)})
     assert [path for path, _ in u4(crate, capsys)] == ["alpha-pkg/tests/web/main.rs"]
 
@@ -189,7 +189,7 @@ def test_test_without_package_is_reported(crate: Path, capsys: pytest.CaptureFix
 
 
 def test_stan_shows_ignored_rust_test_as_not_passed(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P2): `masz stan` reports a test as passed while `masz check` fails it in U4."""
+    """Defect: `masz stan` reports a test as passed while `masz check` fails it in U4 (review P2)"""
     workspace(crate, **{"beta/src/config/tests.rs": marked("DEMO-001.1", "skipped", "#[test]\n#[ignore]\n")})
     commit(crate)
     main(["stan", "--json", "--root", str(crate), "--junit", str(crate / ".masz/tmp/junit.xml")])
@@ -199,7 +199,7 @@ def test_stan_shows_ignored_rust_test_as_not_passed(crate: Path, capsys: pytest.
 
 
 def test_marked_unit_tests_are_not_code_for_described_changes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P2): adding markers to `src/**/tests.rs` in a description change fails U8 as a code change."""
+    """Defect: adding markers to `src/**/tests.rs` in a description change fails U8 as a code change (review P2)"""
     trace = PACK["trace"]
     write_file(
         repo,
@@ -231,7 +231,7 @@ def test_base_without_value_uses_configured_default_branch(repo: Path, capsys: p
 
 
 def test_missing_default_branch_names_the_config_key(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect (P2): on a `master` repo `masz check --base` fails on origin/main without saying where main comes from."""
+    """Defect: on a `master` repo `--base` fails on origin/main without naming the config key (review P2)"""
     main(["check", "--json", "--root", str(repo), "--base"])
     messages = [f["message"] for rule in json.loads(capsys.readouterr().out)["rules"] for f in rule["findings"]]
     assert any("[repo] default_branch" in message for message in messages)
