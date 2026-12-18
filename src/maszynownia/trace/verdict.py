@@ -11,12 +11,14 @@ from __future__ import annotations
 import re
 
 from maszynownia.common import Repo
-from maszynownia.trace.acceptance import change_dir, current_sums
+from maszynownia.trace.acceptance import AcceptanceError, change_dir, current_sums
 
 ACCEPTED = "PRZYJMUJ\u0118"  # Polish "I accept": the reviewer's decision word in the verdict file
 FIELDS = ("dostawca", "model", "data", "autorka", "decyzja")
-_FIELD = re.compile(r"^- (\w+): *(.*?) *$", re.MULTILINE)
-_SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-f]{64})`? *\|", re.MULTILINE)
+SUMS_SECTION = "Sumy"
+_FIELD = re.compile(r"^- (\w+): *(.*?) *$")
+_SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
+_SECTION = re.compile(r"^## +(.+?) *$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -34,15 +36,46 @@ def names_verdict(dowod: str) -> bool:
     return dowod.strip().startswith("werdykt-")
 
 
-def _fields(text: str) -> dict[str, str]:
-    return {key: value for key, value in _FIELD.findall(text) if key in FIELDS}
+def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Lines before the first `## ` heading (the header) and the lines of each `## ` section."""
+    header: list[str] = []
+    sections: dict[str, list[str]] = {}
+    current = header
+    for line in text.splitlines():
+        if heading := _SECTION.match(line):
+            current = sections.setdefault(heading[1], [])
+        else:
+            current.append(line)
+    return header, sections
+
+
+def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for key, value in pairs:
+        if key in found:
+            raise AcceptanceError(f"duplicate {what} {key!r}")
+        found[key] = value
+    return found
+
+
+def _fields(header: list[str]) -> dict[str, str]:
+    """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision."""
+    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS]
+    return _unique(pairs, "field")
+
+
+def _sums(section: list[str]) -> dict[str, str]:
+    """Checksums from the `## Sumy` table only, one row per file."""
+    pairs = [(m[1].strip(), m[2].lower()) for line in section if (m := _SUM_ROW.match(line))]
+    return _unique(pairs, "checksum row for")
 
 
 def _field_problems(fields: dict[str, str]) -> list[str]:
-    problems = [f"no `- {key}:` line" for key in FIELDS if not fields.get(key)]
+    problems = [f"no `- {key}:` line before the first section" for key in FIELDS if not fields.get(key)]
     if fields.get("data") and not _DATE.match(fields["data"]):
         problems.append("`data` is not YYYY-MM-DD")
-    if fields.get("autorka") and "/" not in fields["autorka"]:
+    provider, slash, model = fields.get("autorka", "").partition("/")
+    if fields.get("autorka") and not (slash and provider.strip() and model.strip()):
         problems.append("`autorka` is not <provider>/<model>")
     if fields.get("decyzja") and fields["decyzja"] != ACCEPTED:
         problems.append(f"decision is {fields['decyzja']!r}, not {ACCEPTED}")
@@ -59,15 +92,24 @@ def _sum_problems(listed: dict[str, str], now: dict[str, str]) -> list[str]:
 
 
 def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[str]:
-    """Why `dowod` is not a valid verdict for this stage; empty when the verdict accepts the current files."""
+    """Why `dowod` is not a valid verdict for this stage; empty when the verdict accepts the current files.
+
+    A verdict that cannot be read (encoding, I/O) or has a duplicate field or checksum row raises AcceptanceError.
+    """
     expected = verdict_file(stage)
     if dowod.strip() != expected:
-        return [f"--dowod must name {expected} for --etap {stage}"]
+        return [f"must name {expected} for --etap {stage}"]
     path = repo.root / (change_dir(change) + expected)
     if not path.is_file():
         return [f"{change_dir(change)}{expected} does not exist"]
-    text = path.read_text(encoding="utf-8")
-    listed = {name.strip(): digest for name, digest in _SUM_ROW.findall(text)}
-    problems = _field_problems(_fields(text))
-    problems += _sum_problems(listed, current_sums(repo, change, stage))
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise AcceptanceError(f"{expected} cannot be read as UTF-8: {exc}") from exc
+    header, sections = _sections(text)
+    try:
+        problems = _field_problems(_fields(header))
+        problems += _sum_problems(_sums(sections.get(SUMS_SECTION, [])), current_sums(repo, change, stage))
+    except AcceptanceError as exc:
+        raise AcceptanceError(f"{expected}: {exc}") from exc
     return [f"{expected}: {problem}" for problem in problems]

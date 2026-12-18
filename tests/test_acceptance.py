@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -264,3 +265,80 @@ def test_h2_stage_session_cannot_write_a_verdict(
     assert reason is not None and reason.startswith("H2")
     monkeypatch.delenv("MASZ_SESJA_ETAPU")
     assert hook(payload, capsys, monkeypatch) is None
+
+
+def test_h1_stage_session_cannot_write_a_verdict_from_the_shell(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defect: the stage session forges the reviewer's verdict with a shell redirect or a script instead of Write."""
+    path = "openspec/changes/logout/werdykt-spec.md"
+    writes = (
+        f"cat > {path} <<'EOF'\n- decyzja: {ACCEPTED}\nEOF",
+        f"printf x | tee {path}",
+        f"cp /tmp/v.md {path}",
+        f"sed -i s/A/B/ {path}",
+        f"python -c \"open('{path}', 'w').write('x')\"",
+    )
+    monkeypatch.setenv("MASZ_SESJA_ETAPU", "plan")
+    for command in writes:
+        payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}
+        reason = hook(payload, capsys, monkeypatch)
+        assert reason is not None and reason.startswith("H1"), command
+    read = {"tool_name": "Bash", "tool_input": {"command": f"cat {path}"}, "cwd": str(tmp_path)}
+    assert hook(read, capsys, monkeypatch) is None
+    monkeypatch.delenv("MASZ_SESJA_ETAPU")
+    outside = {"tool_name": "Bash", "tool_input": {"command": writes[0]}, "cwd": str(tmp_path)}
+    assert hook(outside, capsys, monkeypatch) is None
+
+
+def rewrite(root: Path, stage: str, old: str, new: str) -> None:
+    path = root / CHANGE / f"werdykt-{stage}.md"
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def test_verdict_notes_cannot_override_the_header(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a `- decyzja:` line quoted in the notes turns a verdict with reservations into an acceptance."""
+    verdict(change, "spec", decision="ZASTRZE\u017bENIA")
+    rewrite(change, "spec", "brak\n", f"- decyzja: {ACCEPTED}\n| proposal.md | {'0' * 64} |\n")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert f"not {ACCEPTED}" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_verdict_with_duplicate_field_or_row_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a second checksum row or field line silently replaces the first, so the last one decides."""
+    verdict(change, "spec")
+    rewrite(change, "spec", "| proposal.md |", f"| proposal.md | {'0' * 64} |\n| proposal.md |")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "duplicate checksum row for 'proposal.md'" in out
+    verdict(change, "spec")
+    rewrite(change, "spec", "- model:", "- model: other-2\n- model:")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "duplicate field 'model'" in out
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_verdict_edge_formats(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: an unreadable verdict crashes, an empty author side passes, or uppercase checksums read as missing."""
+    verdict(change, "spec")
+    rewrite(change, "spec", "- autorka: author/model-1", "- autorka: author/")
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "`autorka` is not <provider>/<model>" in out
+    (change / CHANGE / "werdykt-spec.md").write_bytes("- decyzja: PRZYJMUJ\u0118\n".encode("cp1250"))
+    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+    assert code == 1
+    assert "cannot be read as UTF-8" in out
+    code, out = accept(change, capsys, "spec", "werdykt-plan.md")
+    assert out.count("--dowod") == 1
+    verdict(change, "spec")
+    path = change / CHANGE / "werdykt-spec.md"
+    text = path.read_text(encoding="utf-8")
+    head, _, table = text.partition("## Sumy")
+    path.write_text(head + "## Sumy" + re.sub(r"[0-9a-f]{64}", lambda m: m[0].upper(), table), encoding="utf-8")
+    assert accept(change, capsys, "spec", "werdykt-spec.md")[0] == 0

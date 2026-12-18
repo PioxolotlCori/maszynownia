@@ -24,12 +24,14 @@ from maszynownia.trace.verdict import is_verdict
 
 # `masz akceptuj`, `uvx ... masz akceptuj`, `python -m maszynownia akceptuj`, on any line of the command.
 _SELF_ACCEPT = re.compile(r"\bmasz(?:ynownia)?\b[^\n]*\bakceptuj\b")
-# Best effort: a shell command that names akceptacja.yaml and could write it (redirect or a writing program).
+# Best effort: a shell command that names akceptacja.yaml or a verdict file and could write it (redirect or a writing
+# program).
 _SHELL_WRITE = re.compile(r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b")
 # Clearing the stage session marker that makes `masz akceptuj` refuse (unset, env -u, empty assignment).
 _STAGE_ENV_CLEAR = re.compile(
     rf"\bunset\b[^\n;&|]*\b{STAGE_SESSION_ENV}\b|-u\s*{STAGE_SESSION_ENV}\b|\b{STAGE_SESSION_ENV}=(?:\s|$|[;&|]|''|\"\")"
 )
+_VERDICT_NAME = re.compile(r"werdykt-(?:spec|plan)\.md")
 WRITE_TOOLS = ("Edit", "MultiEdit", "Write", "NotebookEdit")
 _RECORDED_OUTSIDE = (
     "the orchestrator records acceptances outside the stage session, from an other-provider verdict (Z1/Z2) or the "
@@ -47,6 +49,8 @@ def _h1(command: str) -> str | None:
         return f"H1: {STAGE_SESSION_ENV} marks this stage session; clearing it is refused."
     if ACCEPTANCE in command and _SHELL_WRITE.search(command):
         return f"H1: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}. Read it with cat."
+    if stage_session() is not None and _VERDICT_NAME.search(command) and _SHELL_WRITE.search(command):
+        return "H1: a verdict file is written by the orchestrator from the reviewer's answer, never in a stage session."
     return None
 
 
