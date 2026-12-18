@@ -48,8 +48,8 @@ Wybrana opcja: zmiana z samym `ADDED`, bo używa istniejącej akceptacji, haków
 - Zmiana ma w `proposal.md` linię `**Typ**: stan zastany`, w delcie `## Purpose` i tylko `## ADDED Requirements`.
 - Każde wymaganie ma pod `**ID**:` linie `**Status**: zastane` i `**Pochodzenie**:` z etykietą i ścieżką dowodu.
   Etykiety dowodu: `[z testu]`, `[z kodu]`, `[z dokumentacji]`. Etykiety `[do potwierdzenia]` i `[podejrzenie
-  błędu]` zostają w `proposal.md` jako założenie D1 „poza specyfikacją” (do 2026-12-18: pytanie D2 z tym defaultem) i nie
-  wchodzą do delty.
+  błędu]` zostają w `proposal.md` jako założenie D1 „poza specyfikacją” (do 2026-12-18: pytanie D2 z tym
+  defaultem) i nie wchodzą do delty.
 - Scenariusz powstaje tylko dla zachowania z przechodzącym testem; zachowanie bez testu trafia na listę luk.
 - Wymaganie opisuje skutek widoczny na granicy systemu (CLI, plik, strona, HTTP), bez nazw funkcji, klas i struktur
   danych, tak żeby ta sama specyfikacja i te same scenariusze sprawdzały nową implementację po przepisaniu.

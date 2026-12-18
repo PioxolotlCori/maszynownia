@@ -1,5 +1,5 @@
 ---
-description: Plan techniczny zaakceptowanej zmiany - design.md i tasks.md z identyfikatorami scenariuszy; kończy pytaniem o plan (K2 - D2 z defaultem „buduję po terminie”, K3 - D3)
+description: Plan techniczny zaakceptowanej zmiany - design.md i tasks.md z identyfikatorami scenariuszy; kończy przyjęciem planu (Z2 - werdykt recenzentki innego dostawcy, Z3 - pytanie D3)
 argument-hint: <id zmiany>
 ---
 
@@ -7,10 +7,10 @@ argument-hint: <id zmiany>
 
 Zmiana: $ARGUMENTS
 
-Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo przez `uvx`). Pytania do
-człowieka podają klasę decyzji wg ADR 0009 maszynowni (`[D2, default: ..., termin: ...]` albo `[D3]`); decyzje
-techniczne w granicach zaakceptowanej specyfikacji to D1: zapisujesz je w `design.md`, a człowiek widzi je przy
-akceptacji planu.
+Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo przez `uvx`). Do
+człowieka idą tylko pytania `[D3]` (ADR 0009 i 0014 maszynowni); decyzje techniczne w granicach przyjętej
+specyfikacji i założenia to D1: zapisujesz je w `design.md`, a recenzentka (przy Z3 człowiek) widzi je przy
+przyjęciu planu.
 
 1. `masz stan`: jeśli zmiana nie ma etapu `spec accepted` albo ma problemy z sumami, przerwij i powiedz, czego brakuje.
 2. Przeczytaj `proposal.md`, `stan.md`, delty w `specs/`, dotknięty kod, testy i ADR.
@@ -23,17 +23,18 @@ akceptacji planu.
    w co najmniej jednym zadaniu (U6). Najpierw test, potem kod.
    - Identyfikatory scenariuszy stoją w linii zadania (`- [ ] ...`), nigdy w podpunkcie ani w opisie pod nim:
      U6 liczy tylko linie zadań, a identyfikator poza nimi zgłasza jako błąd.
-5. Klasa: jeśli plan dokłada wyzwalacz wyższej klasy niż w `proposal.md` (ADR 0007 maszynowni), zatrzymaj się
-   i zadaj pytanie `[D3]` o wycofanie akceptacji specyfikacji (`masz akceptuj <id> --etap spec --wycofaj` uruchamia
-   orkiestratorka poza sesją etapu) i poprawę klasy.
+5. Klasa: jeśli plan dokłada wyzwalacz wyższej klasy niż w `proposal.md` (ADR 0014 maszynowni), zatrzymaj się.
+   Orkiestratorka wycofuje przyjęcie specyfikacji poza sesją etapu (`masz akceptuj <id> --etap spec --wycofaj`),
+   klasa jest poprawiana w nowej sesji `zmiana` i specyfikacja przyjmowana od nowa: nowy wyzwalacz Z3 = pytanie
+   `[D3]` do człowieka, Z2 = nowy werdykt recenzentki.
 6. `masz check --base origin/master --local` (U6 zielone). Nie zmieniaj plików specyfikacji: są zaakceptowane (hak H2).
    W `stan.md` zapisz raz, na końcu: akceptację specyfikacji (kto, kiedy - z `masz stan`), plan „gotowy, czeka na
    akceptację planu”, liczbę zadań i następny krok. Etap budowy ustawia dopiero `buduj` po akceptacji.
-7. Zakończ pytaniem o plan wg klasy z `proposal.md` (ADR 0006 i 0009 maszynowni):
-   - K2: `[D2, default: buduję, termin: <RRRR-MM-DD GG:MM, domyślnie 12 h po pytaniu>] Plan <id>: <liczba zadań>,
-     <najważniejsze decyzje z design.md w 2-4 liniach>`. Po jawnym „tak” albo po terminie bez odpowiedzi
-     orkiestratorka zapisuje akceptację planu z dowodem (ID wiadomości z pytaniem, cytat, data; przy defaulcie
-     „default D2 po terminie”).
-   - K3: `[D3]` o akceptację planu; tylko jawna odpowiedź.
-   Akceptację zapisuje orkiestratorka poza sesją etapu (`masz akceptuj <id> --etap plan --kto ... --dowod ...`),
-   nigdy ta sesja.
+7. Zakończ przyjęciem planu wg klasy z `proposal.md` (ADR 0006 i 0014 maszynowni); podsumowanie: liczba zadań,
+   najważniejsze decyzje z `design.md` w 2-4 liniach.
+   - Z2: prośba do orkiestratorki o werdykt recenzentki innego dostawcy niż autorka (osobna sesja, tylko do odczytu)
+     w `openspec/changes/<id>/werdykt-plan.md` (pola jak `werdykt-spec.md`, sumy `design.md` i `tasks.md`). Przy
+     zastrzeżeniach poprawiasz plan i prosisz o nowy werdykt. Po `PRZYJMUJĘ` orkiestratorka zapisuje
+     `masz akceptuj <id> --etap plan --kto <dostawca/model> --dowod werdykt-plan.md`.
+   - Z3: pytanie `[D3]` o przyjęcie planu; tylko jawna odpowiedź właściciela, zapis z ID wiadomości, cytatem i datą.
+   Akceptację zapisuje orkiestratorka poza sesją etapu, nigdy ta sesja.

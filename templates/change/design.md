@@ -25,8 +25,8 @@ Co jest dziś w kodzie i dlaczego delta tego wymaga; odnośniki do wymagań (`PR
 
 ## Klasa po planie
 
-Klasa z `proposal.md` i czy plan dokłada wyzwalacz (ADR 0007 maszynowni). Nowy wyzwalacz wyższej klasy =
-zatrzymanie i prośba o wycofanie akceptacji specyfikacji, nie zmiana tutaj.
+Klasa z `proposal.md` i czy plan dokłada wyzwalacz (ADR 0014 maszynowni). Nowy wyzwalacz wyższej klasy =
+zatrzymanie i wycofanie przyjęcia specyfikacji, nie zmiana tutaj.
 
 ## Ryzyka
 

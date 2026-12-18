@@ -10,14 +10,14 @@ Zmiana i zakres: $ARGUMENTS
 Komendę prowadzi główna sesja; zadania robią agentki. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo
 przez `uvx`). Każde uruchomienie agentki to tura (ADR 0008 maszynowni): `masz tura start` przed, `masz tura
 zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzeniu zakresu (hak H3 odmawia
-`git commit` w otwartej turze). Pytania do człowieka podają klasę decyzji wg ADR 0009 maszynowni (`[D2, default:
-..., termin: ...]` albo `[D3]`); D1 robisz sama i meldujesz w `stan.md`.
+`git commit` w otwartej turze). Do człowieka idą tylko pytania `[D3]` (ADR 0009 i 0014
+maszynowni); D1 robisz sama i meldujesz w `stan.md`.
 
 1. `masz stan`: jeśli zmiana nie ma etapu `plan accepted` albo ma problemy z sumami, przerwij. Akceptacja planu to
-   krok między komendami (zapis orkiestratorki po odpowiedzi właściciela albo, przy K2, po terminie D2), więc etap
+   krok między komendami (zapis orkiestratorki po werdykcie recenzentki przy Z2 albo odpowiedzi właściciela przy Z3), więc etap
    ustawia dopiero ta komenda: w `stan.md` zapisz akceptację planu (kto, kiedy - z `masz stan`) i budowę „w toku,
-   0/N zadań”; odczytaj klasę ryzyka. Sprawdź tabelę „Pytania do człowieka” w `stan.md`: D2 po terminie zamknij
-   defaultem i zapisz to; otwarte D3, które blokują budowę, = przerwij.
+   0/N zadań”; odczytaj klasę zmiany. Sprawdź tabelę „Pytania do człowieka” w `stan.md`: otwarte D3, które blokują
+   budowę, = przerwij.
 2. Odczytaj z `.masz/config.toml` i paczki językowej (`packs/<język>/pack.toml` w pluginie) polecenia testów
    z raportem JUnit i polecenie `check`. Drzewo musi być czyste (tura zaczyna się od HEAD): zmiany głównej sesji
    zacommituj przed pierwszą turą.
@@ -45,18 +45,18 @@ zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzen
       zadania, `ZGODNE`, commit tury budowy, `weryfikatorka-zgodnosci`), zaktualizuj w `stan.md` licznik zadań
       i następny krok i zacommituj te pliki sama (poza turą, przed następną).
 4. Po ostatnim zadaniu otwórz turę tylko do odczytu `--rola recenzentka-jakosci` i uruchom agentkę
-   `recenzentka-jakosci` na całym diffie (przy klasie K3 w trybie K3: także recenzja bezpieczeństwa), potem
+   `recenzentka-jakosci` na całym diffie (przy Z3 oraz przy Z2 z siecią lub danymi osobowymi w trybie bezpieczeństwa), potem
    `masz tura zamknij`. Znaleziska P1 i P2 popraw w turach budowy (D1), o P3 zdecyduj sama i zapisz decyzję (D1).
    Wynik przeglądu bez P1/P2 dopisz w `werdykty.md` jako wiersz `recenzja | brak P1/P2 | <commit> |
    recenzentka-jakosci`. W `stan.md` zapisz budowę jako zakończoną i wynik przeglądu.
    Zmiana z kompletem zadań jest zbudowana (`masz stan`: built) i `masz check` (U6) jest czerwone, dopóki nie
    zostanie zamknięta: `zamknij` idzie w tym samym PR, przed scaleniem.
 5. Jeśli okaże się, że specyfikacja albo plan są błędne albo zadanie potrzebuje pliku lub decyzji spoza planu:
-   zatrzymaj się i zadaj człowiekowi pytanie `[D3]` o wycofanie akceptacji
-   (`masz akceptuj <id> --etap spec|plan --wycofaj` uruchamia orkiestratorka poza sesją etapu). Brak odpowiedzi =
-   budowa czeka. Nigdy nie obchodź haka H2 ani zakresu tury.
+   zatrzymaj się. Orkiestratorka wycofuje przyjęcie poza sesją etapu (`masz akceptuj <id> --etap spec|plan
+   --wycofaj`), a poprawione pliki przyjmuje od nowa recenzentka innego dostawcy (Z2, nowy werdykt) albo właściciel
+   na pytanie `[D3]` (Z3; brak odpowiedzi = budowa czeka). Nigdy nie obchodź haka H2 ani zakresu tury.
 6. Recenzja znalazła P1 w commicie z etapu specyfikacji albo planu (nie z budowy, np. zmiana konfiguracji bramki
    albo poprawka narzędzia dorzucona przy pisaniu delty): zatrzymaj się. Nie zmieniaj zaakceptowanych plików
-   i nie poprawiaj tego w PR zmiany. Poprawkę wynieś do osobnego PR z własną klasą wg ADR 0007 (np. zmiana bramek
-   = K3: scalasz z delegacji `.masz/config.toml` albo po zgodzie `[D3]`, ADR 0011 maszynowni), a w `stan.md` opisz znalezisko, numer PR poprawki
+   i nie poprawiaj tego w PR zmiany. Poprawkę wynieś do osobnego PR z własną klasą wg ADR 0014 (np. poluzowanie
+   bramki = Z3: scalasz po zgodzie `[D3]`, ADR 0011 maszynowni; zaostrzenie = Z1), a w `stan.md` opisz znalezisko, numer PR poprawki
    i to, na co budowa czeka. Budowa rusza dalej po scaleniu poprawki.

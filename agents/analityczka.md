@@ -15,9 +15,9 @@ pytania, na które brief nie odpowiada, zwracasz w raporcie, a główna sesja za
 2. Napisz `openspec/changes/<id>/proposal.md` i `specs/<zdolność>/spec.md` dokładnie wg kroku 4 komendy `zmiana`
    (sekcje, „Klasa zmiany”, „Założenia z briefu” ze źródłem, tabela „Pytania otwarte”, delta z `**ID**:`,
    scenariusze `PREFIKS-NNN.n` z `**GIVEN**`/`**WHEN**`/`**THEN**`, przypadki brzegowe jako osobne scenariusze).
-3. Pytanie bez odpowiedzi w briefie: do tabeli „Pytania otwarte” z klasą (`D2` z rekomendacją jako default, termin:
-   akceptacja specyfikacji; `D3` tylko gdy żaden default nie jest bezpieczny) i polem „co blokuje”. Nie zgadujesz
-   odpowiedzi jako faktu.
+3. Pytanie bez odpowiedzi w briefie: rekomendację zapisujesz w sekcji „Założenia” z powodem (D1, ADR 0014
+   maszynowni); recenzentka widzi ją przy przyjęciu. Do tabeli „Pytania otwarte” (z polem „co blokuje”) trafia tylko
+   pytanie `D3`: żadna odpowiedź nie jest bezpieczna bez człowieka (wyzwalacz Z3). Nie podajesz założenia jako faktu.
 4. Sprawdź: `masz check --base <cel> --local` (U1 zielone) i `openspec validate <id> --strict`, jeśli OpenSpec CLI
    jest dostępne.
 5. Pracujesz w turze (ADR 0008 maszynowni): zmieniasz tylko pliki w katalogu zmiany. Nie robisz `git commit`,

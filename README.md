@@ -1,11 +1,11 @@
 # maszynownia
 
 Przenośny system SDLC: specyfikacje zgodne z [OpenSpec](https://github.com/Fission-AI/OpenSpec), komendy
-(wywiad, plan, budowa, zamknięcie), role agentów (wykonanie, przegląd, pilnowanie zgodności), klasy ryzyka
-([ADR 0007](docs/adr/0007-klasy-ryzyka.md)), bramki jakości i walidator `masz`. Ten sam walidator
+(wywiad, plan, budowa, zamknięcie), role agentów (wykonanie, przegląd, pilnowanie zgodności), klasy zmian Z1-Z3
+([ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)), bramki jakości i walidator `masz`. Ten sam walidator
 uruchamia agent lokalnie (hak) i CI. Główny cel: wykrywać dryf od ustaleń na całej ścieżce
 wymaganie -> scenariusz -> test -> wynik. Każde uruchomienie agentki to tura z jawnym zleceniem i commitem robionym
-przez `masz` ([ADR 0008](docs/adr/0008-kontrakt-tury.md)), a pytania do człowieka mają klasę decyzji D1-D3
+przez `masz` ([ADR 0008](docs/adr/0008-kontrakt-tury.md)), a decyzje mają klasę D1 albo D3
 ([ADR 0009](docs/adr/0009-klasy-decyzji.md)).
 
 Rdzeń to CLI `masz` (Python, wyłącznie biblioteka standardowa) i pliki markdown; plugin Claude Code jest cienką
@@ -57,7 +57,7 @@ W repo docelowym skopiuj [templates/config.toml](templates/config.toml) do `.mas
 w `context`) i dopisz `.masz/tmp/` do `.gitignore`. Szablon pamięci zmiany
 [templates/change/stan.md](templates/change/stan.md) i projektu [templates/change/design.md](templates/change/design.md)
 komendy pluginu kopiują same. Repo z lintem markdown, który wymaga H1 na początku pliku, wyłącza go dla delt
-OpenSpec fragmentem [templates/standard.toml-snippet](templates/standard.toml-snippet) (osobny PR bramek, K3). Haki pluginu potrzebują `uv` (Pythona >= 3.13 dobiera sam); `masz akceptuj`
+OpenSpec fragmentem [templates/standard.toml-snippet](templates/standard.toml-snippet) (osobny PR bramek: luzuje lint, Z3). Haki pluginu potrzebują `uv` (Pythona >= 3.13 dobiera sam); `masz akceptuj`
 orkiestratorka (albo człowiek) uruchamia poza sesją etapu przez `uvx` jak wyżej, z przypiętej kopii albo
 z zainstalowanego narzędzia (`uv tool install git+...@<sha>`).
 
@@ -99,8 +99,8 @@ jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki 
   ([ADR 0008](docs/adr/0008-kontrakt-tury.md)).
 - `masz baseline --write` - zapisuje istniejące naruszenia U2/U3 jako dług początkowy, który może tylko maleć.
 
-Dane procesu (etapy, role, akceptacje, bramki, klasy K1-K3 i D1-D3, ADR) dla konsumentów:
-[docs/reference/proces.json](docs/reference/proces.json) (schemat `masz-proces/1`, ADR 0010).
+Dane procesu (etapy, role, akceptacje, bramki, klasy Z1-Z3, D1 i D3, ADR) dla konsumentów:
+[docs/reference/proces.json](docs/reference/proces.json) (schemat `masz-proces/2`, ADR 0010).
 
 Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md)).
 
@@ -113,7 +113,7 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   [ADR 0013](docs/adr/0013-opis-stanu-zastanego.md)). Każda aktualizuje `stan.md` zmiany.
 - Agentki: `analityczka` (propozycja i delta w `zmiana`), `inwentaryzatorka` (tylko czyta: inwentarz i zachowania
   zdolności w `opisz`), `wykonawczyni`, `weryfikatorka-zgodnosci`,
-  `recenzentka-jakosci` (przy K3 także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
+  `recenzentka-jakosci` (przy Z3 oraz Z2 z siecią lub danymi osobowymi także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
   z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny świeży kontekst (propozycja, wykonanie zadania,
   weryfikacja, przegląd). Mapowanie na role docelowej architektury agentów: [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).
 - `bin/masz`: Claude Code dodaje `bin/` pluginu do PATH powłoki agenta, więc `masz` działa bez instalacji
@@ -122,17 +122,23 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   w otwartej turze); logika w `masz hook pre-tool-use`.
 - Paczki językowe: [packs/python](packs/python/wzorce.md).
 
-## Klasy decyzji
+## Klasy zmian i decyzji
 
-Osobno od klas ryzyka zmiany K1-K3 każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)):
-D1 - odwracalna, agent robi sam i melduje; D2 - czeka na człowieka, po terminie obowiązuje default zapisany przy
-pytaniu (np. plan zmiany K2: default „buduję”); D3 - tylko jawna odpowiedź, brak odpowiedzi = dalej czeka
-(akceptacja specyfikacji, plan zmiany K3, zgoda na K3 bez delegacji). Akceptacja to odpowiedź właściciela w kanale
-rozmowy; zapis `masz akceptuj` z dowodem robi orkiestratorka poza sesją etapu, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D2, default: ..., termin: ...] pytanie` albo `[D3] pytanie`.
+Klasa zmiany ([ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)) wynika z wyzwalaczy w diffie i propozycji:
+Z1 - bez zmiany zachowania albo zaostrzenie kontroli; Z2 - zmiana zachowania, zależność, sieć, dane osobowe,
+migracja schematu, CI i wdrożenie, które niczego nie luzują; Z3 - sekrety, migracja danych, produkcja klienta,
+uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 przyjmuje recenzentka innego
+dostawcy niż autorka (werdykt `werdykt-spec.md` i `werdykt-plan.md` w katalogu zmiany), Z3 właściciel.
 
-Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md)): K1, K2 i K3 z delegacji `[klasy] agent_scala_k3`
-po zielonym CI, K3 bez delegacji i zmianę listy `agent_scala_k3` dopiero po jawnej zgodzie właściciela na pytanie D3
-w kanale rozmowy. Dowód zgody (kto, kiedy, ID wiadomości, cytat) agentka zapisuje w PR w formacie z ADR 0011.
+Każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)): D1 - agent robi sam i melduje,
+także pytanie bez odpowiedzi rozstrzyga założeniem zapisanym w `proposal.md` albo `design.md`; D3 - tylko jawna
+odpowiedź człowieka, brak odpowiedzi = dalej czeka (przyjęcie specyfikacji i planu Z3, zgoda na scalenie PR Z3,
+sprzeczność bez decyzji, zmiana reguł procesu). Zapis `masz akceptuj` z dowodem robi orkiestratorka poza sesją
+etapu, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D3] pytanie`.
+
+Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md)): Z1 i Z2 po zielonym CI i przeglądzie bez
+P1/P2, Z3 dopiero po jawnej zgodzie właściciela na pytanie D3 w kanale rozmowy. Dowód zgody (kto, kiedy, ID
+wiadomości, cytat) agentka zapisuje w PR w formacie z ADR 0011.
 
 ## Uczenie po zmianie
 

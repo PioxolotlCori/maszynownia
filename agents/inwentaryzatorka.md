@@ -12,7 +12,7 @@ przechodzące testy (raport JUnit), kod, dokumentacja; historia git tylko do pri
 
 Tryb inwentarza (bez zdolności w zleceniu) - jedna linia na zdolność:
 
-| Zdolność | Prefiks | Kod (globy) | Testy | Linie | Testów | Ze znacznikiem | Zależy od | Zewnętrzne | Commity 30 dni | Wyzwalacze K3 |
+| Zdolność | Prefiks | Kod (globy) | Testy | Linie | Testów | Ze znacznikiem | Zależy od | Zewnętrzne | Commity 30 dni | Wyzwalacze Z2/Z3 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
 Zdolność to zachowanie widoczne na granicy systemu (CLI, plik wyjściowy, strona, HTTP), nie moduł. „Zależy od” to
