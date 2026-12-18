@@ -4,7 +4,7 @@ date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (N4: dostawca werdyktu inny niż autorki, werdykt nie przyjmuje Z3); U9 (N8: bramki i kod w osobnych PR); recenzja innego dostawcy
+enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (N4 - dostawca werdyktu inny niż autorki, werdykt nie przyjmuje Z3); U9 (N8 - bramki i kod w osobnych PR); recenzja innego dostawcy
 ---
 
 # ADR 0014: Samodzielność i klasy Z1-Z3
