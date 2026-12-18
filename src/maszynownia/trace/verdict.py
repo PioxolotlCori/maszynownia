@@ -2,8 +2,8 @@
 
 The orchestrator writes the file outside the stage session from the reviewer's structured answer (the reviewer only
 reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>.md` accepts the stage only when the
-verdict says PRZYJMUJĘ and its checksums match the files the acceptance covers now. Whether the reviewer's provider
-differs from the author's is checked by U5 later (ADR 0014, N4), not here.
+verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
+reviewer's provider differs from the author's is checked by U5 later (ADR 0014, N4), not here.
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import re
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import change_dir, current_sums
 
-ACCEPTED = "PRZYJMUJĘ"
+ACCEPTED = "PRZYJMUJ\u0118"  # Polish "I accept": the reviewer's decision word in the verdict file
 FIELDS = ("dostawca", "model", "data", "autorka", "decyzja")
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$", re.MULTILINE)
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-f]{64})`? *\|", re.MULTILINE)
