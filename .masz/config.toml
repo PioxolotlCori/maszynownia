@@ -20,11 +20,3 @@ tests = ["tests/**"]
 junit = "required"
 # Test definitions, group 1 = test name as in the JUnit report. Default: pytest functions and JS/TS it()/test().
 # test_def = ['^[ \t]*(?:async[ \t]+)?def[ \t]+(test\w*)[ \t]*\(']
-
-[klasy]
-# K3 triggers (ADR 0007) at which the agent merges a K3 PR without asking after green CI and the K3 review, when
-# every K3 trigger of the change is on this list. Delegable: "bramki" (gate config), "ci", "wdrozenie". A PR that
-# changes this list needs explicit owner consent (D3, ADR 0011). "sekrety", "siec", "uprawnienia", "dane_uzytkownika"
-# and "migracje" are never delegable: L0 rejects them. Other K3 PRs need explicit owner consent (D3, ADR 0011);
-# the agent merges them after recording the consent in the PR.
-agent_scala_k3 = []

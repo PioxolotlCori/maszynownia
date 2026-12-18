@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0011
+status: superseded by ADR-0014
 date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,10 @@ enforced-by: komendy zmiana, plan, buduj, zamknij; zgoda D3 właściciela przy K
 ---
 
 # ADR 0007: Klasy ryzyka zmiany K1-K3
+
+Zastąpiony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): klasy Z1-Z3 zamiast K1-K3,
+specyfikację i plan Z1/Z2 przyjmuje recenzentka innego dostawcy, właściciel tylko Z3; delegacja `agent_scala_k3`
+znika. Treść niżej zostaje jako historia decyzji.
 
 Zmieniony przez [ADR 0011](0011-zgoda-i-scalanie.md) (2026-12-16): scala zawsze agentka. Tam, gdzie niżej PR K3
 „scala człowiek” (K3 bez delegacji i zmiana listy `agent_scala_k3`), obowiązuje teraz jawna zgoda właściciela

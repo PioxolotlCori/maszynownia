@@ -1,74 +1,75 @@
 {
-  "schema": "masz-proces/1",
+  "schema": "masz-proces/2",
   "opis": "Dane procesu maszynowni dla konsumentów (np. strona dokumentacji). Kontrakt: docs/adr/0010-kontrakt-danych-procesu.md. Spójność z komendami, agentkami, ADR i kodem pilnuje tests/test_contract.py.",
   "stages": [
     {
       "id": "zmiana",
       "command": "commands/zmiana.md",
-      "who": ["glowna-sesja", "analityczka", "czlowiek", "orkiestratorka"],
-      "produces": ["proposal.md (klasa ryzyka, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md"],
-      "closes": "akceptacja specyfikacji (D3) przez właściciela w kanale rozmowy, zapisana przez orkiestratorkę poza sesją etapu",
+      "who": ["glowna-sesja", "analityczka", "recenzentka-innego-dostawcy", "czlowiek", "orkiestratorka"],
+      "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z autorką: dostawca i model)"],
+      "closes": "przyjęcie specyfikacji: przy Z2 werdykt recenzentki innego dostawcy (werdykt-spec.md), przy Z3 odpowiedź właściciela (D3); zapis przez orkiestratorkę poza sesją etapu",
       "acceptance": "spec",
-      "adr": ["0004", "0006", "0007", "0012"]
+      "adr": ["0004", "0006", "0012", "0014"]
     },
     {
       "id": "plan",
       "command": "commands/plan.md",
-      "who": ["glowna-sesja", "czlowiek", "orkiestratorka"],
+      "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "czlowiek", "orkiestratorka"],
       "produces": ["design.md (decyzje, pliki, ryzyka, wycofanie)", "tasks.md (zadania z ID scenariuszy)"],
-      "closes": "plan: przy K2 decyzja D2 (default: buduję po terminie), przy K3 akceptacja D3; zapis przez orkiestratorkę poza sesją etapu",
+      "closes": "przyjęcie planu: przy Z2 werdykt recenzentki innego dostawcy (werdykt-plan.md), przy Z3 odpowiedź właściciela (D3); zapis przez orkiestratorkę poza sesją etapu",
       "acceptance": "plan",
-      "adr": ["0006", "0009"]
+      "adr": ["0006", "0009", "0014"]
     },
     {
       "id": "buduj",
       "command": "commands/buduj.md",
       "who": ["glowna-sesja", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci"],
-      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md)"],
+      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md), przy Z3 oraz Z2 z siecią lub danymi osobowymi także bezpieczeństwa"],
       "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), werdykt ZGODNE, brak P1 i P2",
       "acceptance": null,
-      "adr": ["0005", "0008"]
+      "adr": ["0005", "0008", "0014"]
     },
     {
       "id": "zamknij",
       "command": "commands/zamknij.md",
-      "who": ["glowna-sesja", "czlowiek"],
-      "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą zmiany"],
-      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy ryzyka (K3 bez delegacji: po zgodzie człowieka D3 z dowodem w PR)",
+      "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "czlowiek"],
+      "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą Z1-Z3 i podstawą scalenia"],
+      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: po zgodzie właściciela D3 z dowodem w PR)",
       "acceptance": null,
-      "adr": ["0007", "0009", "0011"]
+      "adr": ["0009", "0011", "0014"]
     },
     {
       "id": "opisz",
       "command": "commands/opisz.md",
-      "who": ["glowna-sesja", "inwentaryzatorka", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci", "czlowiek", "orkiestratorka"],
+      "who": ["glowna-sesja", "inwentaryzatorka", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci", "recenzentka-innego-dostawcy", "orkiestratorka"],
       "produces": ["inwentarz zdolności repo (.masz/zdolnosci.toml)", "proposal.md typu stan zastany (luki, pytania, podejrzenia błędów)", "delta tylko ADDED z liniami Status i Pochodzenie", "znaczniki spec: w istniejących testach"],
-      "closes": "akceptacja specyfikacji jako opis stanu zastanego (D3) w kanale rozmowy, zapisana przez orkiestratorkę poza sesją etapu; potem archiwum i PR klasy K1",
+      "closes": "przyjęcie specyfikacji jako opisu stanu zastanego przez recenzentkę innego dostawcy (werdykt-spec.md), zapisane przez orkiestratorkę poza sesją etapu; potem archiwum i PR klasy Z1",
       "acceptance": "spec",
-      "adr": ["0006", "0013"]
+      "adr": ["0006", "0013", "0014"]
     }
   ],
   "roles": [
-    {"id": "czlowiek", "file": null, "does": "odpowiada w kanale rozmowy na pytania D2 i D3: akceptuje specyfikację (i plan K3), daje zgodę (D3) na scalenie PR K3 bez delegacji"},
-    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
+    {"id": "czlowiek", "file": null, "does": "odpowiada w kanale rozmowy na pytania D3: przyjmuje specyfikację i plan zmian Z3, daje zgodę na scalenie PR Z3"},
+    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
+    {"id": "recenzentka-innego-dostawcy", "file": null, "does": "model innego dostawcy niż autorka, osobna sesja tylko do odczytu: werdykt specyfikacji i planu zmian Z1/Z2 (werdykt-spec.md, werdykt-plan.md) i recenzja diffu PR Z1"},
     {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu (MASZ_SESJA_ETAPU), otwiera i zamyka tury agentek; nigdy nie akceptuje"},
     {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi zwraca głównej sesji"},
     {"id": "inwentaryzatorka", "file": "agents/inwentaryzatorka.md", "does": "tylko czyta: inwentarz zdolności repo albo tabela zachowań jednej zdolności z dowodami i etykietą pochodzenia"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
-    {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, przy K3 także bezpieczeństwa"}
+    {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, przy Z3 oraz Z2 z siecią lub danymi osobowymi także bezpieczeństwa"}
   ],
   "acceptances": [
     {
       "id": "spec",
       "covers": ["proposal.md", "specs/**/spec.md"],
-      "command": "masz akceptuj <zmiana> --etap spec --kto <imię> --dowod <wiadomość, cytat, data>",
+      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <werdykt-spec.md albo wiadomość, cytat, data>",
       "adr": "0006"
     },
     {
       "id": "plan",
       "covers": ["design.md", "tasks.md"],
-      "command": "masz akceptuj <zmiana> --etap plan --kto <imię> --dowod <wiadomość, cytat, data>",
+      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <werdykt-plan.md albo wiadomość, cytat, data>",
       "adr": "0006"
     }
   ],
@@ -93,20 +94,13 @@
     {"id": "H3", "label": "hak: brak git commit w otwartej turze", "rules": [], "adr": "0008"}
   ],
   "risk_classes": [
-    {"id": "K1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie", "process": "bez komendy zmiana; zwykły PR", "merge": "agent po zielonym CI"},
-    {"id": "K2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, migracja tylko dodająca", "process": "zmiana, akceptacja spec (D3), plan, plan jako D2 z defaultem „buduję”, buduj, zamknij; weryfikatorka i recenzentka", "merge": "agent po zielonym CI, werdykcie ZGODNE i bez P1"},
-    {"id": "K3", "triggers": "sekrety, sieć, uprawnienia, dane użytkownika, migracje zmieniające dane, CI i wdrożenie, konfiguracja bramek", "process": "jak K2, ale plan to akceptacja D3; recenzja bezpieczeństwa", "merge": "agent po zielonym CI i recenzji K3: z delegacji agent_scala_k3 bez pytania, inaczej po zgodzie człowieka D3 z dowodem w PR (ADR 0011)"}
+    {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR", "merge": "agent po zielonym CI i recenzji diffu przez innego dostawcę bez P1 i P2"},
+    {"id": "Z2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność, nowe połączenie sieciowe, port lub endpoint, nowe dane osobowe, migracja schematu bez zmiany istniejących danych, zmiana CI lub wdrożenia poza produkcją klienta, która niczego nie luzuje", "process": "zmiana, przyjęcie spec przez recenzentkę innego dostawcy, plan, przyjęcie planu tak samo, buduj, zamknij; weryfikatorka i recenzentka, przy sieci i danych osobowych także bezpieczeństwo", "merge": "agent po zielonym CI, werdykcie ZGODNE i bez P1 i P2"},
+    {"id": "Z3", "triggers": "sekrety, migracja danych bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2, ale specyfikację i plan przyjmuje właściciel (D3); recenzja bezpieczeństwa", "merge": "agent po zielonym CI i jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011); migracja danych po próbie na sucho"}
   ],
-  "k3_delegation": {
-    "config": ".masz/config.toml [klasy] agent_scala_k3",
-    "delegable": ["bramki", "ci", "wdrozenie"],
-    "never_delegable": ["sekrety", "siec", "uprawnienia", "dane_uzytkownika", "migracje"],
-    "adr": "0007"
-  },
   "decision_classes": [
-    {"id": "D1", "when": "decyzja odwracalna tanio", "who": "agent sam, melduje", "no_answer": "nie dotyczy"},
-    {"id": "D2", "when": "człowiek powinien zobaczyć, default jest bezpieczny", "who": "człowiek; default i termin przy pytaniu", "no_answer": "po terminie obowiązuje default"},
-    {"id": "D3", "when": "decyzja nieodwracalna albo bramka człowieka", "who": "wyłącznie człowiek, jawną odpowiedzią", "no_answer": "dalej czeka, nigdy domyślna zgoda"}
+    {"id": "D1", "when": "decyzja odwracalna tanio, także dawne pytania z defaultem (założenie zapisane w proposal.md lub design.md)", "who": "agent sam, melduje", "no_answer": "nie dotyczy"},
+    {"id": "D3", "when": "wyzwalacz Z3, sprzeczność bez zapisanej decyzji, zmiana reguł procesu", "who": "wyłącznie człowiek, jawną odpowiedzią", "no_answer": "dalej czeka, nigdy domyślna zgoda"}
   ],
   "adr": [
     {"number": "0001", "file": "docs/adr/0001-uklad-katalogow.md", "title": "Układ katalogów - docs/, openspec/, .masz/", "status": "accepted"},
@@ -114,13 +108,14 @@
     {"number": "0003", "file": "docs/adr/0003-przenosnosc.md", "title": "Przenośność - rdzeń CLI i markdown, plugin jako nakładka", "status": "accepted"},
     {"number": "0004", "file": "docs/adr/0004-format-specyfikacji.md", "title": "Format specyfikacji - OpenSpec z linią `**ID**:` i treścią po polsku", "status": "accepted"},
     {"number": "0005", "file": "docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md", "title": "Identyfikatory scenariuszy i znacznik `spec:` w teście", "status": "accepted"},
-    {"number": "0006", "file": "docs/adr/0006-akceptacja.md", "title": "Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2", "status": "accepted"},
-    {"number": "0007", "file": "docs/adr/0007-klasy-ryzyka.md", "title": "Klasy ryzyka zmiany K1-K3", "status": "amended by ADR-0011"},
+    {"number": "0006", "file": "docs/adr/0006-akceptacja.md", "title": "Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2", "status": "amended by ADR-0014"},
+    {"number": "0007", "file": "docs/adr/0007-klasy-ryzyka.md", "title": "Klasy ryzyka zmiany K1-K3", "status": "superseded by ADR-0014"},
     {"number": "0008", "file": "docs/adr/0008-kontrakt-tury.md", "title": "Kontrakt tury agenta", "status": "accepted"},
-    {"number": "0009", "file": "docs/adr/0009-klasy-decyzji.md", "title": "Klasy decyzji D1-D3", "status": "accepted"},
+    {"number": "0009", "file": "docs/adr/0009-klasy-decyzji.md", "title": "Klasy decyzji D1-D3", "status": "amended by ADR-0014"},
     {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"},
-    {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "accepted"},
+    {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "amended by ADR-0014"},
     {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"},
-    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "accepted"}
+    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "accepted"},
+    {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "accepted"}
   ]
 }

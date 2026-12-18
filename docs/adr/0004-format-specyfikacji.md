@@ -70,7 +70,7 @@ Zasady wynikające z badania:
 - Złe, bo każda delta `MODIFIED` musi kopiować linię ID; bez reguły w `masz check` łatwo ją zgubić.
 - Złe, bo delta zaczyna się od `## ADDED Requirements`, a lint markdown z regułą „pierwszy nagłówek to H1” ją
   odrzuca. Repo z taką regułą wyłącza ją wąsko dla plików delt
-  ([templates/standard.toml-snippet](../../templates/standard.toml-snippet)); to zmiana bramek (K3, ADR 0007),
+  ([templates/standard.toml-snippet](../../templates/standard.toml-snippet)); to poluzowanie bramki (Z3, ADR 0014),
   więc idzie osobnym PR przed pierwszą zmianą, a nie w PR zmiany zachowania.
 
 ### Confirmation

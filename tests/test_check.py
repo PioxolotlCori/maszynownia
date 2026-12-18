@@ -122,23 +122,11 @@ def test_broken_config_fails(repo: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert check(repo, capsys) == (1, [("L0", ".masz/config.toml", "ERROR")])
 
 
-@pytest.mark.parametrize(
-    ("triggers", "code"),
-    [('["bramki"]', 0), ('["bramki", "sekrety"]', 1), ('["migracje"]', 1), ('["anything"]', 1)],
-)
-def test_l0_k3_merge_delegation_rejects_protected_triggers(
-    repo: Path, capsys: pytest.CaptureFixture[str], triggers: str, code: int
-) -> None:
-    """Defect: config lets the agent merge K3 changes touching secrets, network, permissions, user data, migrations."""
-    write_file(repo, ".masz/config.toml", f"[klasy]\nagent_scala_k3 = {triggers}\n")
-    expected = [] if code == 0 else [("L0", ".masz/config.toml", "ERROR")]
-    assert check(repo, capsys) == (code, expected)
-
-
-def test_l0_protected_trigger_message_names_owner_consent(repo: Path) -> None:
-    """Defect: the L0 error tells the agent a human must merge, contradicting ADR 0011 (owner consent, agent merges)."""
-    write_file(repo, ".masz/config.toml", '[klasy]\nagent_scala_k3 = ["sekrety"]\n')
-    with pytest.raises(ConfigError, match=r"needs explicit owner consent \(D3, ADR 0011\)"):
+def test_l0_rejects_removed_merge_delegation(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a leftover [klasy] delegation still reads as if the agent may merge Z3 changes without owner consent."""
+    write_file(repo, ".masz/config.toml", '[klasy]\nagent_scala_k3 = ["bramki"]\n')
+    assert check(repo, capsys) == (1, [("L0", ".masz/config.toml", "ERROR")])
+    with pytest.raises(ConfigError, match=r"removed by ADR 0014.*never delegable"):
         load_config(repo)
 
 

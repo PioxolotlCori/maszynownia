@@ -48,13 +48,14 @@ Wybrana opcja: zmiana z samym `ADDED`, bo używa istniejącej akceptacji, haków
 - Zmiana ma w `proposal.md` linię `**Typ**: stan zastany`, w delcie `## Purpose` i tylko `## ADDED Requirements`.
 - Każde wymaganie ma pod `**ID**:` linie `**Status**: zastane` i `**Pochodzenie**:` z etykietą i ścieżką dowodu.
   Etykiety dowodu: `[z testu]`, `[z kodu]`, `[z dokumentacji]`. Etykiety `[do potwierdzenia]` i `[podejrzenie
-  błędu]` zostają w `proposal.md` jako pytania D2 z defaultem „poza specyfikacją” i nie wchodzą do delty.
+  błędu]` zostają w `proposal.md` jako założenie D1 „poza specyfikacją” (do 2026-12-18: pytanie D2 z tym defaultem) i nie
+  wchodzą do delty.
 - Scenariusz powstaje tylko dla zachowania z przechodzącym testem; zachowanie bez testu trafia na listę luk.
 - Wymaganie opisuje skutek widoczny na granicy systemu (CLI, plik, strona, HTTP), bez nazw funkcji, klas i struktur
   danych, tak żeby ta sama specyfikacja i te same scenariusze sprawdzały nową implementację po przepisaniu.
-- Klasa ryzyka K1 (bez zmiany zachowania), z obowiązkową akceptacją specyfikacji (D3). Akceptacja planu nie dotyczy
-  (zmiana nie ma `design.md` ani `tasks.md`). Doprecyzowuje [ADR 0007](0007-klasy-ryzyka.md): delta zmiany typu
-  „stan zastany” nie jest wyzwalaczem K2.
+- Klasa Z1 (bez zmiany zachowania), z obowiązkowym przyjęciem specyfikacji: od [ADR 0014](0014-samodzielnosc-i-klasy-z.md)
+  przyjmuje ją recenzentka innego dostawcy (`werdykt-spec.md`), wcześniej właściciel (D3). Akceptacja planu nie
+  dotyczy (zmiana nie ma `design.md` ani `tasks.md`). Delta zmiany typu „stan zastany” nie jest wyzwalaczem Z2.
 - Akceptacja znaczy „tak system działa dziś”, nie „tak ma działać”; dowód akceptacji to mówi. `**Status**: zastane`
   znika przy pierwszym `MODIFIED` tego wymagania przez `zmiana`.
 - Tryb domyślny: `zmiana`, która dotyka zachowania zdolności bez specyfikacji, każe najpierw uruchomić `opisz` dla

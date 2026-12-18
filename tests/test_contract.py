@@ -11,7 +11,6 @@ import pytest
 from conftest import commit, requirement, write_file
 
 from maszynownia.cli import main
-from maszynownia.common.config import K3_DELEGABLE, K3_NEVER_DELEGABLE
 from maszynownia.trace import STATUS_SCHEMA
 from maszynownia.trace.acceptance import STAGES
 from maszynownia.trace.status import CHANGE_STAGES
@@ -27,7 +26,7 @@ def ids(items: list[dict[str, Any]], key: str = "id") -> list[str]:
 
 
 def table_codes(adr: str, prefix: str) -> list[str]:
-    """First-column codes (`| K1 |`) of the tables in an ADR."""
+    """First-column codes (`| Z1 |`) of the tables in an ADR."""
     (path,) = (ROOT / "docs/adr").glob(f"{adr}-*.md")
     found = re.findall(rf"^\| ({prefix}\d) \|", path.read_text(encoding="utf-8"), re.MULTILINE)
     return list(dict.fromkeys(found))
@@ -47,16 +46,15 @@ def adr_files() -> list[dict[str, str]]:
 
 def test_process_data_matches_repository() -> None:
     """Defect: proces.json drifts from the commands, agents, ADR and code, so consumers show a process that is gone."""
-    assert PROCESS["schema"] == "masz-proces/1"
+    assert PROCESS["schema"] == "masz-proces/2"
     assert sorted(ids(PROCESS["stages"])) == sorted(p.stem for p in (ROOT / "commands").glob("*.md"))
     assert all(stage["command"] == f"commands/{stage['id']}.md" for stage in PROCESS["stages"])
     agents = sorted(role["file"] for role in PROCESS["roles"] if role["file"])
     assert agents == sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "agents").glob("*.md"))
     assert ids(PROCESS["acceptances"]) == list(STAGES)
     assert ids(PROCESS["change_stages"]) == list(CHANGE_STAGES)
-    assert PROCESS["k3_delegation"]["delegable"] == list(K3_DELEGABLE)
-    assert PROCESS["k3_delegation"]["never_delegable"] == list(K3_NEVER_DELEGABLE)
-    assert ids(PROCESS["risk_classes"]) == table_codes("0007", "K")
+    assert "k3_delegation" not in PROCESS
+    assert ids(PROCESS["risk_classes"]) == table_codes("0014", "Z")
     assert ids(PROCESS["decision_classes"]) == table_codes("0009", "D")
     (masz_check,) = (gate for gate in PROCESS["gates"] if gate["id"] == "masz-check")
     assert masz_check["rules"] == table_codes("0002", "[LU]")
@@ -68,7 +66,6 @@ def test_process_references_resolve() -> None:
     known = set(ids(PROCESS["adr"], "number"))
     refs = [ref for stage in PROCESS["stages"] for ref in stage["adr"]]
     refs += [item["adr"] for key in ("acceptances", "evidence_chain", "gates") for item in PROCESS[key] if item["adr"]]
-    refs.append(PROCESS["k3_delegation"]["adr"])
     assert set(refs) <= known
     roles = set(ids(PROCESS["roles"]))
     assert {who for stage in PROCESS["stages"] for who in stage["who"]} <= roles

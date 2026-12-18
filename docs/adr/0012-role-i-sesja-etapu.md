@@ -53,11 +53,11 @@ Wybrana opcja: analityczka w `zmiana`, plugin z kopii przypiętej, mapowanie ró
 
 | Rola docelowej architektury | Odpowiednik w maszynowni | Uwagi |
 | --- | --- | --- |
-| mózg (orkiestracja, rozmowa z właścicielem) | orkiestratorka | klasa zmiany, pytania D2/D3, zapis akceptacji z dowodem, scalenie (ADR 0006, 0011) |
+| mózg (orkiestracja, rozmowa z właścicielem) | orkiestratorka | klasa zmiany, recenzentka innego dostawcy, pytania D3, zapis akceptacji z dowodem, scalenie (ADR 0006, 0011, 0014) |
 | PM | uruchamiacz etapu + główna sesja etapu | uruchamiacz startuje sesję z pluginem i `MASZ_SESJA_ETAPU`, wznawia od punktu kontrolnego; główna sesja prowadzi komendę i tury |
 | analityk | `analityczka` | `zmiana`: propozycja i delta |
 | programista | `wykonawczyni` | `buduj`: jedno zadanie w turze |
-| (kontrola jakości, brak osobnej roli) | `weryfikatorka-zgodnosci`, `recenzentka-jakosci` | `buduj`: werdykt po zadaniu, przegląd całego diffu, przy K3 bezpieczeństwo |
+| (kontrola jakości, brak osobnej roli) | `weryfikatorka-zgodnosci`, `recenzentka-jakosci` | `buduj`: werdykt po zadaniu, przegląd całego diffu, przy Z3 oraz Z2 z siecią lub danymi osobowymi bezpieczeństwo |
 | pisarz | brak agentki | ADR i `docs/` pisze główna sesja w `zamknij`; osobna agentka dopiero, gdy pokaże się realna potrzeba |
 
 Pytania do przeglądu: czy PM to proces uruchamiający (bez modelu) czy sesja z modelem; czy pisarz ma przejąć

@@ -12,11 +12,12 @@ zamknięciu.
 | [0003](0003-przenosnosc.md) | Przenośność - rdzeń CLI i markdown, plugin jako nakładka | accepted |
 | [0004](0004-format-specyfikacji.md) | Format specyfikacji - OpenSpec z linią `**ID**:` i treścią po polsku | accepted |
 | [0005](0005-identyfikatory-i-znacznik-w-tescie.md) | Identyfikatory scenariuszy i znacznik `spec:` w teście | accepted |
-| [0006](0006-akceptacja.md) | Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2 | accepted |
-| [0007](0007-klasy-ryzyka.md) | Klasy ryzyka zmiany K1-K3 | amended by ADR-0011 |
+| [0006](0006-akceptacja.md) | Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2 | amended by ADR-0014 |
+| [0007](0007-klasy-ryzyka.md) | Klasy ryzyka zmiany K1-K3 | superseded by ADR-0014 |
 | [0008](0008-kontrakt-tury.md) | Kontrakt tury agenta - zlecenie, zakres, commit przez `masz tura` | accepted |
-| [0009](0009-klasy-decyzji.md) | Klasy decyzji D1-D3 | accepted |
+| [0009](0009-klasy-decyzji.md) | Klasy decyzji D1-D3 | amended by ADR-0014 |
 | [0010](0010-kontrakt-danych-procesu.md) | Kontrakt danych procesu dla konsumentów | accepted |
-| [0011](0011-zgoda-i-scalanie.md) | Zgoda człowieka oddzielona od scalenia | accepted |
+| [0011](0011-zgoda-i-scalanie.md) | Zgoda człowieka oddzielona od scalenia | amended by ADR-0014 |
 | [0012](0012-role-i-sesja-etapu.md) | Role agentek, analityczka i sesja etapu | accepted |
 | [0013](0013-opis-stanu-zastanego.md) | Opis stanu zastanego - specyfikacja istniejących zdolności | accepted |
+| [0014](0014-samodzielnosc-i-klasy-z.md) | Samodzielność i klasy Z1-Z3 | accepted |
