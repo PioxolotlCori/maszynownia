@@ -19,6 +19,7 @@ SUMS_SECTION = "Sumy"
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
 _SECTION = re.compile(r"^## +(.+?) *$")
+_FENCE = re.compile(r"^[ \t]*(```|~~~)")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -27,8 +28,8 @@ def verdict_file(stage: str) -> str:
 
 
 def is_verdict(name: str) -> bool:
-    """A verdict file of a change (name relative to the change directory)."""
-    return name in (verdict_file("spec"), verdict_file("plan"))
+    """A verdict file of a change (name relative to the change directory), in any letter case."""
+    return name.lower() in (verdict_file("spec"), verdict_file("plan"))
 
 
 def names_verdict(dowod: str) -> bool:
@@ -37,13 +38,23 @@ def names_verdict(dowod: str) -> bool:
 
 
 def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    """Lines before the first `## ` heading (the header) and the lines of each `## ` section."""
+    """Lines before the first `## ` heading (the header) and the lines of each `## ` section; fenced code is skipped.
+
+    A section heading that appears twice raises AcceptanceError: a second `## Sumy` must not add or replace rows.
+    """
     header: list[str] = []
     sections: dict[str, list[str]] = {}
     current = header
+    in_fence = False
     for line in text.splitlines():
-        if heading := _SECTION.match(line):
-            current = sections.setdefault(heading[1], [])
+        if _FENCE.match(line):
+            in_fence = not in_fence
+        elif in_fence:
+            continue
+        elif heading := _SECTION.match(line):
+            if heading[1] in sections:
+                raise AcceptanceError(f"duplicate section {heading[1]!r}")
+            current = sections[heading[1]] = []
         else:
             current.append(line)
     return header, sections
@@ -99,15 +110,15 @@ def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[st
     expected = verdict_file(stage)
     if dowod.strip() != expected:
         return [f"must name {expected} for --etap {stage}"]
-    path = repo.root / (change_dir(change) + expected)
-    if not path.is_file():
-        return [f"{change_dir(change)}{expected} does not exist"]
+    path = change_dir(change) + expected
+    if path not in repo.files:  # exact name, not git-ignored (like akceptacja.yaml)
+        return [f"{path} does not exist (exact name, not ignored by git)"]
     try:
-        text = path.read_text(encoding="utf-8")
+        text = (repo.root / path).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
         raise AcceptanceError(f"{expected} cannot be read as UTF-8: {exc}") from exc
-    header, sections = _sections(text)
     try:
+        header, sections = _sections(text)
         problems = _field_problems(_fields(header))
         problems += _sum_problems(_sums(sections.get(SUMS_SECTION, [])), current_sums(repo, change, stage))
     except AcceptanceError as exc:

@@ -9,6 +9,8 @@ import json
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from maszynownia.common import matches
+
 TURN_PATH = ".masz/tmp/tura.json"
 
 # Agent role -> may it change files. Names match the plugin's agents/*.md.
@@ -36,6 +38,11 @@ ANALYST_PROTECTED = (
     "openspec/changes/**/werdykt-*.md",
     "openspec/changes/archive/**",
 )
+
+
+def is_protected(path: str, role: str) -> bool:
+    """`path` is outside every turn of `role`; letter case is ignored (case-insensitive file systems)."""
+    return matches(path.lower(), protected(role))
 
 
 def protected(role: str) -> tuple[str, ...]:

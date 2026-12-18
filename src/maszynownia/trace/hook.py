@@ -26,12 +26,18 @@ from maszynownia.trace.verdict import is_verdict
 _SELF_ACCEPT = re.compile(r"\bmasz(?:ynownia)?\b[^\n]*\bakceptuj\b")
 # Best effort: a shell command that names akceptacja.yaml or a verdict file and could write it (redirect or a writing
 # program).
-_SHELL_WRITE = re.compile(r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b")
+# git commands that write the working tree count too (checkout, restore, apply, am, cherry-pick, stash, reset ...).
+_SHELL_WRITE = re.compile(
+    r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b"
+    r"|\bgit\b[^\n;&|]*\b(?:checkout|restore|apply|am|cherry-pick|stash|reset|revert|merge|rebase|pull|switch)\b"
+)
+_ACCEPTANCE_NAME = re.compile(re.escape(ACCEPTANCE), re.IGNORECASE)
 # Clearing the stage session marker that makes `masz akceptuj` refuse (unset, env -u, empty assignment).
 _STAGE_ENV_CLEAR = re.compile(
     rf"\bunset\b[^\n;&|]*\b{STAGE_SESSION_ENV}\b|-u\s*{STAGE_SESSION_ENV}\b|\b{STAGE_SESSION_ENV}=(?:\s|$|[;&|]|''|\"\")"
 )
-_VERDICT_NAME = re.compile(r"werdykt-(?:spec|plan)\.md")
+# Any `werdykt-` name in any case: covers globs (`werdykt-*.md`) and case variants, not `werdykty.md`.
+_VERDICT_NAME = re.compile(r"werdykt-", re.IGNORECASE)
 WRITE_TOOLS = ("Edit", "MultiEdit", "Write", "NotebookEdit")
 _RECORDED_OUTSIDE = (
     "the orchestrator records acceptances outside the stage session, from an other-provider verdict (Z1/Z2) or the "
@@ -47,7 +53,7 @@ def _h1(command: str) -> str | None:
         )
     if _STAGE_ENV_CLEAR.search(command):
         return f"H1: {STAGE_SESSION_ENV} marks this stage session; clearing it is refused."
-    if ACCEPTANCE in command and _SHELL_WRITE.search(command):
+    if _ACCEPTANCE_NAME.search(command) and _SHELL_WRITE.search(command):
         return f"H1: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}. Read it with cat."
     if stage_session() is not None and _VERDICT_NAME.search(command) and _SHELL_WRITE.search(command):
         return "H1: a verdict file is written by the orchestrator from the reviewer's answer, never in a stage session."
@@ -106,7 +112,7 @@ def _target(tool_input: dict[str, object], cwd: str) -> tuple[Path, str, str] | 
 
 def _written_elsewhere(name: str) -> str | None:
     """Files of a change that no agent edits: the acceptance file always, a verdict inside a stage session."""
-    if name == ACCEPTANCE:
+    if name.lower() == ACCEPTANCE:
         return f"H2: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}."
     if is_verdict(name) and stage_session() is not None:
         return f"H2: {name} is written by the orchestrator from the reviewer's answer, never in a stage session."
