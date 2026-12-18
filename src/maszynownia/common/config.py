@@ -54,20 +54,27 @@ DEFAULT_GATES = (
     ".woodpecker/**",
     ".github/workflows/**",
     ".gitlab-ci.yml",
-    "clippy.toml",
-    ".clippy.toml",
-    "deny.toml",
-    "rustfmt.toml",
-    ".rustfmt.toml",
-    "ruff.toml",
-    ".ruff.toml",
-    "mypy.ini",
-    ".markdownlint*",
-    ".gitleaks.toml",
-    ".gitleaksignore",
-    "security-ignore.toml",
-    "standard.toml",
-    "standard-baseline.json",
+    "**/clippy.toml",
+    "**/.clippy.toml",
+    "**/deny.toml",
+    "**/rustfmt.toml",
+    "**/.rustfmt.toml",
+    "**/.cargo/config.toml",
+    "**/.cargo/config",
+    "**/.config/nextest.toml",
+    "**/ruff*.toml",
+    "**/.ruff*.toml",
+    "**/mypy.ini",
+    "**/.mypy.ini",
+    "**/eslint.config.*",
+    "**/eslint.standard.*",
+    "**/.eslintrc*",
+    "**/.markdownlint*",
+    "**/.gitleaks.toml",
+    "**/.gitleaksignore",
+    "**/security-ignore.toml",
+    "**/standard.toml",
+    "**/standard-baseline.json",
     ".masz/**",
     "**/tests/docs.rs",
     "hooks/**",
@@ -207,8 +214,17 @@ def load_config(root: Path) -> Config:
     if not path.is_file():
         return Config()
     try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(str(exc)) from exc
+    return parse_config(text)
+
+
+def parse_config(text: str) -> Config:
+    """The config from the text of `.masz/config.toml` (ConfigError when broken)."""
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
         raise ConfigError(str(exc)) from exc
     removed = sorted(set(raw) & set(_REMOVED))
     if removed:

@@ -34,7 +34,7 @@ def is_verdict(name: str) -> bool:
 
 def names_verdict(dowod: str) -> bool:
     """The evidence points at a verdict file instead of the owner's message."""
-    return dowod.strip().startswith("werdykt-")
+    return dowod.strip().lower().startswith("werdykt-")  # any letter case, like is_verdict
 
 
 def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:

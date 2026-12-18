@@ -19,7 +19,9 @@ from maszynownia.trace.found import find_markers
 from maszynownia.trace.gates import task_progress
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker
+from maszynownia.trace.provenance import verdict_entry_problems
 from maszynownia.trace.specs import Scenario, SpecDoc, load_specs
+from maszynownia.trace.verdict import names_verdict
 
 _H1 = re.compile(r"^# +(.+)$", re.MULTILINE)
 
@@ -151,6 +153,8 @@ def _change(repo: Repo, change: str, deltas: list[ScenarioState]) -> ChangeState
         return state
     for name, entry in entries.items():
         problems = drift(entry.sha256, current_sums(repo, change, name))
+        if names_verdict(entry.dowod):  # the same verdict checks as U5 (N4)
+            problems += verdict_entry_problems(repo, change, name, entry.dowod)
         state.acceptances[name] = AcceptanceState(entry.kto, entry.kiedy, entry.dowod, not problems, problems)
     if "plan" in entries:
         state.stage = "plan_accepted"

@@ -3,16 +3,33 @@
 A gate is a rule that checks the agent (CI pipeline, lint and dependency policy, `.masz/`, hooks, debt files).
 Loosening a gate is class Z3, so a gate change must be reviewable on its own: mixed with code, a loosened lint can
 hide the code it lets through. Cargo.toml and pyproject.toml hold dependencies and lint settings together; they count
-as gate files only when their lint tables change, and as code only when the rest changes.
+as gate files only when their lint tables change, and as code only when the rest changes. The code and gate globs are
+those of the current config and of the config where the branch forked, so a PR cannot narrow them for itself; the
+target of a symlinked gate file is a gate too.
 """
 
 from __future__ import annotations
 
+import posixpath
 import tomllib
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
-from maszynownia.common import Finding, GatesConfig, GitError, Repo, RuleResult, Status, TraceConfig, git, matches
+from maszynownia.common import (
+    CONFIG_PATH,
+    ConfigError,
+    Finding,
+    GatesConfig,
+    GitError,
+    Repo,
+    RuleResult,
+    Status,
+    TraceConfig,
+    git,
+    matches,
+    parse_config,
+)
 
 TITLE = "gate files and code change in separate PRs"
 LINT_TABLES: dict[str, tuple[tuple[str, ...], ...]] = {
@@ -20,6 +37,7 @@ LINT_TABLES: dict[str, tuple[tuple[str, ...], ...]] = {
     "pyproject.toml": (("tool", "ruff"), ("tool", "mypy")),
 }
 _UNREADABLE = object()
+_SYMLINK = "120000"
 _SHOWN = 3  # code paths named in the message
 
 
@@ -31,20 +49,26 @@ def _table(doc: object, keys: tuple[str, ...]) -> object:
     return doc
 
 
+def _drop(doc: dict[str, object], keys: tuple[str, ...]) -> dict[str, object]:
+    """A copy of `doc` without the nested table `keys`; parent tables left empty by that are dropped too."""
+    copy = dict(doc)
+    child = copy.get(keys[0])
+    if len(keys) == 1:
+        copy.pop(keys[0], None)
+    elif isinstance(child, dict):
+        rest = _drop(child, keys[1:])
+        if rest:
+            copy[keys[0]] = rest
+        else:
+            copy.pop(keys[0])
+    return copy
+
+
 def _without(doc: dict[str, object], tables: Iterable[tuple[str, ...]]) -> dict[str, object]:
     """A copy of the parsed TOML without the given (nested) tables."""
-    copy: dict[str, object] = dict(doc)
     for keys in tables:
-        parent: dict[str, object] = copy
-        for key in keys[:-1]:
-            child = parent.get(key)
-            if not isinstance(child, dict):
-                break
-            parent[key] = child = dict(child)
-            parent = child
-        else:
-            parent.pop(keys[-1], None)
-    return copy
+        doc = _drop(doc, keys)
+    return doc
 
 
 def _parse(text: str | None) -> object:
@@ -65,26 +89,71 @@ def _split_change(old: str | None, new: str | None, tables: tuple[tuple[str, ...
     return lints, _without(before, tables) != _without(after, tables)
 
 
-def _current(repo: Repo, path: str) -> str | None:
-    return repo.read(path) if (repo.root / path).is_file() else None
+@dataclass(frozen=True)
+class Globs:
+    """What counts as code and as a gate: both configs' globs and the targets of symlinked gate files."""
+
+    code: tuple[str, ...]
+    gates: tuple[str, ...]
+    linked: frozenset[str] = frozenset()
+
+    def gate(self, path: str) -> bool:
+        return matches(path, self.gates) or any(path == t or path.startswith(t + "/") for t in self.linked)
 
 
-def classify(
-    repo: Repo, changed: Iterable[str], base: str, trace: TraceConfig, gates: GatesConfig
-) -> tuple[list[str], list[str]]:
+def _symlinks(repo: Repo, fork: str) -> dict[str, str]:
+    """Symlinks in the index and in the fork commit: link path -> target relative to the repo root."""
+    links: dict[str, str] = {}
+    index = [(e, 1) for e in git(repo.root, "ls-files", "-s", "-z").split("\0") if e]  # mode sha stage\tpath
+    tree = [(e, 2) for e in git(repo.root, "ls-tree", "-r", "-z", fork).split("\0") if e]  # mode type sha\tpath
+    for entry, sha_column in index + tree:
+        meta, _, path = entry.partition("\t")
+        fields = meta.split()
+        if fields and fields[0] == _SYMLINK:
+            sha = fields[sha_column]
+            target = git(repo.root, "cat-file", "-p", sha).strip()
+            links[path] = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+    return links
+
+
+def _fork_config(repo: Repo, fork: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(code globs, gate globs) of the config where the branch forked; nothing when it has none or it is broken."""
+    text = repo.read_at(fork, CONFIG_PATH)
+    if text is None:
+        return (), ()
+    try:
+        config = parse_config(text)
+    except ConfigError:
+        return (), ()
+    return config.trace.code, config.gates.paths
+
+
+def globs(repo: Repo, fork: str, trace: TraceConfig, gates: GatesConfig) -> Globs:
+    code, gate = _fork_config(repo, fork)
+    found = Globs(trace.code + code, gates.paths + gate)
+    linked = {t for link, t in _symlinks(repo, fork).items() if found.gate(link) and not t.startswith("..")}
+    return Globs(found.code, found.gates, frozenset(linked))
+
+
+def _manifest_change(repo: Repo, fork: str, path: str, tables: tuple[tuple[str, ...], ...]) -> tuple[bool, bool]:
+    if (repo.root / path).is_symlink():  # a linked manifest is not parsed through the link: count it as both
+        return True, True
+    current = repo.read(path) if (repo.root / path).is_file() else None
+    return _split_change(repo.read_at(fork, path), current, tables)
+
+
+def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str]]:
     """(gate files, code files) among the changed paths; a manifest can be both (lint tables and dependencies)."""
     gate, code = [], []
     for path in sorted(changed):
         tables = LINT_TABLES.get(PurePosixPath(path).name)
-        if matches(path, gates.paths):
+        if rules.gate(path):
             gate.append(path)
             continue
-        lints, rest = (
-            (False, True) if tables is None else _split_change(repo.read_at(base, path), _current(repo, path), tables)
-        )
+        lints, rest = (False, True) if tables is None else _manifest_change(repo, fork, path, tables)
         if lints:
             gate.append(path)
-        if rest and matches(path, trace.code):
+        if rest and matches(path, rules.code):
             code.append(path)
     return gate, code
 
@@ -95,7 +164,7 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
     try:
         changed = repo.changed_since(revision)
         fork = git(repo.root, "merge-base", revision, "HEAD").strip()  # manifests compared where the branch forked
-        gate, code = classify(repo, changed, fork, trace, gates)
+        gate, code = classify(repo, changed, fork, globs(repo, fork, trace, gates))
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])

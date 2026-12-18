@@ -9,6 +9,8 @@
 | N3 | (agent hook) | H1 | test_acceptance.py::test_h1_agent_cannot_accept |
 | N4 | author's provider accepts | akceptuj | test_negative.py::test_n4_same_provider_verdict_is_refused |
 | N4 | verdict rechecked in CI | U5 | test_negative.py::test_n4_u5_rechecks_the_verdict_provenance |
+| N4 | verdict changed after acceptance | U5 | test_provenance.py::test_u5_rechecks_decision_sums_stage_and_presence |
+| N4 | provider alias, gateway, family | akceptuj | test_provenance.py::test_provider_aliases_and_model_family |
 | N5 | file outside the turn | tura | test_turn.py::test_file_outside_scope_rejects_the_turn |
 | N6 | scenario without a test | U2 | test_trace.py::test_u2_scenario_without_test |
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |
@@ -17,6 +19,7 @@
 | N8 | manifest lint table with code | U9 | test_negative.py::test_n8_manifest_lint_table_counts_as_gate |
 | N8 | `[gates] paths` with code | U9 | test_negative.py::test_n8_configured_gate_paths_extend_the_defaults |
 | N9 | loosened lint with code | U9 | test_negative.py::test_n9_loosened_lint_with_code_is_caught |
+| N9 | code globs narrowed | U9 | test_separation.py::test_u9_narrowing_code_in_the_same_diff_does_not_hide_code |
 | N10 | the debt grows | U0 | test_acceptance.py::test_u0_baseline_hides_debt_but_cannot_grow |
 
 N7 (a test without an assertion) is checked by the service template (`tests/docs.rs`), not by `masz`. N9's judgement
@@ -27,36 +30,14 @@ N11 (a behaviour change smuggled in as Z1) has no mechanical check.
 from __future__ import annotations
 
 import ast
-import json
 import re
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, requirement, write_file
+from conftest import commit, git, write_file
+from process import CHANGE, accept_on_verdict, make_change, messages, verdict
 
-from maszynownia.cli import main
-from maszynownia.trace.acceptance import checksum
-from maszynownia.trace.verdict import ACCEPTED
-
-CHANGE = "openspec/changes/logout/"
-DELTA = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
 _ROW = re.compile(r"^\| N\d+ \|.*\| (test_\w+\.py)::(test_\w+) \|$", re.MULTILINE)
-
-
-def run(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:
-    code = main([*args, "--root", str(root)])
-    out = capsys.readouterr()
-    return code, out.out + out.err
-
-
-def messages(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> dict[str, list[str]]:
-    """Rule code -> `path: message` of its findings."""
-    _, out = run(root, capsys, "check", "--json", *args)
-    found: dict[str, list[str]] = {}
-    for rule in json.loads(out)["rules"]:
-        for finding in rule["findings"]:
-            found.setdefault(rule["code"], []).append(f"{finding['path']}: {finding['message']}")
-    return found
 
 
 def manifest(deps: str, lint: str) -> str:
@@ -66,26 +47,7 @@ def manifest(deps: str, lint: str) -> str:
 @pytest.fixture
 def change(repo: Path) -> Path:
     """A Z2 change by an `author` provider, committed, nothing accepted yet."""
-    write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z2\n")
-    write_file(repo, CHANGE + "stan.md", "# Stan\n\nAutorka: `author/model-1`\n")
-    write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
-    write_file(repo, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n")
-    commit(repo)
-    return repo
-
-
-def verdict(root: Path, reviewer: str = "other", author: str = "author/model-1") -> None:
-    names = ("proposal.md", "specs/auth/spec.md")
-    rows = "".join(f"| {n} | {checksum(n, (root / CHANGE / n).read_text(encoding='utf-8'))} |\n" for n in names)
-    fields = f"- dostawca: {reviewer}\n- model: m-1\n- data: 2026-12-19\n- autorka: {author}\n- decyzja: {ACCEPTED}\n"
-    write_file(
-        root, CHANGE + "werdykt-spec.md", f"# W\n\n{fields}\n## Sumy\n\n| Plik | sha256 |\n| --- | --- |\n{rows}"
-    )
-
-
-def accept_on_verdict(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
-    return run(root, capsys, "akceptuj", "logout", "--etap", "spec", "--kto", "other/m-1", "--dowod", "werdykt-spec.md")
+    return make_change(repo)
 
 
 def test_negative_table_points_at_existing_tests() -> None:
