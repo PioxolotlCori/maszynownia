@@ -11,11 +11,11 @@ from maszynownia.trace.baseline import BASELINE_PATH, apply_baseline, render_bas
 from maszynownia.trace.contract import STATUS_SCHEMA, status_payload
 from maszynownia.trace.coverage import check_markers_known, check_results, check_scenarios_tested
 from maszynownia.trace.described import check_description
+from maszynownia.trace.found import find_markers
 from maszynownia.trace.gates import check_acceptance, check_tasks
 from maszynownia.trace.hook import pre_tool_use
 from maszynownia.trace.ids import check_ids
 from maszynownia.trace.junit import Case, JunitError, read_junit
-from maszynownia.trace.markers import find_markers
 from maszynownia.trace.origin import check_origin
 from maszynownia.trace.specs import load_specs
 from maszynownia.trace.status import render_status, status

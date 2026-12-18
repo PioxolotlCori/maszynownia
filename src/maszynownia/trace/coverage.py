@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 from maszynownia.common import Finding, RuleResult, Status
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker
-from maszynownia.trace.rust import ambiguous, is_rust, rust_cases
+from maszynownia.trace.rust import duplicated_ids, rust_cases, rust_problem
 from maszynownia.trace.specs import SCENARIO_ID, SpecDoc, known_scenarios
 
 
@@ -43,23 +43,40 @@ def check_markers_known(docs: list[SpecDoc], markers: list[Marker]) -> RuleResul
 
 
 def cases_for(marker: Marker, cases: list[Case]) -> list[Case]:
-    """JUnit cases of a marked test: the ID in the case name, or the test name in the same file/module.
-
-    Rust files match nextest names (module path + test, binary in `classname`), the rest pytest-like names.
-    """
+    """JUnit cases of a marked test: Rust exactly (binary and full name), else the ID in the case name or the
+    test name in the same file/module."""
+    if marker.rust is not None:
+        return rust_cases(marker.rust, cases)
     stem = PurePosixPath(marker.path).stem
     in_name = re.compile(rf"(?<![\w.-]){re.escape(marker.sid)}(?!\w|\.\d)")
     found = [case for case in cases if in_name.search(case.name)]
     if marker.test is None:
         return found
-    if is_rust(marker.path):
-        return found + [case for case in rust_cases(marker.path, marker.test, cases) if case not in found]
     same_test = [case for case in cases if case not in found and marker.test in (case.base_name, case.name)]
     return found + [case for case in same_test if case.file == marker.path or stem in case.classname.split(".")]
 
 
+def blocked(marker: Marker, duplicated: set[tuple[str, str]]) -> str | None:
+    """Why a marked test cannot pass whatever the report says (Rust: no package, ignored, ambiguous), or None."""
+    return rust_problem(marker.rust, duplicated) if marker.rust is not None else None
+
+
+def _finding(marker: Marker, cases: list[Case], duplicated: set[tuple[str, str]]) -> Finding | None:
+    test = marker.test or f"line {marker.line}"
+    problem = blocked(marker, duplicated)
+    if problem is not None:
+        return Finding("U4", marker.path, f"test {test} (spec: {marker.sid}) {problem}")
+    matched = cases_for(marker, cases)
+    if not matched:
+        return Finding("U4", marker.path, f"test {test} (spec: {marker.sid}) is not in the JUnit report")
+    bad = sorted({case.outcome.value for case in matched if case.outcome is not Outcome.PASSED})
+    if bad:
+        return Finding("U4", marker.path, f"test {test} (spec: {marker.sid}) did not pass: {', '.join(bad)}")
+    return None
+
+
 def check_results(markers: list[Marker], cases: list[Case] | None, unmeasured: str | None) -> RuleResult:
-    """U4: each marked test is in the JUnit report and passed (not skipped, failed or missing)."""
+    """U4: each marked test is in the JUnit report and passed (not skipped, failed, missing, ignored, ambiguous)."""
     title = "marked tests passed in JUnit"
     if not markers:
         return RuleResult("U4", title)
@@ -67,23 +84,6 @@ def check_results(markers: list[Marker], cases: list[Case] | None, unmeasured: s
         if unmeasured is None:
             return RuleResult("U4", title + " (not measured: [trace] junit = optional)")
         return RuleResult("U4", title, [Finding("U4", "--junit", unmeasured, Status.UNMEASURED)])
-    findings = []
-    for marker in markers:
-        test = marker.test or f"line {marker.line}"
-        matched = cases_for(marker, cases)
-        if not matched:
-            message = f"test {test} (spec: {marker.sid}) is not in the JUnit report"
-            findings.append(Finding("U4", marker.path, message))
-            continue
-        several = ambiguous(matched) if is_rust(marker.path) else []
-        bad = sorted({case.outcome.value for case in matched if case.outcome is not Outcome.PASSED})
-        if several:
-            message = (
-                f"test {test} (spec: {marker.sid}) is ambiguous: one name, several tests ({'; '.join(several)}); "
-                "rename the test or move the marker"
-            )
-            findings.append(Finding("U4", marker.path, message))
-        elif bad:
-            message = f"test {test} (spec: {marker.sid}) did not pass: {', '.join(bad)}"
-            findings.append(Finding("U4", marker.path, message))
-    return RuleResult("U4", title, findings)
+    duplicated = duplicated_ids(markers)
+    found = [_finding(marker, cases, duplicated) for marker in markers]
+    return RuleResult("U4", title, [finding for finding in found if finding is not None])

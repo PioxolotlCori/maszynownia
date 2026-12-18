@@ -1,4 +1,4 @@
-"""Rust language pack: nextest JUnit names matched to marked tests (U4), the pack's test definition, default branch."""
+"""Rust language pack: nextest JUnit cases matched exactly to marked tests (U4), static #[ignore], pack globs."""
 
 from __future__ import annotations
 
@@ -10,113 +10,211 @@ import pytest
 from conftest import MARK, commit, git, requirement, spec, write_file
 
 from maszynownia.cli import main
-from maszynownia.trace.markers import markers_in
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = tomllib.loads((ROOT / "packs/rust/pack.toml").read_text(encoding="utf-8"))
 
-# A real cargo-nextest 0.9 report (profile ci) of a crate with a library, src/main.rs, src/bin/tool.rs and
-# tests/api.rs, trimmed to the attributes masz reads. `ignored_one` (#[ignore]) is not in the report at all.
+# A real cargo-nextest 0.9 report (profile ci, `--workspace`) of the workspace written by `workspace()` below,
+# trimmed to the attributes masz reads. Ignored tests (alpha config::tests::skipped, api v2::ok) are not in it.
 NEXTEST = """<?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="nextest-run" tests="7" failures="1">
-  <testsuite name="demo-crate::api" tests="2">
-    <testcase name="api_adds" classname="demo-crate::api"/>
-    <testcase name="nested::deep" classname="demo-crate::api"/>
+<testsuites name="nextest-run" tests="12" failures="1">
+  <testsuite name="alpha-pkg::web"><testcase name="shared" classname="alpha-pkg::web"/></testsuite>
+  <testsuite name="beta">
+    <testcase name="config::tests::shared" classname="beta"/>
+    <testcase name="config::tests::skipped" classname="beta"/>
   </testsuite>
-  <testsuite name="demo-crate" tests="3" failures="1">
-    <testcase name="config::tests::default_port" classname="demo-crate"/>
-    <testcase name="config::tests::failing_one" classname="demo-crate">
-      <failure message="panicked at src/config/tests.rs:7:20" type="test failure with exit code 101"/>
-    </testcase>
-    <testcase name="tests::adds" classname="demo-crate"/>
+  <testsuite name="alpha-pkg::bin/tool"><testcase name="tests::shared" classname="alpha-pkg::bin/tool"/></testsuite>
+  <testsuite name="alpha-pkg">
+    <testcase name="config::tests::failing" classname="alpha-pkg"><failure message="f"/></testcase>
+    <testcase name="config::tests::shared" classname="alpha-pkg"/>
+    <testcase name="config::tests::deeper::shared" classname="alpha-pkg"/>
+    <testcase name="tests::shared" classname="alpha-pkg"/>
   </testsuite>
-  <testsuite name="demo-crate::bin/demo-crate" tests="1">
-    <testcase name="tests::main_runs" classname="demo-crate::bin/demo-crate"/>
+  <testsuite name="alpha-pkg::api">
+    <testcase name="v1::ok" classname="alpha-pkg::api"/>
+    <testcase name="shared" classname="alpha-pkg::api"/>
   </testsuite>
+  <testsuite name="alpha-pkg::bin/alpha-pkg">
+    <testcase name="tests::shared" classname="alpha-pkg::bin/alpha-pkg"/>
+  </testsuite>
+  <testsuite name="alpha-pkg::bin/multi"><testcase name="tests::shared" classname="alpha-pkg::bin/multi"/></testsuite>
 </testsuites>
 """
 
-SCENARIOS = [f"DEMO-001.{n} case {n}" for n in range(1, 8)]
+PACKAGE = '[package]\nname = "{}"\nversion = "0.1.0"\nedition = "2021"\n'
+IN_MOD = "fn main() {{}}\n#[cfg(test)]\nmod tests {{\n{}}}\n"
 
 
-def rust_test(name: str, sid: str, attribute: str = "#[test]") -> str:
-    return f"{attribute}\nfn {name}() {{\n    // Defect: x. {MARK} {sid}\n    assert!(true);\n}}\n"
+def rust_fn(name: str, sid: str = "", attrs: str = "#[test]\n") -> str:
+    marker = f"    // {MARK} {sid}\n" if sid else ""
+    return f"{attrs}fn {name}() {{\n{marker}}}\n"
 
 
-def check(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> list[tuple[str, str, str]]:
-    main(["check", "--json", "--root", str(root), *args])
-    payload = json.loads(capsys.readouterr().out)
-    return [(rule["code"], f["path"], f["message"]) for rule in payload["rules"] for f in rule["findings"]]
+def workspace(repo: Path, **override: str) -> None:
+    """The workspace nextest ran on: package alpha-pkg (lib, main, two bins, two integration tests) and beta."""
+    files = {
+        "Cargo.toml": '[workspace]\nmembers = ["alpha-pkg", "beta"]\n',
+        "alpha-pkg/Cargo.toml": PACKAGE.format("alpha-pkg"),
+        "alpha-pkg/src/lib.rs": "pub mod config;\n#[cfg(test)]\nmod tests {\n" + rust_fn("shared") + "}\n",
+        "alpha-pkg/src/config/mod.rs": "#[cfg(test)]\nmod tests;\n",
+        "alpha-pkg/src/config/tests.rs": rust_fn("shared")
+        + "mod deeper {\n    #[test] fn shared() {}\n}\n#[test] #[ignore] fn skipped() {}\n"
+        + rust_fn("failing"),
+        "alpha-pkg/src/main.rs": IN_MOD.format(rust_fn("shared")),
+        "alpha-pkg/src/bin/tool.rs": IN_MOD.format(rust_fn("shared")),
+        "alpha-pkg/src/bin/multi/main.rs": IN_MOD.format(rust_fn("shared")),
+        "alpha-pkg/tests/api.rs": rust_fn("shared")
+        + "mod v1 {\n"
+        + rust_fn("ok")
+        + "}\nmod v2 {\n"
+        + rust_fn("ok", attrs='#[test]\n#[ignore = "later"]\n')
+        + "}\n",
+        "alpha-pkg/tests/web/main.rs": rust_fn("shared"),
+        "beta/Cargo.toml": PACKAGE.format("beta"),
+        "beta/src/lib.rs": "pub mod config;\n",
+        "beta/src/config/mod.rs": "#[cfg(test)]\nmod tests;\n",
+        "beta/src/config/tests.rs": rust_fn("shared") + rust_fn("skipped"),
+    }
+    for name, text in {**files, **override}.items():
+        write_file(repo, name, text)
 
 
 @pytest.fixture
 def crate(repo: Path) -> Path:
-    """A repo with the rust pack's [trace] table, a spec with seven scenarios and the nextest report."""
-    trace = PACK["trace"]
-    config = "[trace]\n" + "".join(f"{key} = {json.dumps(trace[key])}\n" for key in ("code", "tests"))
-    config += f"test_def = ['''{trace['test_def'][0]}''']\n"
-    write_file(repo, ".masz/config.toml", config)
-    write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("DEMO-001", "Demo", *SCENARIOS)))
+    """A repo with the rust pack's [trace] table (tests also in lib.rs, main.rs and src/bin), a spec, the report."""
+    tests = [*PACK["trace"]["tests"], "**/src/lib.rs", "**/src/main.rs", "**/src/bin/**"]
+    write_file(repo, ".masz/config.toml", f"[trace]\ntests = {json.dumps(tests)}\n")
+    scenarios = [f"DEMO-001.{n} case {n}" for n in range(1, 13)]
+    write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("DEMO-001", "Demo", *scenarios)))
     write_file(repo, ".masz/tmp/junit.xml", NEXTEST)
     return repo
 
 
-def u4(found: list[tuple[str, str, str]]) -> list[tuple[str, str]]:
-    return sorted((path, message) for code, path, message in found if code == "U4")
+def u4(root: Path, capsys: pytest.CaptureFixture[str], report: str = NEXTEST) -> list[tuple[str, str]]:
+    write_file(root, ".masz/tmp/junit.xml", report)
+    commit(root)
+    main(["check", "--json", "--root", str(root), "--junit", str(root / ".masz/tmp/junit.xml")])
+    payload = json.loads(capsys.readouterr().out)
+    found = [(f["path"], f["message"]) for rule in payload["rules"] if rule["code"] == "U4" for f in rule["findings"]]
+    return sorted(found)
 
 
-def test_nextest_names_match_tests_by_module_path(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a passing Rust test is reported missing because nextest names it `config::tests::name`."""
-    write_file(crate, "src/config/tests.rs", rust_test("default_port", "DEMO-001.1"))
-    write_file(crate, "src/lib.rs", "#[cfg(test)]\nmod tests {\n" + rust_test("adds", "DEMO-001.2") + "}\n")
-    write_file(crate, "src/main.rs", "#[cfg(test)]\nmod tests {\n" + rust_test("main_runs", "DEMO-001.3") + "}\n")
-    api = rust_test("api_adds", "DEMO-001.4") + "mod nested {\n" + rust_test("deep", "DEMO-001.5") + "}\n"
-    write_file(crate, "tests/api.rs", api)
-    write_file(crate, "tests/other.rs", rust_test("x", "DEMO-001.6") + rust_test("y", "DEMO-001.7"))
-    commit(crate)
-    found = u4(check(crate, capsys, "--junit", str(crate / ".masz/tmp/junit.xml")))
-    # only the two tests of tests/other.rs are missing: names alone must not match another binary's tests
-    assert [path for path, _ in found] == ["tests/other.rs", "tests/other.rs"]
-    assert all("not in the JUnit report" in message for _, message in found)
+def marked(sid: str, name: str = "shared", attrs: str = "#[test]\n") -> str:
+    return rust_fn(name, sid, attrs)
 
 
-def test_nextest_failed_ignored_and_other_module_fail(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a failed, an ignored (absent) or a same-named test in another module counts as passed."""
-    tests = rust_test("failing_one", "DEMO-001.1") + rust_test("ignored_one", "DEMO-001.2", "#[test]\n#[ignore]")
-    write_file(crate, "src/config/tests.rs", tests)
-    write_file(crate, "src/other/tests.rs", rust_test("default_port", "DEMO-001.3"))
-    commit(crate)
-    found = u4(check(crate, capsys, "--junit", str(crate / ".masz/tmp/junit.xml")))
-    assert [path for path, _ in found] == ["src/config/tests.rs", "src/config/tests.rs", "src/other/tests.rs"]
-    assert any("did not pass: failed" in message for _, message in found)
-
-
-def test_same_test_in_library_and_binary_is_ambiguous(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a module shared by the library and a binary passes on the other target's result."""
-    shared = NEXTEST.replace(
-        "</testsuites>",
-        '<testsuite name="x"><testcase name="util::tests::shared" classname="demo-crate"/>'
-        '<testcase name="util::tests::shared" classname="demo-crate::bin/demo-crate"/></testsuite></testsuites>',
+def test_every_target_kind_matches_its_own_binary(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a passing test of the library, a binary or an integration test is reported missing or mismatched."""
+    workspace(
+        crate,
+        **{
+            "alpha-pkg/src/lib.rs": "pub mod config;\n#[cfg(test)]\nmod tests {\n" + marked("DEMO-001.1") + "}\n",
+            "alpha-pkg/src/config/tests.rs": marked("DEMO-001.2") + "mod deeper {\n" + marked("DEMO-001.3") + "}\n",
+            "alpha-pkg/src/main.rs": IN_MOD.format(marked("DEMO-001.4")),
+            "alpha-pkg/src/bin/tool.rs": IN_MOD.format(marked("DEMO-001.5")),
+            "alpha-pkg/src/bin/multi/main.rs": IN_MOD.format(marked("DEMO-001.6")),
+            "alpha-pkg/tests/api.rs": marked("DEMO-001.7") + "mod v1 {\n" + marked("DEMO-001.8", "ok") + "}\n",
+            "alpha-pkg/tests/web/main.rs": marked("DEMO-001.9"),
+            "beta/src/config/tests.rs": marked("DEMO-001.10") + marked("DEMO-001.11", "skipped"),
+        },
     )
-    write_file(crate, ".masz/tmp/junit.xml", shared)
-    write_file(crate, "src/util/tests.rs", rust_test("shared", "DEMO-001.1"))
+    assert u4(crate, capsys) == []
+
+
+def test_same_path_in_another_workspace_member_does_not_count(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P1): an ignored test passes U4 on the result of the same-named test of another workspace member."""
+    workspace(crate, **{"alpha-pkg/src/config/tests.rs": marked("DEMO-001.1", "skipped")})
+    assert [path for path, _ in u4(crate, capsys)] == ["alpha-pkg/src/config/tests.rs"]
+
+
+def test_other_binary_target_does_not_count(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P1): the main binary's test passes U4 on the result of `tests::shared` in another binary target."""
+    workspace(crate, **{"alpha-pkg/src/main.rs": IN_MOD.format(marked("DEMO-001.1"))})
+    report = NEXTEST.replace('<testcase name="tests::shared" classname="alpha-pkg::bin/alpha-pkg"/>', "")
+    report = report.replace('<testcase name="tests::shared" classname="alpha-pkg::bin/multi"/>', "")
+    assert [path for path, _ in u4(crate, capsys, report)] == ["alpha-pkg/src/main.rs"]
+
+
+def test_inline_module_sibling_does_not_count(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P1): an ignored test in `mod v2` passes U4 on the result of `v1::ok` (module prefix match)."""
+    v2 = marked("DEMO-001.1", "ok", '#[test]\n#[ignore = "later"]\n')
+    workspace(crate, **{"alpha-pkg/tests/api.rs": "mod v1 {\n" + rust_fn("ok") + "}\nmod v2 {\n" + v2 + "}\n"})
+    found = u4(crate, capsys)
+    assert [path for path, _ in found] == ["alpha-pkg/tests/api.rs"]
+    assert "ignored" in found[0][1]
+
+
+def test_submodule_test_does_not_count_for_parent(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P1): a missing test passes U4 on the same-named test in a nested module of its file."""
+    tests = marked("DEMO-001.1") + "mod deeper {\n    #[test] fn shared() {}\n}\n"
+    workspace(crate, **{"alpha-pkg/src/config/tests.rs": tests})
+    report = NEXTEST.replace('<testcase name="config::tests::shared" classname="alpha-pkg"/>', "")
+    report = report.replace('<testcase name="config::tests::shared" classname="beta"/>', "")
+    assert [path for path, _ in u4(crate, capsys, report)] == ["alpha-pkg/src/config/tests.rs"]
+
+
+@pytest.mark.parametrize(
+    "attrs",
+    [
+        "#[test] // slow\n#[ignore]\n",
+        "#[test] #[ignore]\n",
+        "#[test]\n#[ignore] // flaky\n",
+        '#[tokio::test(\n    flavor = "multi_thread",\n)]\n#[ignore]\n',
+        '#[test]\n#[should_panic(\n    expected = "x"\n)]\n#[ignore]\n',
+    ],
+)
+def test_marker_of_unusual_test_is_not_given_to_previous_test(
+    crate: Path, capsys: pytest.CaptureFixture[str], attrs: str
+) -> None:
+    """Defect (P1): a test the definition pattern misses hands its marker to the passing test above it."""
+    workspace(crate, **{"alpha-pkg/tests/web/main.rs": rust_fn("shared") + marked("DEMO-001.1", "later", attrs)})
+    assert [path for path, _ in u4(crate, capsys)] == ["alpha-pkg/tests/web/main.rs"]
+
+
+def test_ignored_test_fails_even_when_run_with_ignored(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a statically ignored test covers a scenario because CI ran it with `--run-ignored all`."""
+    workspace(crate, **{"beta/src/config/tests.rs": marked("DEMO-001.1", "skipped", "#[test]\n#[ignore]\n")})
+    found = u4(crate, capsys)
+    assert [path for path, _ in found] == ["beta/src/config/tests.rs"]
+    assert "ignored" in found[0][1]
+
+
+def test_test_without_package_is_reported(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a Rust test outside any Cargo package matches a case by name alone."""
+    write_file(crate, "tests/web/main.rs", marked("DEMO-001.1"))
+    workspace(crate)
+    found = u4(crate, capsys)
+    assert [path for path, _ in found] == ["tests/web/main.rs"]
+    assert "Cargo.toml" in found[0][1]
+
+
+def test_stan_shows_ignored_rust_test_as_not_passed(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P2): `masz stan` reports a test as passed while `masz check` fails it in U4."""
+    workspace(crate, **{"beta/src/config/tests.rs": marked("DEMO-001.1", "skipped", "#[test]\n#[ignore]\n")})
     commit(crate)
-    found = u4(check(crate, capsys, "--junit", str(crate / ".masz/tmp/junit.xml")))
-    assert len(found) == 1
-    assert "ambiguous" in found[0][1]
+    main(["stan", "--json", "--root", str(crate), "--junit", str(crate / ".masz/tmp/junit.xml")])
+    payload = json.dumps(json.loads(capsys.readouterr().out))
+    assert '"passed"' not in payload
+    assert '"skipped"' in payload
 
 
-def test_pack_test_definition_finds_async_and_attributed_tests() -> None:
-    """Defect: markers in `#[tokio::test] async fn` tests or above the attribute belong to the wrong test."""
-    text = (
-        rust_test("first", "DEMO-001.1")
-        + f'/// {MARK} DEMO-001.2\n#[tokio::test(flavor = "multi_thread")]\npub async fn second() {{}}\n'
-        + "#[test]\n#[should_panic]\npub(crate) fn third() {\n    // "
-        + MARK
-        + " DEMO-001.3\n}\n"
+def test_marked_unit_tests_are_not_code_for_described_changes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P2): adding markers to `src/**/tests.rs` in a description change fails U8 as a code change."""
+    trace = PACK["trace"]
+    write_file(
+        repo,
+        ".masz/config.toml",
+        f"[trace]\ncode = {json.dumps(trace['code'])}\ntests = {json.dumps(trace['tests'])}\n",
     )
-    found = {(m.sid, m.test) for m in markers_in("src/x/tests.rs", text, tuple(PACK["trace"]["test_def"]))}
-    assert found == {("DEMO-001.1", "first"), ("DEMO-001.2", "second"), ("DEMO-001.3", "third")}
+    write_file(repo, "src/config/tests.rs", rust_fn("shared"))
+    base = commit(repo)
+    write_file(repo, "src/config/tests.rs", marked("DEMO-001.1"))
+    write_file(repo, "openspec/changes/opis/proposal.md", "# Opis\n\n**Typ**: stan zastany\n")
+    commit(repo)
+    main(["check", "--json", "--root", str(repo), "--base", base, "--local"])
+    payload = json.loads(capsys.readouterr().out)
+    u8 = [f["message"] for rule in payload["rules"] if rule["code"] == "U8" for f in rule["findings"]]
+    assert not any("code changed" in message for message in u8)
 
 
 def test_base_without_value_uses_configured_default_branch(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -124,7 +222,16 @@ def test_base_without_value_uses_configured_default_branch(repo: Path, capsys: p
     write_file(repo, ".masz/config.toml", '[repo]\ndefault_branch = "trunk"\n')
     write_file(repo, "openspec/changes/demo/proposal.md", "# Demo\n")
     git(repo, "update-ref", "refs/remotes/origin/trunk", commit(repo))
-    without = [entry for entry in check(repo, capsys) if entry[0] == "U5"]
-    with_base = [entry for entry in check(repo, capsys, "--base") if entry[0] == "U5"]
+    main(["check", "--json", "--root", str(repo)])
+    without = [r for r in json.loads(capsys.readouterr().out)["rules"] if r["code"] == "U5" and r["findings"]]
+    main(["check", "--json", "--root", str(repo), "--base"])
+    with_base = [r for r in json.loads(capsys.readouterr().out)["rules"] if r["code"] == "U5" and r["findings"]]
     assert without  # U5 cannot measure open changes without a base
     assert with_base == []
+
+
+def test_missing_default_branch_names_the_config_key(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect (P2): on a `master` repo `masz check --base` fails on origin/main without saying where main comes from."""
+    main(["check", "--json", "--root", str(repo), "--base"])
+    messages = [f["message"] for rule in json.loads(capsys.readouterr().out)["rules"] for f in rule["findings"]]
+    assert any("[repo] default_branch" in message for message in messages)

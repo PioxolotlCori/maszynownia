@@ -19,6 +19,7 @@ tests = ["tests/**"]
 # "required": without --junit, U4 is UNMEASURED (fails). "optional" only for local runs, never in CI.
 junit = "required"
 # Test definitions, group 1 = test name as in the JUnit report. Default: pytest functions and JS/TS it()/test().
+# Not used for `.rs` files: masz scans Rust sources itself (packs/rust).
 # test_def = ['^[ \t]*(?:async[ \t]+)?def[ \t]+(test\w*)[ \t]*\(']
 # Language packs (packs/<language>/pack.toml) give [trace] values for their language, e.g. Rust with nextest.
 

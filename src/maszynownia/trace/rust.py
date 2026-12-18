@@ -1,100 +1,74 @@
-"""Rust tests in cargo-nextest JUnit reports: `name` = module path + test, `classname` = binary ID (ADR 0002, U4).
+"""Rust markers and their nextest JUnit cases (ADR 0002, U4).
 
-nextest writes `<testcase name="config::tests::port" classname="my-crate">` for the library, `my-crate::bin/<bin>`
-for binary targets and `my-crate::<test>` for integration tests in `tests/<test>.rs`. Ignored tests are not in the
-report at all, so U4 sees them as missing.
+A marker in a `.rs` test file belongs to the test function whose span holds it (the body, or the comments directly
+above its attributes). The expected case is exact: `classname` = the test binary from Cargo.toml, `name` = the
+module path from the file path, the inline `mod` blocks around the test and the function name. A statically
+ignored test (`#[ignore]`, also `#[ignore = "..."]` and `#[cfg_attr(..., ignore)]`) never covers a scenario.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from pathlib import PurePosixPath
+from collections.abc import Iterable
 
 from maszynownia.trace.junit import Case
+from maszynownia.trace.markers import MARKER, SPLIT, Marker, RustExpect
+from maszynownia.trace.rust_cargo import CargoIndex
+from maszynownia.trace.rust_scan import RustTest, scan_tests
 
-_ANY_BIN = "bin/*"
-
-
-@dataclass(frozen=True)
-class RustTarget:
-    """Where a test file sits in its crate: module path and which test binaries may contain it."""
-
-    module: tuple[str, ...]
-    binaries: tuple[str | None, ...]  # None = the library; "bin/*" = any binary target
+OUTSIDE = "the marker is in no test function (its body or the comments directly above its attributes)"
+IGNORED = "is ignored (#[ignore]): an ignored test does not cover a scenario"
 
 
 def is_rust(path: str) -> bool:
     return path.endswith(".rs")
 
 
-def _module(parts: tuple[str, ...]) -> tuple[str, ...]:
-    """File path below a crate root file -> module path (`a/b.rs` -> a::b, `a/mod.rs` -> a, `main.rs` -> root)."""
-    if parts in ((), ("main.rs",)):
-        return ()
-    names = [*parts[:-1], PurePosixPath(parts[-1]).stem]
-    if names[-1] == "mod":
-        names.pop()
-    return tuple(names)
+def _holder(tests: list[RustTest], offset: int) -> RustTest | None:
+    return next((test for test in tests if test.start <= offset <= test.end), None)
 
 
-def target_of(path: str) -> RustTarget | None:
-    """The crate position of a `.rs` file under `src/` or `tests/` (also inside a workspace member)."""
-    parts = PurePosixPath(path).parts
-    for index, part in enumerate(parts[:-1]):
-        if part in ("src", "tests"):
-            rel = parts[index + 1 :]
-            return _tests_target(rel) if part == "tests" else _src_target(rel)
-    return None
-
-
-def _src_target(rel: tuple[str, ...]) -> RustTarget:
-    if rel[0] == "bin":
-        name = PurePosixPath(rel[1]).stem
-        return RustTarget(_module(rel[2:]), (f"bin/{name}",))
-    if rel == ("lib.rs",):
-        return RustTarget((), (None,))
-    if rel == ("main.rs",):
-        return RustTarget((), (_ANY_BIN,))
-    # A module of the library or of the main binary: the file tree alone cannot tell which.
-    return RustTarget(_module(rel), (None, _ANY_BIN))
-
-
-def _tests_target(rel: tuple[str, ...]) -> RustTarget:
-    binary = PurePosixPath(rel[0]).stem
-    return RustTarget(_module(rel[1:]), (binary,))
-
-
-def _binary(classname: str) -> str | None:
-    """`my-crate` -> None (library), `my-crate::bin/x` -> `bin/x`, `my-crate::api` -> `api`."""
-    return classname.split("::", 1)[1] if "::" in classname else None
-
-
-def _binary_fits(binary: str | None, allowed: tuple[str | None, ...]) -> bool:
-    return any(
-        binary == want or (want == _ANY_BIN and binary is not None and binary.startswith("bin/")) for want in allowed
-    )
-
-
-def rust_cases(path: str, test: str, cases: list[Case]) -> list[Case]:
-    """Cases of test function `test` in file `path`: same name, module path below the file's module, fitting binary.
-
-    A module path prefix (not equality) admits inline `mod tests { ... }` inside the file.
-    """
-    target = target_of(path)
-    if target is None:
-        return []
-    depth = len(target.module)
-    found = []
-    for case in cases:
-        names = tuple(case.name.split("::"))
-        if names[-1] != test or names[:-1][:depth] != target.module:
-            continue
-        if _binary_fits(_binary(case.classname), target.binaries):
-            found.append(case)
+def rust_markers(path: str, text: str, cargo: CargoIndex) -> list[Marker]:
+    """Markers of one Rust file with the exact case each one expects."""
+    tests = scan_tests(text)
+    place = cargo.place(path)
+    found: list[Marker] = []
+    for match in MARKER.finditer(text):
+        line = text.count("\n", 0, match.start()) + 1
+        test = _holder(tests, match.start())
+        if test is None:
+            expect = RustExpect(problem=OUTSIDE)
+        else:
+            name = "::".join((*place.modules, *test.modules, test.name))
+            expect = RustExpect(place.binary, name, test.ignored, test.line, place.problem)
+        found.extend(
+            Marker(sid, path, line, test.name if test else None, expect) for sid in SPLIT.split(match.group(1))
+        )
     return found
 
 
-def ambiguous(matched: list[Case]) -> list[str]:
-    """The matched cases as `binary: name` when they are not one test (several targets or inline modules)."""
-    tests = sorted({f"{case.classname}: {case.name}" for case in matched})
-    return tests if len(tests) > 1 else []
+def rust_cases(expect: RustExpect, cases: list[Case]) -> list[Case]:
+    """Cases with exactly the expected binary and name."""
+    if expect.problem:
+        return []
+    return [case for case in cases if case.classname == expect.binary and case.name == expect.name]
+
+
+def rust_problem(expect: RustExpect, duplicated: set[tuple[str, str]]) -> str | None:
+    """Why a Rust marker cannot pass whatever the report says, or None."""
+    if expect.problem:
+        return expect.problem
+    if expect.ignored:
+        return IGNORED
+    if (expect.binary, expect.name) in duplicated:
+        return f"is ambiguous: another test definition is also `{expect.binary}: {expect.name}`"
+    return None
+
+
+def duplicated_ids(markers: Iterable[Marker]) -> set[tuple[str, str]]:
+    """Expected case IDs claimed by more than one test definition (e.g. a module file included twice)."""
+    owners: dict[tuple[str, str], set[tuple[str, int]]] = {}
+    for marker in markers:
+        expect = marker.rust
+        if expect is not None and not expect.problem:
+            owners.setdefault((expect.binary, expect.name), set()).add((marker.path, expect.line))
+    return {key for key, defs in owners.items() if len(defs) > 1}

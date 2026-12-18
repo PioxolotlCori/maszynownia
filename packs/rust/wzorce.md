@@ -13,10 +13,17 @@ path = "junit.xml"
 
 Do `.masz/config.toml` repo kopiujesz tabele `[trace]` i `[repo]` z `pack.toml`.
 
+## Gdzie leżą testy
+
+- Domyślnie (`[trace] tests` z paczki): pliki modułów testowych `src/**/tests.rs` (włączone przez
+  `#[cfg(test)] mod tests;`), katalogi `src/**/tests/` i testy integracyjne w `tests/`, także w członkach workspace.
+- Testy w `mod tests { ... }` wewnątrz `src/lib.rs`, `src/main.rs` albo `src/bin/**` też są dopasowywane, ale tylko
+  po dopisaniu tych plików do `[trace] tests`. Wtedy każdy znacznik w kodzie poza testem w tych plikach jest błędem,
+  więc zalecane są osobne pliki `tests.rs`.
+
 ## Znacznik scenariusza
 
-Testy leżą w osobnym pliku modułu (`src/<moduł>/tests.rs`, włączony przez `#[cfg(test)] mod tests;`) albo
-w `tests/` (testy integracyjne). Znacznik stoi w komentarzu w treści testu, obok linii `Defect:`:
+Znacznik stoi w komentarzu w treści testu albo w komentarzach tuż nad jego atrybutami, obok linii `Defect:`:
 
 ```rust
 #[test]
@@ -28,27 +35,32 @@ fn child_cannot_approve() {
 ```
 
 - Kilka scenariuszy w jednym teście: `spec: UPR-003.1, UPR-003.2`.
-- Znacznik może też stać w komentarzu tuż nad atrybutem `#[test]`; komentarze i atrybuty bezpośrednio nad testem
-  należą do niego. Znacznik w funkcji pomocniczej należy do najbliższego testu nad nią.
-- Działają `#[test]`, `#[tokio::test]` (też z argumentami), `#[sqlx::test]` i każdy `#[<ścieżka>::test]`, funkcje
-  `pub`, `pub(crate)` i `async`.
+- Znacznik poza testem (w funkcji pomocniczej, między testami) to błąd U4, a nie przypisanie do testu wyżej.
+- Test to funkcja z atrybutem `#[test]`, `#[tokio::test]`, `#[sqlx::test]` albo innym `#[<ścieżka>::test]`, także
+  z argumentami w wielu liniach, z kilkoma atrybutami w jednej linii i z komentarzem na końcu linii. `#[test_case]`
+  i podobne makra spoza tej postaci nie są rozpoznawane.
 
 ## Dopasowanie do raportu (U4)
 
-nextest nazywa przypadek ścieżką modułu i nazwą testu (`config::tests::child_cannot_approve`), a binarkę testową
-podaje w `classname`: `crate` (biblioteka), `crate::bin/<nazwa>` (binarka), `crate::<plik>` (test integracyjny
-`tests/<plik>.rs`). `masz` wylicza ścieżkę modułu z pliku: `src/config/tests.rs` i `src/config/tests/mod.rs`
-= `config::tests`, `src/lib.rs` i `src/main.rs` = korzeń, `src/bin/x.rs` = binarka `bin/x`, `tests/api.rs` = binarka
-`api`.
+Dokładne, nigdy po prefiksie. nextest podaje binarkę testową w `classname` i ścieżkę modułu z nazwą testu w `name`.
+`masz` wylicza obie wartości:
+
+- binarka z najbliższego `Cargo.toml` z `[package]` nad plikiem: `<pakiet>` (biblioteka), `<pakiet>::bin/<nazwa>`
+  (`src/main.rs` = nazwa pakietu, `src/bin/x.rs` i `src/bin/x/main.rs` = `x`, `[[bin]]`), `<pakiet>::<test>`
+  (`tests/x.rs`, `tests/x/main.rs`, `[[test]]`); nazwa pakietu bez zamiany `-` na `_`, jak w nextest;
+- moduł z pliku względem korzenia celu (`src/config/tests.rs` i `src/config/tests/mod.rs` = `config::tests`), potem
+  moduły `mod nazwa { ... }` wewnątrz pliku, potem nazwa funkcji: `config::tests::deeper::shared`.
+
+Plik modułu pod `src/` przypisuję bibliotece, gdy pakiet ją ma, inaczej binarce z `src/main.rs`.
 
 ## Pułapki
 
-- `#[ignore]` w teście ze znacznikiem daje U4 czerwone: nextest pomija taki test w raporcie, więc jest brakujący.
-- Ta sama nazwa testu w module dzielonym przez bibliotekę i binarkę albo w dwóch modułach wewnątrz jednego pliku:
-  U4 zgłasza niejednoznaczność. Zmień nazwę testu albo przenieś go do własnego pliku `tests.rs`.
-- Test w module wewnątrz pliku (`mod tests { ... }` w `src/a.rs`) pasuje przez prefiks `a::`; jeśli test z poziomu
-  pliku zniknie, a w module wewnętrznym jest test o tej samej nazwie, U4 go nie odróżni. Dlatego testy trzymaj
-  w `tests.rs`, nie w module wewnątrz pliku z kodem.
+- `#[ignore]` (też `#[ignore = "powód"]` i `#[cfg_attr(..., ignore)]`) w teście ze znacznikiem daje U4 czerwone
+  zawsze, nawet gdy CI uruchomiło go przez `--run-ignored`: pominięty test nie pokrywa scenariusza.
+- Test wyłączony przez `#[cfg(feature = "...")]` nie trafia do raportu, gdy cechy nie ma w CI: U4 zgłosi go jako
+  brakujący. Uruchamiaj testy z cechami, których wymagają scenariusze.
+- Moduł włączony do biblioteki i do binarki naraz: liczy się wynik w bibliotece. Dwie definicje testu z tym samym
+  oczekiwanym przypadkiem U4 zgłasza jako niejednoznaczne.
 - `cargo nextest run --profile ci` w kroku CI, który uruchamia testy; `masz check` czyta ten sam raport, bez
   drugiego przebiegu. Doctesty nextest pomija: scenariusz nie może zależeć tylko od doctestu.
 - Lint i format: `cargo clippy --all-targets -- -D warnings` i `cargo fmt --check`, jak w standardzie kodu repo;

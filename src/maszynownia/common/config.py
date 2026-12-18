@@ -51,8 +51,9 @@ _KEYS = {
     "repo": {"default_branch"},
 }
 
-# A branch name usable as `origin/<name>`: no spaces, no leading dash, no `..` (git check-ref-format, simplified).
-_BRANCH = re.compile(r"^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+(?<![./])$")
+# A branch name usable as `origin/<name>`: no spaces, no leading `-` or `/`, no `..` or `//`, nothing after the end
+# (git check-ref-format, simplified).
+_BRANCH = re.compile(r"(?!-)(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![./])\Z")
 
 # Tables that existed once and are gone on purpose: the error says why instead of a bare "unknown table".
 _REMOVED = {

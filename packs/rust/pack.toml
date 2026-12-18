@@ -1,6 +1,7 @@
 # Language pack: Rust (cargo-nextest with a JUnit report, clippy, rustfmt). No mutation testing yet.
-# The core knows no language: copy the [trace] and [repo] tables into .masz/config.toml.
-# nextest needs the JUnit report enabled in `.config/nextest.toml`:
+# Copy the [trace] and [repo] tables into .masz/config.toml. `masz` reads `.rs` test files with its own Rust scanner
+# and matches nextest cases exactly (test binary from Cargo.toml, module path, function name; ADR 0002, U4), so
+# `[trace] test_def` does not apply to them. nextest needs the JUnit report in `.config/nextest.toml`:
 #   [profile.ci]
 #   fail-fast = false
 #   [profile.ci.junit]
@@ -11,13 +12,12 @@ name = "rust"
 extensions = [".rs"]
 
 [trace]
-code = ["src/**", "migrations/**", "Cargo.toml", "Cargo.lock"]
-tests = ["src/**/tests.rs", "src/**/tests/**", "tests/**"]
-# A test definition: `#[test]`, `#[tokio::test(...)]` or any `#[<path>::test]`, other attributes and comments around
-# it, then `fn name(` (also `pub`, `pub(crate)`, `async`). The match starts at the comment block above the attribute,
-# so a marker may stand in that block or in the test body. Group 1 = the function name; U4 matches it with the module
-# path from the file path against the nextest case name (`config::tests::name`, ADR 0002).
-test_def = ['^(?:[ \t]*(?://[^\n]*|#\[[^\n]*\])[ \t]*\n)*?[ \t]*#\[(?:\w+::)*test(?:\([^\n]*\))?\][ \t]*\n(?:[ \t]*(?://[^\n]*|#\[[^\n]*\])[ \t]*\n)*[ \t]*(?:pub(?:\([^)\n]*\))?[ \t]+)?(?:async[ \t]+)?fn[ \t]+(\w+)']
+# `**/` also covers workspace members (`crates/x/src/...`). Test files are not code for U8 (description changes).
+code = ["**/src/**", "**/migrations/**", "**/Cargo.toml", "**/Cargo.lock"]
+# Tests live in module files `src/**/tests.rs` (or `src/**/tests/`) and in `tests/`. Tests inside src/lib.rs,
+# src/main.rs or src/bin/** are matched too, but only when you add those files here (markers in code outside tests
+# would then be errors).
+tests = ["**/src/**/tests.rs", "**/src/**/tests/**", "**/tests/**"]
 
 [repo]
 default_branch = "main"

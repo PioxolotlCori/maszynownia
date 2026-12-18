@@ -71,10 +71,24 @@ def check(args: argparse.Namespace) -> int:
         if args.local:
             config = dataclasses.replace(config, trace=dataclasses.replace(config.trace, junit="optional"))
         base = config.repo.default_base if args.base == DEFAULT_BASE else args.base
-        results = run_layout_rules(repo, config.layout, base)
+        results = _default_base_readable(repo, base) if args.base == DEFAULT_BASE else []
+        results += run_layout_rules(repo, config.layout, base)
         results += run_trace_rules(repo, config.trace, base, args.junit)
     report(results, args.json)
     return 0 if all(result.passed for result in results) else 1
+
+
+def _default_base_readable(repo: Repo, base: str) -> list[RuleResult]:
+    """`--base` without a value: say where the branch comes from when git cannot read it (L0)."""
+    try:
+        git(repo.root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}")
+    except GitError:
+        message = (
+            f'--base without a value means {base} ([repo] default_branch in {CONFIG_PATH}, default "main"), '
+            "and git cannot read it: set [repo] default_branch or pass --base <revision>"
+        )
+        return [RuleResult("L0", "default branch readable", [Finding("L0", CONFIG_PATH, message, Status.UNMEASURED)])]
+    return []
 
 
 def _fail(exc: SetupError) -> int:

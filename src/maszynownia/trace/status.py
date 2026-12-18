@@ -14,10 +14,12 @@ from maszynownia.trace.acceptance import (
     drift,
     read_acceptance,
 )
-from maszynownia.trace.coverage import cases_for
+from maszynownia.trace.coverage import blocked, cases_for
+from maszynownia.trace.found import find_markers
 from maszynownia.trace.gates import task_progress
 from maszynownia.trace.junit import Case, Outcome
-from maszynownia.trace.markers import Marker, find_markers
+from maszynownia.trace.markers import Marker
+from maszynownia.trace.rust import duplicated_ids
 from maszynownia.trace.specs import Scenario, SpecDoc, load_specs
 
 _H1 = re.compile(r"^# +(.+)$", re.MULTILINE)
@@ -96,7 +98,12 @@ class TraceStatus:
     changes: list[ChangeState]
 
 
-def _result(marker: Marker, cases: list[Case] | None) -> str:
+def _result(marker: Marker, cases: list[Case] | None, duplicated: set[tuple[str, str]]) -> str:
+    """The same verdict as U4: an ignored Rust test is `skipped`, one U4 cannot place or tell apart is `missing`."""
+    if marker.rust is not None and marker.rust.ignored and not marker.rust.problem:
+        return Outcome.SKIPPED.value
+    if blocked(marker, duplicated) is not None:
+        return "missing"
     if cases is None:
         return "unknown"
     outcomes = {case.outcome for case in cases_for(marker, cases)}
@@ -109,8 +116,9 @@ def _result(marker: Marker, cases: list[Case] | None) -> str:
 
 
 def _scenario(scenario: Scenario, markers: list[Marker], cases: list[Case] | None) -> ScenarioState:
+    duplicated = duplicated_ids(markers)
     tests = [
-        TestRef(m.path, m.line, m.test, _result(m, cases))
+        TestRef(m.path, m.line, m.test, _result(m, cases, duplicated))
         for m in markers
         if scenario.sid is not None and m.sid == scenario.sid
     ]
