@@ -10,6 +10,8 @@ import pytest
 from conftest import MARK, commit, git, requirement, spec, write_file
 
 from maszynownia.cli import main
+from maszynownia.trace.rust import duplicated_definitions
+from maszynownia.trace.rust_cargo import CargoIndex
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK = tomllib.loads((ROOT / "packs/rust/pack.toml").read_text(encoding="utf-8"))
@@ -235,3 +237,71 @@ def test_missing_default_branch_names_the_config_key(repo: Path, capsys: pytest.
     main(["check", "--json", "--root", str(repo), "--base"])
     messages = [f["message"] for rule in json.loads(capsys.readouterr().out)["rules"] for f in rule["findings"]]
     assert any("[repo] default_branch" in message for message in messages)
+
+
+def report_with(*cases: str) -> str:
+    rows = "".join(f'<testcase name="{name}" classname="alpha-pkg::web"/>' for name in cases)
+    return NEXTEST.replace("</testsuites>", f'<testsuite name="extra">{rows}</testsuite></testsuites>')
+
+
+@pytest.mark.parametrize(
+    "web",
+    [
+        "#[cfg(unix)]\n#[test]\nfn twin() {}\n" + marked("DEMO-001.1", "twin", "#[cfg(windows)]\n#[test]\n"),
+        '#[cfg(feature = "a")]\nmod sub {\n'
+        + rust_fn("ok")
+        + '}\n#[cfg(feature = "b")]\nmod sub {\n'
+        + marked("DEMO-001.1", "ok")
+        + "}\n",
+    ],
+)
+def test_unmarked_twin_definition_makes_the_marker_ambiguous(
+    crate: Path, capsys: pytest.CaptureFixture[str], web: str
+) -> None:
+    """Defect: a marked test that never runs passes U4 on an unmarked definition with the same name (review P1)."""
+    workspace(crate, **{"alpha-pkg/tests/web/main.rs": web})
+    found = u4(crate, capsys, report_with("twin", "sub::ok"))
+    assert [path for path, _ in found] == ["alpha-pkg/tests/web/main.rs"]
+    assert "ambiguous" in found[0][1]
+
+
+def test_marked_test_in_macro_template_is_outside_any_test(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a marker in a `macro_rules!` template passes U4 on a real test of the same name (review P1)."""
+    template = "macro_rules! cases {\n    () => {\n" + marked("DEMO-001.1", "shared") + "    };\n}\n"
+    workspace(crate, **{"alpha-pkg/tests/web/main.rs": rust_fn("shared") + template})
+    found = u4(crate, capsys)
+    assert [path for path, _ in found] == ["alpha-pkg/tests/web/main.rs"]
+    assert "no test function" in found[0][1]
+
+
+def test_duplicate_ids_count_unmarked_definitions() -> None:
+    """Defect: duplicate detection only sees marked tests, so an unmarked twin hides behind the marked one."""
+    files = {
+        "p/Cargo.toml": PACKAGE.format("p"),
+        "p/tests/a.rs": "#[test]\nfn x() {}\n#[test]\nfn y() {}\n",
+        "p/tests/b.rs": "mod m {\n#[test]\nfn x() {}\n}\n"
+        + "#[cfg(unix)]\n#[test]\nfn x() {}\n#[cfg(windows)]\n#[test]\nfn x() {}\n",
+    }
+    cargo = CargoIndex(files, files.__getitem__)
+    assert duplicated_definitions([(path, files[path]) for path in ("p/tests/a.rs", "p/tests/b.rs")], cargo) == {
+        ("p::b", "x")
+    }
+
+
+def test_cfg_disabled_sibling_module_test_is_missing(crate: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a cfg-disabled `v2::ok` passes U4 on `v1::ok` of the sibling module (review P3)."""
+    v2 = marked("DEMO-001.1", "ok", "#[cfg(windows)]\n#[test]\n")
+    workspace(crate, **{"alpha-pkg/tests/api.rs": "mod v1 {\n" + rust_fn("ok") + "}\nmod v2 {\n" + v2 + "}\n"})
+    found = u4(crate, capsys)
+    assert found == [("alpha-pkg/tests/api.rs", f"test ok ({MARK} DEMO-001.1) is not in the JUnit report")]
+
+
+def test_explicit_target_replaces_auto_discovered_one() -> None:
+    """Defect: `[[bin]] name = "server" path = "src/main.rs"` still expects the package-named binary (review P3)."""
+    manifest = PACKAGE.format("app") + '[[bin]]\nname = "server"\npath = "src/main.rs"\n'
+    manifest += '[[test]]\nname = "z_api"\npath = "tests/api.rs"\n'
+    files = {"app/Cargo.toml": manifest, "app/src/main.rs": "", "app/tests/api.rs": "", "app/tests/web.rs": ""}
+    cargo = CargoIndex(files, files.__getitem__)
+    assert cargo.place("app/src/main.rs").binary == "app::bin/server"
+    assert cargo.place("app/tests/api.rs").binary == "app::z_api"
+    assert cargo.place("app/tests/web.rs").binary == "app::web"

@@ -18,7 +18,7 @@ class RustExpect:
     binary: str = ""
     name: str = ""
     ignored: bool = False
-    line: int = 0  # line of the test's `fn`
+    duplicate: bool = False  # another test definition has the same expected case
     problem: str = ""
 
 

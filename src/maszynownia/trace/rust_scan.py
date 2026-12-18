@@ -11,11 +11,11 @@ import re
 from dataclasses import dataclass, field
 
 # `#[test]`, `#[tokio::test]`, `#[sqlx::test(...)]`; not `#[cfg(test)]` or `#[test_case]`.
-_TEST_ATTR = re.compile(r"^(?:\w+\s*::\s*)*test\b(?!\w)")
+_TEST_ATTR = re.compile(r"^(?:\w+\s*::\s*)*test(?!\w|\s*::)")
 # `#[ignore]`, `#[ignore = "why"]`, and a conditional `#[cfg_attr(..., ignore)]` (counted as ignored).
 _IGNORE_ATTR = re.compile(r"^ignore\b|^cfg_attr\s*\(.*\bignore\b", re.DOTALL)
 _WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-_RAW = re.compile(r'b?r(#*)"')
+_RAW = re.compile(r'[bc]?r(#*)"')
 # Words between attributes and `fn` / `mod` that keep the attributes pending.
 _QUALIFIERS = frozenset({"pub", "crate", "in", "super", "self", "async", "unsafe", "const", "extern"})
 
@@ -40,9 +40,10 @@ class _Item:
 
 @dataclass
 class _Frame:
-    kind: str  # "mod", "fn" or "block"
+    kind: str  # "mod", "fn", "macro" or "block"
     name: str = ""
     test: RustTest | None = None
+    nest: int = 0  # ( and [ depth outside this block, restored at its `}`
 
 
 class _Scanner:
@@ -63,24 +64,13 @@ class _Scanner:
 
     def _trivia(self) -> bool:
         """Skip whitespace, comments, strings and char literals; True when something was skipped."""
-        text, i = self.text, self.i
-        if text[i].isspace():
+        if self.text[self.i].isspace():
             self.i += 1
-        elif text.startswith("//", i):
-            end = text.find("\n", i)
-            self.i = len(text) if end < 0 else end
-        elif text.startswith("/*", i):
-            self.i = _block_comment_end(text, i)
-        elif text[i] == '"' or (text[i] == "b" and text.startswith('b"', i)):
-            self.i = _string_end(text, text.index('"', i))
-        elif (raw := _RAW.match(text, i)) is not None and (i == 0 or not _is_word_char(text[i - 1])):
-            close = '"' + raw.group(1)
-            end = text.find(close, raw.end())
-            self.i = len(text) if end < 0 else end + len(close)
-        elif text[i] == "'":
-            self.i = _char_end(text, i)
-        else:
+            return True
+        end = _lexeme_end(self.text, self.i)
+        if end is None:
             return False
+        self.i = end
         return True
 
     def _token(self) -> None:
@@ -105,18 +95,23 @@ class _Scanner:
             self.item.attrs.append(" ".join(self.text[open_at + 1 : self.i - 1].split()))
 
     def _word(self, word: str) -> None:
+        if self.nest or (self.opening is not None and self.opening.kind == "fn"):
+            return  # inside ( ) or [ ] or a signature: types, paths, macro arguments, never items
         if word == "mod":
-            name = self._next_word()
-            self.opening = _Frame("mod", name)
+            self.opening = _Frame("mod", self._next_word())
             self.item = _Item()
         elif word == "fn":
             self._function(self._next_word())
+        elif word == "macro_rules":
+            self.opening = _Frame("macro")  # tests in a template are not definitions (their path is unknown here)
+            self.item = _Item()
         elif word not in _QUALIFIERS:
             self.item = _Item()
 
     def _function(self, name: str) -> None:
         test = None
-        if any(_TEST_ATTR.match(attr) for attr in self.item.attrs):
+        in_macro = any(frame.kind == "macro" for frame in self.stack)
+        if not in_macro and any(_TEST_ATTR.match(attr) for attr in self.item.attrs):
             ignored = any(_IGNORE_ATTR.match(attr) for attr in self.item.attrs)
             modules = tuple(frame.name for frame in self.stack if frame.kind == "mod")
             start = _comments_above(self.text, self.item.start)
@@ -131,10 +126,13 @@ class _Scanner:
         elif char in ")]":
             self.nest = max(0, self.nest - 1)
         elif char == "{":
-            self.stack.append(self.opening or _Frame("block"))
+            frame = self.opening or _Frame("block")
+            frame.nest = self.nest
+            self.stack.append(frame)
             self.opening, self.nest = None, 0
         elif char == "}":
             frame = self.stack.pop() if self.stack else _Frame("block")
+            self.nest = frame.nest
             if frame.test is not None:
                 self.tests.append(_ended(frame.test, self.i))
         elif char == ";" and self.nest == 0:
@@ -158,6 +156,33 @@ def _ended(test: RustTest, end: int) -> RustTest:
 
 def _is_word_char(char: str) -> bool:
     return char.isalnum() or char == "_"
+
+
+def _lexeme_end(text: str, i: int) -> int | None:
+    """End of the comment, string or char literal starting at `i`, or None (shared by items and attributes)."""
+    if text.startswith("//", i):
+        end = text.find("\n", i)
+        return len(text) if end < 0 else end
+    if text.startswith("/*", i):
+        return _block_comment_end(text, i)
+    return _literal_end(text, i)
+
+
+def _literal_end(text: str, i: int) -> int | None:
+    if text[i] == '"':
+        return _string_end(text, i)
+    if text[i] == "'":
+        return _char_end(text, i)  # also the quote of `b'x'`, whose `b` the word before it took
+    if i > 0 and _is_word_char(text[i - 1]):
+        return None  # inside a word: `b`, `c` or `r` there start no literal
+    if text[i] in "bc" and text.startswith('"', i + 1):
+        return _string_end(text, i + 1)
+    raw = _RAW.match(text, i)
+    if raw is None:
+        return None
+    close = '"' + raw.group(1)
+    end = text.find(close, raw.end())
+    return len(text) if end < 0 else end + len(close)
 
 
 def _block_comment_end(text: str, i: int) -> int:
@@ -190,13 +215,14 @@ def _char_end(text: str, i: int) -> int:
 
 
 def _bracket_end(text: str, open_at: int) -> int:
-    """Index after the `]` matching the `[` at `open_at` (strings inside are skipped)."""
+    """Index after the `]` matching the `[` at `open_at` (comments, strings and chars inside are skipped)."""
     depth, i = 0, open_at
     while i < len(text):
-        char = text[i]
-        if char == '"':
-            i = _string_end(text, i)
+        end = _lexeme_end(text, i)
+        if end is not None:
+            i = end
             continue
+        char = text[i]
         depth += {"[": 1, "]": -1}.get(char, 0)
         i += 1
         if depth == 0:
@@ -207,6 +233,8 @@ def _bracket_end(text: str, open_at: int) -> int:
 def _comments_above(text: str, start: int) -> int:
     """Move `start` (a line with attributes) up over the comment-only lines directly above it."""
     line_start = text.rfind("\n", 0, start) + 1
+    if text[line_start:start].strip():
+        return start  # other code before the attributes on their line: comments above belong to it
     while line_start > 0:
         previous = text.rfind("\n", 0, line_start - 1) + 1
         if not text[previous : line_start - 1].strip().startswith("//"):

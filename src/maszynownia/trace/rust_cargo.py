@@ -130,18 +130,28 @@ def _auto(prefix: str, folder: str, files: set[str]) -> dict[str, str]:
     return found
 
 
+def _merge(auto: dict[str, str], explicit: dict[str, str]) -> list[tuple[str, str]]:
+    """Declared targets win: an auto-discovered target of the same name or the same file is dropped."""
+    claimed = set(explicit.values())
+    kept = {name: path for name, path in auto.items() if name not in explicit and path not in claimed}
+    return sorted({**kept, **explicit}.items())
+
+
 def _bins(data: dict[str, object], prefix: str, package: str, files: set[str], auto: bool) -> list[tuple[str, str]]:
     found = _auto(prefix, "src/bin/", files) if auto else {}
     if auto and prefix + "src/main.rs" in files:
         found[package] = prefix + "src/main.rs"
+    explicit = {}
     for name, path in _declared(data, "bin"):
         default = found.get(name, prefix + f"src/bin/{name}.rs")
-        found[name] = prefix + path if path is not None else default
-    return sorted(found.items())
+        explicit[name] = prefix + path if path is not None else default
+    return _merge(found, explicit)
 
 
 def _tests(data: dict[str, object], prefix: str, files: set[str], auto: bool) -> list[tuple[str, str]]:
     found = _auto(prefix, "tests/", files) if auto else {}
-    for name, path in _declared(data, "test"):
-        found[name] = prefix + path if path is not None else found.get(name, prefix + f"tests/{name}.rs")
-    return sorted(found.items())
+    explicit = {
+        name: prefix + path if path is not None else found.get(name, prefix + f"tests/{name}.rs")
+        for name, path in _declared(data, "test")
+    }
+    return _merge(found, explicit)

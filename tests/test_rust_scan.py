@@ -80,3 +80,83 @@ def test_span_covers_comments_above_and_ends_at_body() -> None:
     assert commented.start <= offset <= commented.end
     helper = text.index("fn helper")
     assert not any(test.start <= helper <= test.end for test in scan_tests(text))
+
+
+TRICKY = """#[should_panic(expected = r#"bad "]"#)]
+#[test]
+#[ignore]
+fn raw_with_bracket() {}
+
+#[should_panic(expected = r#"\\"#)]
+#[test]
+#[ignore]
+fn raw_with_backslash() {}
+
+#[tokio::test(
+    // a comment with ] and "
+    flavor = "multi_thread",
+)]
+#[ignore]
+async fn comment_in_attribute() {}
+
+#[test]
+fn c_strings() {
+    let a = cr#"a " { " b"#;
+    let b = c"{";
+    let c = b"{";
+    let d = b'{';
+    let e = br#"}"#;
+}
+
+#[sqlx::test]
+async fn fn_pointer_parameter(pool: u8, cb: fn()) {}
+
+#[test]
+fn fn_pointer_result() -> Result<(), fn()> {
+    Ok(())
+}
+
+#[test]
+fn macro_with_mod() {
+    if stringify!(mod x) == "mod x" {}
+}
+
+#[test]
+pub(in crate::foo) fn restricted() {}
+
+#[test::other]
+fn not_a_test_path() {}
+
+macro_rules! template {
+    () => {
+        #[test]
+        fn from_macro() {}
+    };
+}
+
+#[test]
+fn last() {}
+"""
+
+
+def test_scanner_survives_tricky_lexemes() -> None:
+    """Defect: raw/C strings, comments in attributes or `fn`/`mod` inside types and macros derail the scanner."""
+    found = {test.name: (test.modules, test.ignored) for test in scan_tests(TRICKY)}
+    assert found == {
+        "raw_with_bracket": ((), True),
+        "raw_with_backslash": ((), True),
+        "comment_in_attribute": ((), True),
+        "c_strings": ((), False),
+        "fn_pointer_parameter": ((), False),
+        "fn_pointer_result": ((), False),
+        "macro_with_mod": ((), False),
+        "restricted": ((), False),
+        "last": ((), False),
+    }
+
+
+def test_span_does_not_reach_back_past_code_on_the_attribute_line() -> None:
+    """Defect: a comment above `fn helper() {} #[test] fn y()` joins test y although it describes helper."""
+    text = f"// {MARK} X-1.1\nfn helper() {{}} #[test] fn y() {{}}\n"
+    (test,) = scan_tests(text)
+    assert test.start > text.index(MARK)

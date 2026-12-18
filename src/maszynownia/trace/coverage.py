@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 from maszynownia.common import Finding, RuleResult, Status
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker
-from maszynownia.trace.rust import duplicated_ids, rust_cases, rust_problem
+from maszynownia.trace.rust import rust_cases, rust_problem
 from maszynownia.trace.specs import SCENARIO_ID, SpecDoc, known_scenarios
 
 
@@ -56,14 +56,14 @@ def cases_for(marker: Marker, cases: list[Case]) -> list[Case]:
     return found + [case for case in same_test if case.file == marker.path or stem in case.classname.split(".")]
 
 
-def blocked(marker: Marker, duplicated: set[tuple[str, str]]) -> str | None:
+def blocked(marker: Marker) -> str | None:
     """Why a marked test cannot pass whatever the report says (Rust: no package, ignored, ambiguous), or None."""
-    return rust_problem(marker.rust, duplicated) if marker.rust is not None else None
+    return rust_problem(marker.rust) if marker.rust is not None else None
 
 
-def _finding(marker: Marker, cases: list[Case], duplicated: set[tuple[str, str]]) -> Finding | None:
+def _finding(marker: Marker, cases: list[Case]) -> Finding | None:
     test = marker.test or f"line {marker.line}"
-    problem = blocked(marker, duplicated)
+    problem = blocked(marker)
     if problem is not None:
         return Finding("U4", marker.path, f"test {test} (spec: {marker.sid}) {problem}")
     matched = cases_for(marker, cases)
@@ -84,6 +84,5 @@ def check_results(markers: list[Marker], cases: list[Case] | None, unmeasured: s
         if unmeasured is None:
             return RuleResult("U4", title + " (not measured: [trace] junit = optional)")
         return RuleResult("U4", title, [Finding("U4", "--junit", unmeasured, Status.UNMEASURED)])
-    duplicated = duplicated_ids(markers)
-    found = [_finding(marker, cases, duplicated) for marker in markers]
+    found = [_finding(marker, cases) for marker in markers]
     return RuleResult("U4", title, [finding for finding in found if finding is not None])

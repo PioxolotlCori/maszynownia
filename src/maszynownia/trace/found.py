@@ -10,11 +10,11 @@ from maszynownia.trace.rust_cargo import CargoIndex
 
 def find_markers(repo: Repo, config: TraceConfig) -> list[Marker]:
     """All markers in the files matched by `[trace] tests`."""
-    cargo = CargoIndex(repo.files, repo.read)
-    found = []
-    for path in repo.files:
-        if not matches(path, config.tests):
-            continue
-        text = repo.read(path)
-        found.extend(rust_markers(path, text, cargo) if is_rust(path) else markers_in(path, text, config.test_def))
+    tests = [path for path in repo.files if matches(path, config.tests)]
+    found = [
+        marker for path in tests if not is_rust(path) for marker in markers_in(path, repo.read(path), config.test_def)
+    ]
+    rust = [(path, repo.read(path)) for path in tests if is_rust(path)]
+    if rust:
+        found.extend(rust_markers(rust, CargoIndex(repo.files, repo.read)))
     return found

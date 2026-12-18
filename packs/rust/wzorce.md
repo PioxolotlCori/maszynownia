@@ -18,8 +18,9 @@ Do `.masz/config.toml` repo kopiujesz tabele `[trace]` i `[repo]` z `pack.toml`.
 - Domyślnie (`[trace] tests` z paczki): pliki modułów testowych `src/**/tests.rs` (włączone przez
   `#[cfg(test)] mod tests;`), katalogi `src/**/tests/` i testy integracyjne w `tests/`, także w członkach workspace.
 - Testy w `mod tests { ... }` wewnątrz `src/lib.rs`, `src/main.rs` albo `src/bin/**` też są dopasowywane, ale tylko
-  po dopisaniu tych plików do `[trace] tests`. Wtedy każdy znacznik w kodzie poza testem w tych plikach jest błędem,
-  więc zalecane są osobne pliki `tests.rs`.
+  po dopisaniu tych plików do `[trace] tests`. Ma to dwa skutki: każdy znacznik w kodzie poza testem w tych plikach
+  jest błędem, a U8 przestaje traktować te pliki jako kod (zmiana opisu stanu zastanego może je wtedy zmienić bez
+  błędu). Dlatego zalecane są osobne pliki `tests.rs`.
 
 ## Znacznik scenariusza
 
@@ -59,8 +60,12 @@ Plik modułu pod `src/` przypisuję bibliotece, gdy pakiet ją ma, inaczej binar
   zawsze, nawet gdy CI uruchomiło go przez `--run-ignored`: pominięty test nie pokrywa scenariusza.
 - Test wyłączony przez `#[cfg(feature = "...")]` nie trafia do raportu, gdy cechy nie ma w CI: U4 zgłosi go jako
   brakujący. Uruchamiaj testy z cechami, których wymagają scenariusze.
-- Moduł włączony do biblioteki i do binarki naraz: liczy się wynik w bibliotece. Dwie definicje testu z tym samym
-  oczekiwanym przypadkiem U4 zgłasza jako niejednoznaczne.
+- Moduł włączony do biblioteki i do binarki naraz: liczy się wynik w bibliotece.
+- Dwie definicje testu z tym samym oczekiwanym przypadkiem (np. `#[cfg(unix)]` i `#[cfg(windows)]` o tej samej
+  nazwie, dwa bloki `#[cfg(feature)] mod sub`) U4 zgłasza jako niejednoznaczne, także gdy znacznik ma tylko jedna:
+  wynik z raportu mógłby pochodzić z tej drugiej. Nadaj im różne nazwy.
+- Testy generowane przez `macro_rules!` nie są rozpoznawane (ich ścieżka modułu zależy od miejsca wywołania):
+  znacznik w szablonie makra to błąd „poza testem”. Scenariusz pokrywa test napisany wprost.
 - `cargo nextest run --profile ci` w kroku CI, który uruchamia testy; `masz check` czyta ten sam raport, bez
   drugiego przebiegu. Doctesty nextest pomija: scenariusz nie może zależeć tylko od doctestu.
 - Lint i format: `cargo clippy --all-targets -- -D warnings` i `cargo fmt --check`, jak w standardzie kodu repo;
