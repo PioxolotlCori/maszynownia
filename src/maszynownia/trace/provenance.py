@@ -242,8 +242,8 @@ def _substitute_model_problem(reviewer: str, writer: str) -> str | None:
     name = _bare(reviewer)
     if not _MODEL_NAME.match(name) or _family(name) is None:
         return f"a {SUBSTITUTE} review names one bare model of a known family, not {reviewer!r} (ADR 0015)"
-    mine = _line_words(name)
-    if not mine or mine & _line_words(writer):
+    mine, theirs = _line_words(name), _line_words(writer)
+    if not mine or not theirs or mine & theirs:
         return f"a {SUBSTITUTE} review needs a model of another line than the author's {writer!r} (ADR 0015)"
     return None
 

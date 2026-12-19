@@ -149,3 +149,23 @@ def test_backlog_entry_hidden_or_closed_does_not_count(
     substitute(repo, ATTEMPT)
     code, out = accept_on_verdict(repo, capsys)
     assert code == 1 and "zalegle-recenzje" in out
+
+
+def test_author_without_a_line_word_or_chatgpt_brand_cannot_be_told_apart(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: an author model without a line word (`gpt-5`) or a `chatgpt` reviewer passes as another line."""
+    make_change(repo, author="openai/gpt-5")
+    write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
+    for model in ("gpt-5-high", "chatgpt-4o-latest"):
+        verdict(
+            repo,
+            "- dostawca: openai",
+            f"- model: {model}",
+            "- data: 2026-12-19",
+            "- autorka: openai/gpt-5",
+            f"- decyzja: {ACCEPTED}",
+            "- niezaleznosc: zastepcza",
+            ATTEMPT,
+        )
+        assert accept_on_verdict(repo, capsys)[0] == 1, model

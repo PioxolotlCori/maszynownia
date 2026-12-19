@@ -48,7 +48,7 @@ Wybrana opcja: A.
    (bez prefiksu dostawcy, tagu i spacji, kropki tylko między cyframi) z **innej linii** niż model autorki: słowa
    nazwy (litery, co najmniej dwie, bez marki jak `claude`, `gpt`, `gemini` i bez `latest`, `preview`) muszą być
    niepuste i rozłączne ze słowami modelu autorki (`opus` → `sonnet` tak, `opus-5` → `opus-4` nie, sam `claude`
-   albo `gpt-5` nie). `proba` ma postać `<RRRR-MM-DD> <narzędzie>: <błąd>`.
+   albo `gpt-5` nie; autorka bez słowa linii, np. `gpt-5`, nie dopuszcza recenzji zastępczej). `proba` ma postać `<RRRR-MM-DD> <narzędzie>: <błąd>`.
 3. **Zaległe recenzje:** `.masz/zalegle-recenzje.md` wymienia zmiany przyjęte zastępczo: linie `- <id>` (może być
    `- <id>: <etap>, <data>`) przed pierwszym nagłówkiem `##`, poza blokami kodu i komentarzami HTML; przejrzana
    zmiana znika z pliku (nie ma sekcji „zrobione”). Gdy inny dostawca wraca,
