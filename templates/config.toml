@@ -30,7 +30,8 @@ default_branch = "main"
 [gates]
 # Extra gate files (U9: gate files and code never change in one PR, so a loosened gate is reviewed on its own,
 # ADR 0014), globs added to the defaults: CI pipelines; tool configs in any directory (clippy, deny, rustfmt,
-# .cargo/config, nextest, ruff*.toml, mypy, eslint, markdownlint, gitleaks, security-ignore.toml, standard.toml and its
-# baseline, tests/docs.rs); .masz/**, hooks/**; targets of symlinked gate files. Cargo.toml and pyproject.toml count
-# only through their lint tables. The defaults cannot be removed, and the fork point's config counts too.
+# .cargo/config, nextest, ruff*.toml, mypy, eslint, markdownlint, gitleaks, security-ignore.toml, standard.toml,
+# tests/docs.rs); .masz/config.toml, hooks/**; paths reached through symlinked gate files or directories.
+# Not gates: debt files (.masz/baseline.json, guarded by U0) and retrospectives (.masz/retro/).
+# Cargo.toml and pyproject.toml count only through their lint tables. The defaults cannot be removed, and the fork point's config counts too.
 paths = []

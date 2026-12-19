@@ -119,8 +119,9 @@ jakości przy Z2 i Z3):
 - Specyfikację i plan przyjmuje recenzentka osobno, w tej samej kolejności co dotąd (plan powstaje na przyjętej
   specyfikacji, `masz akceptuj --etap plan` wymaga przyjętej i niezmienionej specyfikacji).
 - N4 (U5 i `masz akceptuj`, [ADR 0002](0002-reguly-masz-check.md)): przyjęcie na werdykcie wymaga linii
-  `**Klasa**: Z1|Z2|Z3` w `proposal.md` i `Autorka: <dostawca>/<model>` w `stan.md`; werdykt dostawcy autorki
-  (także pod aliasem, za bramką albo z modelem rodziny autorki), werdykt przy Z3 i werdykt z inną autorką (pełne
+  `**Klasa**: Z1|Z2|Z3` w `proposal.md` i `Autorka: <dostawca>/<model>` w `stan.md`; dostawca to nazwa z zamkniętej
+  listy w ADR 0002 (nieznana nazwa, narzędzie albo brama = błąd, nigdy „inny dostawca”); werdykt dostawcy autorki
+  (także pod aliasem albo z modelem rodziny autorki, po obu stronach), werdykt przy Z3 i werdykt z inną autorką (pełne
   `<dostawca>/<model>`) niż w `stan.md` są odrzucane, a U5 sprawdza w CI cały werdykt jeszcze raz. Wiadomość właściciela przyjmuje każdą
   klasę (zmiany przyjęte przed tym ADR zostają ważne bez nowych linii).
 
