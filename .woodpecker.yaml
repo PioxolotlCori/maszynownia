@@ -1,4 +1,8 @@
 # CI: code standard gate, security scans, tests and `masz check` on the repo itself (dogfooding, ADR 0002).
+# Agent pool: pioxokomp takes only workflows labelled `pool: cori`; nas-vm (`pool=*`) takes any, so it covers a sleeping computer.
+labels:
+  pool: cori
+
 when:
   - event: [push, pull_request, manual, cron]
     branch: main
