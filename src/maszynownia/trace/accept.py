@@ -1,4 +1,8 @@
-"""`masz akceptuj`: records the owner's acceptance of a change's spec or plan, with evidence (ADR 0006)."""
+"""`masz akceptuj`: records the acceptance of a change's spec or plan, with evidence (ADR 0006, 0014).
+
+Evidence is either an other-provider verdict file (`werdykt-<stage>.md`, classes Z1/Z2) or the owner's answer in the
+conversation (message, quote, date; class Z3).
+"""
 
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from maszynownia.trace.described import description_problems, is_description
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
 from maszynownia.trace.specs import load_specs
+from maszynownia.trace.verdict import names_verdict, verdict_problems
 
 # Set by whoever launches a stage session (zmiana, plan, buduj, zamknij, opisz): it never records an acceptance.
 STAGE_SESSION_ENV = "MASZ_SESJA_ETAPU"
@@ -90,8 +95,9 @@ def _save(repo: Repo, change: str, entries: dict[str, Entry]) -> None:
 def _refuse_in_stage_session() -> None:
     if (stage := stage_session()) is not None:
         raise AcceptanceError(
-            f"refused in a stage session ({STAGE_SESSION_ENV}={stage}): the owner accepts in the conversation and "
-            "the orchestrator records it outside the stage session (ADR 0006)"
+            f"refused in a stage session ({STAGE_SESSION_ENV}={stage}): the orchestrator records the acceptance "
+            "outside the stage session, from an other-provider verdict (Z1/Z2) or the owner's answer (Z3) "
+            "(ADR 0006, 0014)"
         )
 
 
@@ -100,9 +106,16 @@ def accept(repo: Repo, change: str, stage: str, kto: str, dowod: str) -> str:
     _refuse_in_stage_session()
     if not kto.strip():
         raise AcceptanceError("--kto must not be empty")
-    if missing := evidence_problems(dowod):
-        raise AcceptanceError("--dowod lacks " + ", ".join(missing) + ' (e.g. "<message ID>: „<answer>”, 2026-12-17")')
     entries = _load(repo, change)
+    if names_verdict(dowod):
+        if bad := verdict_problems(repo, change, stage, dowod):
+            raise AcceptanceError("--dowod: " + "; ".join(bad))
+    elif missing := evidence_problems(dowod):
+        raise AcceptanceError(
+            "--dowod lacks "
+            + ", ".join(missing)
+            + f' (e.g. "<message ID>: „<answer>”, 2026-12-17"; Z1/Z2: werdykt-{stage}.md)'
+        )
     sums = current_sums(repo, change, stage)
     problems = _spec_problems(repo, change, sums) if stage == "spec" else _plan_problems(repo, change, entries, sums)
     if problems:

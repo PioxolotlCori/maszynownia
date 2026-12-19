@@ -1,4 +1,7 @@
-"""Agent hook PreToolUse: H1 no self-acceptance, H2 no edits of accepted files (ADR 0006). Hooks only refuse."""
+"""Agent hook PreToolUse: H1 no self-acceptance, H2 no edits of accepted files or verdicts (ADR 0006, 0014).
+
+Hooks only refuse.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +10,7 @@ import re
 from pathlib import Path
 
 from maszynownia.common import GitError, open_repo
-from maszynownia.trace.accept import STAGE_SESSION_ENV
+from maszynownia.trace.accept import STAGE_SESSION_ENV, stage_session
 from maszynownia.trace.acceptance import (
     ACCEPTANCE,
     AcceptanceError,
@@ -16,30 +19,46 @@ from maszynownia.trace.acceptance import (
     read_acceptance,
     stage_of,
 )
-from maszynownia.trace.specs import change_of
+from maszynownia.trace.specs import CHANGES_DIR, change_of
+from maszynownia.trace.verdict import is_verdict
 
 # `masz akceptuj`, `uvx ... masz akceptuj`, `python -m maszynownia akceptuj`, on any line of the command.
 _SELF_ACCEPT = re.compile(r"\bmasz(?:ynownia)?\b[^\n]*\bakceptuj\b")
-# Best effort: a shell command that names akceptacja.yaml and could write it (redirect or a writing program).
-_SHELL_WRITE = re.compile(r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b")
+# Best effort: a shell command that names akceptacja.yaml or a verdict file and could write it (redirect or a writing
+# program).
+# git commands that write the working tree count too: the subcommand right after `git` and its global options (as
+# _GIT_COMMIT in turn/close.py), so `git diff --merge-base` or a change named `reset-password` is not a write.
+_SHELL_WRITE = re.compile(
+    r">|\b(?:tee|sed|mv|cp|rm|ln|dd|truncate|perl|python\d*(?:\.\d+)?)\b"
+    r"|(?:^|[\s;&|(])git(?:\s+-[-\w.]+(?:[ =][^\s;&|]+)?)*\s+"
+    r"(?:checkout|restore|apply|am|cherry-pick|stash|reset|revert|merge|rebase|pull|switch|clean)\b"
+)
+_ACCEPTANCE_NAME = re.compile(re.escape(ACCEPTANCE), re.IGNORECASE)
 # Clearing the stage session marker that makes `masz akceptuj` refuse (unset, env -u, empty assignment).
 _STAGE_ENV_CLEAR = re.compile(
     rf"\bunset\b[^\n;&|]*\b{STAGE_SESSION_ENV}\b|-u\s*{STAGE_SESSION_ENV}\b|\b{STAGE_SESSION_ENV}=(?:\s|$|[;&|]|''|\"\")"
 )
+# Any `werdykt-` name in any case: covers globs (`werdykt-*.md`) and case variants, not `werdykty.md`.
+_VERDICT_NAME = re.compile(r"werdykt-", re.IGNORECASE)
 WRITE_TOOLS = ("Edit", "MultiEdit", "Write", "NotebookEdit")
 _RECORDED_OUTSIDE = (
-    "the owner accepts in the conversation and the orchestrator records it outside the stage session "
-    "(`masz akceptuj ... --dowod`, ADR 0006)"
+    "the orchestrator records acceptances outside the stage session, from an other-provider verdict (Z1/Z2) or the "
+    "owner's answer (Z3) (`masz akceptuj ... --dowod`, ADR 0006, 0014)"
 )
 
 
 def _h1(command: str) -> str | None:
     if _SELF_ACCEPT.search(command):
-        return f"H1: an agent never accepts; {_RECORDED_OUTSIDE}. End your stage with a [D3] question to the owner."
+        return (
+            f"H1: an agent never accepts; {_RECORDED_OUTSIDE}. End your stage with a request for review and "
+            "acceptance (a [D3] question only for Z3)."
+        )
     if _STAGE_ENV_CLEAR.search(command):
         return f"H1: {STAGE_SESSION_ENV} marks this stage session; clearing it is refused."
-    if ACCEPTANCE in command and _SHELL_WRITE.search(command):
+    if _ACCEPTANCE_NAME.search(command) and _SHELL_WRITE.search(command):
         return f"H1: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}. Read it with cat."
+    if stage_session() is not None and _VERDICT_NAME.search(command) and _SHELL_WRITE.search(command):
+        return "H1: a verdict file is written by the orchestrator from the reviewer's answer, never in a stage session."
     return None
 
 
@@ -87,10 +106,22 @@ def _target(tool_input: dict[str, object], cwd: str) -> tuple[Path, str, str] | 
     if not isinstance(raw, str) or not raw:
         return None
     located = _repo_path(Path(cwd, raw))
-    change = change_of(located[1]) if located else None
-    if located is None or change is None:
+    if located is None:
         return None
-    return located[0], located[1], change
+    rel = located[1]
+    # Case-insensitive file systems: `OpenSpec/changes/<id>/...` is the same file (consistent with is_protected).
+    canonical = CHANGES_DIR + rel[len(CHANGES_DIR) :] if rel.lower().startswith(CHANGES_DIR) else rel
+    change = change_of(canonical)
+    return (located[0], rel, change) if change is not None else None
+
+
+def _written_elsewhere(name: str) -> str | None:
+    """Files of a change that no agent edits: the acceptance file always, a verdict inside a stage session."""
+    if name.lower() == ACCEPTANCE:
+        return f"H2: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}."
+    if is_verdict(name) and stage_session() is not None:
+        return f"H2: {name} is written by the orchestrator from the reviewer's answer, never in a stage session."
+    return None
 
 
 def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
@@ -98,9 +129,9 @@ def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
     if target is None:
         return None
     root, rel, change = target
-    name = rel.removeprefix(change_dir(change))
-    if name == ACCEPTANCE:
-        return f"H2: akceptacja.yaml is written only by `masz akceptuj`; {_RECORDED_OUTSIDE}."
+    name = rel[len(change_dir(change)) :]  # the prefix may differ in letter case only
+    if reason := _written_elsewhere(name):
+        return reason
     stage = stage_of(name)
     repo = open_repo(root)
     try:
@@ -116,8 +147,9 @@ def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
         return None  # e.g. ticking a box in tasks.md: the accepted content stays the same
     return (
         f"H2: {rel} is covered by the `{stage}` acceptance of change {change!r} ({entries[stage].kto}). "
-        "Changing it needs a new acceptance: stop and ask the owner a [D3] question about withdrawing it "
-        f"(the orchestrator runs `masz akceptuj {change} --etap {stage} --wycofaj`), then edit, then accept again."
+        "Changing it needs a new acceptance: stop and ask the orchestrator to withdraw it "
+        f"(`masz akceptuj {change} --etap {stage} --wycofaj`; Z3: after a [D3] question to the owner), then edit, "
+        "then a new verdict (Z1/Z2) or the owner's answer (Z3)."
     )
 
 

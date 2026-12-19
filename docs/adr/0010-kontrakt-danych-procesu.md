@@ -34,13 +34,14 @@ udostępnić te dane, żeby konsument tylko wyświetlał?
 Wybrana opcja: plik danych procesu i `masz stan --json`, decyzja właściciela z 2026-12-15 (odpowiedź 1b na pytania
 zmiany zakładki procesu w atlasie).
 
-- `docs/reference/proces.json` (schemat `masz-proces/1`): etapy (komenda, kto, co powstaje, co zamyka etap,
-  akceptacja, ADR), role, akceptacje i pliki, które obejmują, etapy zmiany z etykietami, łańcuch dowodu, bramki,
-  klasy K1-K3 z delegacją K3, klasy D1-D3, lista ADR z tytułem i statusem. JSON, bo stdlib nie czyta YAML.
+- `docs/reference/proces.json` (schemat `masz-proces/2` od ADR 0014; `/1` miał klasy K1-K3 i delegację K3):
+  etapy (komenda, kto, co powstaje, co zamyka etap, akceptacja, ADR), role, akceptacje i pliki, które obejmują,
+  etapy zmiany z etykietami, łańcuch dowodu, bramki, klasy zmian Z1-Z3, klasy decyzji D1 i D3, lista ADR z tytułem
+  i statusem. JSON, bo stdlib nie czyta YAML.
   Leży w `docs/`, więc trafia do każdego klonu, który pobiera dokumentację.
 - Plik jest pisany ręcznie (opisy nie wynikają z kodu), a `tests/test_contract.py` porównuje z repo wszystko, co da
-  się wyliczyć: etapy z `commands/`, role z `agents/`, akceptacje i etapy zmiany z kodu, wyzwalacze K3 z walidacji
-  `[klasy]`, kody klas z tabel ADR 0007 i 0009, reguły z ADR 0002, listę ADR (numer, plik, tytuł, status)
+  się wyliczyć: etapy z `commands/`, role z `agents/`, akceptacje i etapy zmiany z kodu, kody klas
+  z tabel ADR 0014 i 0009, reguły z ADR 0002, listę ADR (numer, plik, tytuł, status)
   z `docs/adr/`. Nowa komenda, agentka, ADR albo reguła bez wpisu = czerwony test.
 - `masz stan --json` (schemat `masz-stan/1`) zawsze wypisuje jeden dokument JSON: `schema`, `head` (commit repo
   albo `null`), `junit` (czy są wyniki testów), `errors` (repo lub konfiguracja nieczytelne, zły raport JUnit; kod

@@ -13,9 +13,9 @@ context: |
 
 rules:
   proposal:
-    - Podaj klasę ryzyka K1-K3 z uzasadnieniem (wyzwalacze z ADR 0007 maszynowni)
+    - Podaj klasę zmiany Z1-Z3 z uzasadnieniem (wyzwalacze z ADR 0014 maszynowni); przy pliku bramki oceń, czy zaostrza, zmienia czy luzuje
     - Podaj, co jest poza zakresem i dlaczego
-    - Pytania bez odpowiedzi wpisz do tabeli „Pytania otwarte” (pytanie, klasa D2/D3, rekomendacja jako default D2, termin, co blokuje)
+    - Pytanie bez odpowiedzi rozstrzygnij sama i zapisz w sekcji „Założenia” z powodem (D1); do tabeli „Pytania otwarte” (pytanie, rekomendacja, co blokuje) tylko pytania D3
   specs:
     - Przypadki brzegowe to osobne scenariusze
   tasks:

@@ -45,15 +45,15 @@ DEFAULT_TEST_DEF = (
 
 JUNIT_MODES = ("required", "optional")
 
-# K3 triggers (ADR 0007). The owner may let the agent merge K3 changes whose triggers are all delegable without
-# asking; the rest always need explicit owner consent (D3, ADR 0011), so the config cannot delegate them.
-K3_DELEGABLE = ("bramki", "ci", "wdrozenie")
-K3_NEVER_DELEGABLE = ("sekrety", "siec", "uprawnienia", "dane_uzytkownika", "migracje")
-
 _KEYS = {
     "layout": {"docs_allow", "scratch_words"},
     "trace": {"code", "tests", "junit", "test_def"},
-    "klasy": {"agent_scala_k3"},
+}
+
+# Tables that existed once and are gone on purpose: the error says why instead of a bare "unknown table".
+_REMOVED = {
+    "klasy": "[klasy] was removed by ADR 0014: outside Z3 the agent merges by itself, and Z3 is never delegable "
+    "(explicit owner consent, D3); delete the table",
 }
 
 
@@ -78,17 +78,9 @@ class TraceConfig:
 
 
 @dataclass(frozen=True)
-class ClassesConfig:
-    """K3 triggers whose changes the agent merges without asking after green CI and a K3 review (ADR 0007, 0011)."""
-
-    agent_merges_k3: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class Config:
     layout: LayoutConfig = field(default_factory=LayoutConfig)
     trace: TraceConfig = field(default_factory=TraceConfig)
-    classes: ClassesConfig = field(default_factory=ClassesConfig)
 
 
 def _strings(table: dict[str, object], name: str, key: str) -> tuple[str, ...] | None:
@@ -142,19 +134,6 @@ def _trace(raw: dict[str, object]) -> TraceConfig:
     )
 
 
-def _classes(raw: dict[str, object]) -> ClassesConfig:
-    triggers = _strings(_table(raw, "klasy"), "klasy", "agent_scala_k3") or ()
-    for trigger in triggers:
-        if trigger in K3_NEVER_DELEGABLE:
-            raise ConfigError(
-                f"[klasy] agent_scala_k3: {trigger!r} is never delegable, "
-                "it needs explicit owner consent (D3, ADR 0011)"
-            )
-        if trigger not in K3_DELEGABLE:
-            raise ConfigError(f"[klasy] agent_scala_k3: unknown trigger {trigger!r}, one of {', '.join(K3_DELEGABLE)}")
-    return ClassesConfig(agent_merges_k3=triggers)
-
-
 def load_config(root: Path) -> Config:
     """Load the repo config; a missing file means defaults, a broken one raises ConfigError."""
     path = root / CONFIG_PATH
@@ -164,7 +143,10 @@ def load_config(root: Path) -> Config:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
         raise ConfigError(str(exc)) from exc
+    removed = sorted(set(raw) & set(_REMOVED))
+    if removed:
+        raise ConfigError(_REMOVED[removed[0]])
     unknown = sorted(set(raw) - set(_KEYS))
     if unknown:
         raise ConfigError(f"unknown tables: {', '.join(unknown)}")
-    return Config(layout=_layout(raw), trace=_trace(raw), classes=_classes(raw))
+    return Config(layout=_layout(raw), trace=_trace(raw))

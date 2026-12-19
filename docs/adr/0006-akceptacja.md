@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0014
 date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,17 @@ enforced-by: masz check U5; masz akceptuj (dowód, odmowa w sesji etapu); haki H
 ---
 
 # ADR 0006: Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2
+
+Zmieniony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): specyfikację i plan zmian Z1/Z2 przyjmuje
+recenzentka innego dostawcy niż autorka, a dowodem jest jej werdykt w katalogu zmiany (`werdykt-spec.md`,
+`werdykt-plan.md`); właściciel odpowiada `[D3]` tylko przy Z3. Plan nie jest już decyzją D2 z terminem.
+`--dowod` przyjmuje teraz dwie postacie: `werdykt-<etap>.md` (plik istnieje, decyzja `PRZYJMUJĘ`, sumy równe
+bieżącym) albo wiadomość, cytat i datę (Z3). Pliki werdyktu chronią przed sesją etapu haki H1 (polecenia powłoki i git)
+i H2 (narzędzia edycji) oraz zakres tur; nazwy chronione porównywane bez względu na wielkość liter. Łatka napisana
+gdzie indziej i nałożona bez nazwy pliku zostaje poza hakami: to sygnał, nie zabezpieczenie (niżej), łapie ją
+przegląd i diff PR. Format
+`akceptacja.yaml`, sumy i odmowa w sesji etapu bez zmian; U5 zmieni się w kroku N4 (dostawca werdyktu inny niż
+autorka przy Z1/Z2). Poniżej „właściciel” przy Z1/Z2 czytaj „recenzentka innego dostawcy”.
 
 Poprawiony 2026-12-17 decyzją właściciela repo (kanał rozmowy, wiadomość 1582896817035550832, odpowiedź „1a” na
 pytanie „Czym ma być akceptacja specyfikacji?”): akceptacja to decyzja właściciela w rozmowie, a `akceptacja.yaml`

@@ -34,7 +34,7 @@ Wybrana opcja: L0-L6 (E0), U0-U6 (E1), U7 (E2.2) i U8 (E3, [ADR 0013](0013-opis-
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
-| L0 | fałszywym zaliczeniem, gdy nie da się czytać repo lub konfiguracji | `git rev-parse` w katalogu (poza repo: `UNMEASURED`) i poprawność `.masz/config.toml` (nieznany klucz = błąd; `[klasy] agent_scala_k3` tylko z delegowalnymi wyzwalaczami K3, ADR 0007) |
+| L0 | fałszywym zaliczeniem, gdy nie da się czytać repo lub konfiguracji | `git rev-parse` w katalogu (poza repo: `UNMEASURED`) i poprawność `.masz/config.toml` (nieznany klucz = błąd; tabela `[klasy]` = błąd z odesłaniem do ADR 0014) |
 | L1 | zaśmiecaniem `docs/` treścią, której generator dokumentacji nie powinien widzieć | każdy plik w `docs/` pasuje do listy dozwolonych ścieżek (domyślne + `[layout] docs_allow`) |
 | L2 | dopisywaniem nowych specyfikacji do legacy `docs/specs/` | pliki `docs/specs/**` w drzewie roboczym minus pliki w `--base` (`git ls-tree`); bez `--base` lub przy nieznanym `--base` `UNMEASURED`, chyba że `docs/specs/` nie istnieje |
 | L3 | commitowaniem notatek roboczych jako dokumentacji | słowa segmentów ścieżek w `docs/` i `openspec/` (poza `openspec/changes/`) wobec wzorców `notatk*`, `szkic*`, `draft*`, `todo*`, `dziennik*`, `wip`, `scratch`, `tmp` (+ `[layout] scratch_words`) |

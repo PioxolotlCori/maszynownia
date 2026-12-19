@@ -1,0 +1,126 @@
+"""`werdykt-<stage>.md`: an other-provider reviewer's verdict on the spec or plan of a change (ADR 0014).
+
+The orchestrator writes the file outside the stage session from the reviewer's structured answer (the reviewer only
+reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>.md` accepts the stage only when the
+verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
+reviewer's provider differs from the author's is checked by U5 later (ADR 0014, N4), not here.
+"""
+
+from __future__ import annotations
+
+import re
+
+from maszynownia.common import Repo
+from maszynownia.trace.acceptance import AcceptanceError, change_dir, current_sums
+
+ACCEPTED = "PRZYJMUJ\u0118"  # Polish "I accept": the reviewer's decision word in the verdict file
+FIELDS = ("dostawca", "model", "data", "autorka", "decyzja")
+SUMS_SECTION = "Sumy"
+_FIELD = re.compile(r"^- (\w+): *(.*?) *$")
+_SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
+_SECTION = re.compile(r"^## +(.+?) *$")
+_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def verdict_file(stage: str) -> str:
+    return f"werdykt-{stage}.md"
+
+
+def is_verdict(name: str) -> bool:
+    """A verdict file of a change (name relative to the change directory), in any letter case."""
+    return name.lower() in (verdict_file("spec"), verdict_file("plan"))
+
+
+def names_verdict(dowod: str) -> bool:
+    """The evidence points at a verdict file instead of the owner's message."""
+    return dowod.strip().startswith("werdykt-")
+
+
+def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Lines before the first `## ` heading (the header) and the lines of each `## ` section; fenced code is skipped.
+
+    A section heading that appears twice raises AcceptanceError: a second `## Sumy` must not add or replace rows.
+    """
+    header: list[str] = []
+    sections: dict[str, list[str]] = {}
+    current = header
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE.match(line):
+            in_fence = not in_fence
+        elif in_fence:
+            continue
+        elif heading := _SECTION.match(line):
+            if heading[1] in sections:
+                raise AcceptanceError(f"duplicate section {heading[1]!r}")
+            current = sections[heading[1]] = []
+        else:
+            current.append(line)
+    return header, sections
+
+
+def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for key, value in pairs:
+        if key in found:
+            raise AcceptanceError(f"duplicate {what} {key!r}")
+        found[key] = value
+    return found
+
+
+def _fields(header: list[str]) -> dict[str, str]:
+    """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision."""
+    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS]
+    return _unique(pairs, "field")
+
+
+def _sums(section: list[str]) -> dict[str, str]:
+    """Checksums from the `## Sumy` table only, one row per file."""
+    pairs = [(m[1].strip(), m[2].lower()) for line in section if (m := _SUM_ROW.match(line))]
+    return _unique(pairs, "checksum row for")
+
+
+def _field_problems(fields: dict[str, str]) -> list[str]:
+    problems = [f"no `- {key}:` line before the first section" for key in FIELDS if not fields.get(key)]
+    if fields.get("data") and not _DATE.match(fields["data"]):
+        problems.append("`data` is not YYYY-MM-DD")
+    provider, slash, model = fields.get("autorka", "").partition("/")
+    if fields.get("autorka") and not (slash and provider.strip() and model.strip()):
+        problems.append("`autorka` is not <provider>/<model>")
+    if fields.get("decyzja") and fields["decyzja"] != ACCEPTED:
+        problems.append(f"decision is {fields['decyzja']!r}, not {ACCEPTED}")
+    return problems
+
+
+def _sum_problems(listed: dict[str, str], now: dict[str, str]) -> list[str]:
+    problems = [f"{name}: not reviewed (no checksum in the verdict)" for name in sorted(set(now) - set(listed))]
+    problems += [f"{name}: reviewed but gone" for name in sorted(set(listed) - set(now))]
+    problems += [
+        f"{name}: changed after the review" for name in sorted(set(now) & set(listed)) if now[name] != listed[name]
+    ]
+    return problems
+
+
+def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[str]:
+    """Why `dowod` is not a valid verdict for this stage; empty when the verdict accepts the current files.
+
+    A verdict that cannot be read (encoding, I/O) or has a duplicate field or checksum row raises AcceptanceError.
+    """
+    expected = verdict_file(stage)
+    if dowod.strip() != expected:
+        return [f"must name {expected} for --etap {stage}"]
+    path = change_dir(change) + expected
+    if path not in repo.files:  # exact name, not git-ignored (like akceptacja.yaml)
+        return [f"{path} does not exist (exact name, not ignored by git)"]
+    try:
+        text = (repo.root / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise AcceptanceError(f"{expected} cannot be read as UTF-8: {exc}") from exc
+    try:
+        header, sections = _sections(text)
+        problems = _field_problems(_fields(header))
+        problems += _sum_problems(_sums(sections.get(SUMS_SECTION, [])), current_sums(repo, change, stage))
+    except AcceptanceError as exc:
+        raise AcceptanceError(f"{expected}: {exc}") from exc
+    return [f"{expected}: {problem}" for problem in problems]
