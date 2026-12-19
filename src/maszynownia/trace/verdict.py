@@ -15,6 +15,13 @@ from maszynownia.trace.acceptance import AcceptanceError, change_dir, current_su
 
 ACCEPTED = "PRZYJMUJ\u0118"  # Polish "I accept": the reviewer's decision word in the verdict file
 FIELDS = ("dostawca", "model", "data", "autorka", "decyzja")
+# Optional (ADR 0015): `niezaleznosc: zastepcza` marks a substitute review by the author's provider after a failed
+# attempt at another provider, recorded in `proba: <YYYY-MM-DD> <tool>: <error>`.
+INDEPENDENCE = "niezaleznosc"
+ATTEMPT = "proba"
+OTHER_PROVIDER = "inny-dostawca"
+SUBSTITUTE = "zastepcza"
+OPTIONAL = (INDEPENDENCE, ATTEMPT)
 SUMS_SECTION = "Sumy"
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
@@ -71,7 +78,7 @@ def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
 
 def _fields(header: list[str]) -> dict[str, str]:
     """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision."""
-    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS]
+    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS + OPTIONAL]
     return _unique(pairs, "field")
 
 
@@ -90,6 +97,12 @@ def _field_problems(fields: dict[str, str]) -> list[str]:
         problems.append("`autorka` is not <provider>/<model>")
     if fields.get("decyzja") and fields["decyzja"] != ACCEPTED:
         problems.append(f"decision is {fields['decyzja']!r}, not {ACCEPTED}")
+    independence = fields.get(INDEPENDENCE, OTHER_PROVIDER)
+    if independence not in (OTHER_PROVIDER, SUBSTITUTE):
+        problems.append(f"`{INDEPENDENCE}` is {independence!r}, not {OTHER_PROVIDER} or {SUBSTITUTE}")
+    attempt = fields.get(ATTEMPT, "")
+    if independence == SUBSTITUTE and not (_DATE.match(attempt[:10]) and attempt[10:].strip()):
+        problems.append(f"a {SUBSTITUTE} review needs `- {ATTEMPT}: <YYYY-MM-DD> <tool>: <error>` (ADR 0015)")
     return problems
 
 

@@ -5,6 +5,10 @@ The class is the `**Klasa**: Z1|Z2|Z3` line of `proposal.md`; the author is the 
 changes accepted by the owner before ADR 0014 stay valid without the new lines. A provider is one of PROVIDERS (aliases
 resolved); gateways and tools are refused, and on both sides the model's family must belong to the declared provider,
 so neither an alias, a gateway nor a tool name hides that the reviewer and the author share a provider.
+
+A substitute review (ADR 0015: `niezaleznosc: zastepcza` after a failed attempt at another provider) may share the
+author's provider, but needs another model than the author's and the change listed in BACKLOG until another provider
+reviews it later.
 """
 
 from __future__ import annotations
@@ -13,12 +17,14 @@ import re
 
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import AcceptanceError, change_dir
-from maszynownia.trace.verdict import verdict_fields, verdict_file, verdict_problems
+from maszynownia.trace.verdict import INDEPENDENCE, SUBSTITUTE, verdict_fields, verdict_file, verdict_problems
 
 CLASSES = ("Z1", "Z2", "Z3")
 OWNER_ONLY = "Z3"
 PROPOSAL = "proposal.md"
 STATE = "stan.md"
+BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
+_BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?:\s|$)")
 _FENCE = re.compile(r"^[ \t]*(```|~~~)")
 _CLASS_LINE = re.compile(r"^\*\*Klasa\*\*:(.*)$", re.IGNORECASE)
 _AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
@@ -179,11 +185,29 @@ def _reviewer_problems(fields: dict[str, str], writer: tuple[str, str] | None) -
         return problems
     writers, author_problems = _side_problems(f"{STATE} author", *writer)
     problems += author_problems
-    if shared := sorted(reviewers & writers):
+    shared = sorted(reviewers & writers)
+    if shared and fields.get(INDEPENDENCE) != SUBSTITUTE:
         problems.append(f"the reviewer's provider {shared[0]!r} is the author's: needs another provider (ADR 0014)")
+    elif shared and _bare(fields.get("model", "")) == _bare(writer[1]):
+        problems.append(f"a {SUBSTITUTE} review needs another model than the author's {writer[1]!r} (ADR 0015)")
     if author(fields.get("autorka", "")) != writer:
         problems.append(f"the verdict reviews author {fields.get('autorka', '')!r}, {STATE} names {'/'.join(writer)!r}")
     return problems
+
+
+def backlog(repo: Repo) -> set[str]:
+    """Change ids listed in BACKLOG (`- <id> ...` lines outside fenced code)."""
+    return {
+        match[1]
+        for match in (_BACKLOG_LINE.match(line) for line in _lines(repo, BACKLOG, re.compile("^(.*)$")))
+        if match
+    }
+
+
+def _backlog_problems(repo: Repo, change: str, fields: dict[str, str]) -> list[str]:
+    if fields.get(INDEPENDENCE) != SUBSTITUTE or change in backlog(repo):
+        return []
+    return [f"a {SUBSTITUTE} review needs the line `- {change}` in {BACKLOG} until another provider reviews it"]
 
 
 def verdict_provenance(repo: Repo, change: str, stage: str) -> list[str]:
@@ -201,7 +225,8 @@ def verdict_provenance(repo: Repo, change: str, stage: str) -> list[str]:
     if path not in repo.files:
         return [*problems, f"{verdict_file(stage)} is gone"]
     try:
-        return problems + _reviewer_problems(verdict_fields(repo, path), writer)
+        fields = verdict_fields(repo, path)
+        return problems + _reviewer_problems(fields, writer) + _backlog_problems(repo, change, fields)
     except AcceptanceError as exc:
         return [*problems, str(exc)]
 

@@ -84,6 +84,9 @@ znanych błędów lokalnych w README repo, zmiana reguł procesu.
      model, data, autorka, sumy sha256 propozycji i delt, `PRZYJMUJĘ` albo `ZASTRZEŻENIA` z listą). Przy
      zastrzeżeniach poprawiasz pliki w nowej turze i prosisz o nowy werdykt. Po `PRZYJMUJĘ` orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod werdykt-spec.md`.
+     Gdy innego dostawcy nie ma (błąd narzędzia, limit), recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
+     dostawca autorki innym modelem w świeżej sesji, pola `niezaleznosc` i `proba` w werdykcie, linia w
+     `.masz/zalegle-recenzje.md`.
    - Z3: pytanie `[D3]` o przyjęcie specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.
    Zapis zawsze poza sesją etapu: hak H1 odmówi, a `masz akceptuj` odmawia przy ustawionej zmiennej

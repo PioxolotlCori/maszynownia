@@ -37,5 +37,8 @@ przyjęciu planu.
      w `openspec/changes/<id>/werdykt-plan.md` (pola jak `werdykt-spec.md`, sumy `design.md` i `tasks.md`). Przy
      zastrzeżeniach poprawiasz plan i prosisz o nowy werdykt. Po `PRZYJMUJĘ` orkiestratorka zapisuje
      `masz akceptuj <id> --etap plan --kto <dostawca/model> --dowod werdykt-plan.md`.
+     Gdy innego dostawcy nie ma (błąd narzędzia, limit), recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
+     dostawca autorki innym modelem w świeżej sesji, pola `niezaleznosc` i `proba` w werdykcie, linia w
+     `.masz/zalegle-recenzje.md`.
    - Z3: pytanie `[D3]` o przyjęcie planu; tylko jawna odpowiedź właściciela, zapis z ID wiadomości, cytatem i datą.
    Akceptację zapisuje orkiestratorka poza sesją etapu, nigdy ta sesja.

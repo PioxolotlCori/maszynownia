@@ -9,7 +9,7 @@
       "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z autorką: dostawca i model)"],
       "closes": "przyjęcie specyfikacji: przy Z2 werdykt recenzentki innego dostawcy (werdykt-spec.md), przy Z3 odpowiedź właściciela (D3); zapis przez orkiestratorkę poza sesją etapu",
       "acceptance": "spec",
-      "adr": ["0004", "0006", "0012", "0014"]
+      "adr": ["0004", "0006", "0012", "0014", "0015"]
     },
     {
       "id": "plan",
@@ -18,7 +18,7 @@
       "produces": ["design.md (decyzje, pliki, ryzyka, wycofanie)", "tasks.md (zadania z ID scenariuszy)"],
       "closes": "przyjęcie planu: przy Z2 werdykt recenzentki innego dostawcy (werdykt-plan.md), przy Z3 odpowiedź właściciela (D3); zapis przez orkiestratorkę poza sesją etapu",
       "acceptance": "plan",
-      "adr": ["0006", "0009", "0014"]
+      "adr": ["0006", "0009", "0014", "0015"]
     },
     {
       "id": "buduj",
@@ -116,6 +116,7 @@
     {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "amended by ADR-0014"},
     {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"},
     {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "amended by ADR-0014"},
-    {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "accepted"}
+    {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "amended by ADR-0015"},
+    {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "accepted"}
   ]
 }
