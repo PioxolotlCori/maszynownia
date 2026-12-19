@@ -36,6 +36,7 @@ from maszynownia.trace import (
     write_baseline,
 )
 from maszynownia.turn import commit_guard
+from maszynownia.versions import VersionsError, check_pins, load_versions, remote_tags
 
 # `masz check --base` without a value: the config decides (origin/<[repo] default_branch>).
 DEFAULT_BASE = "\0default-branch"
@@ -161,6 +162,34 @@ def stan(args: argparse.Namespace) -> int:
         return 1
     print(render_status(status(repo, config.trace, cases)))
     return 0
+
+
+def wersje(args: argparse.Namespace) -> int:
+    """Exit 0 when every pin is the newest tag, 3 when one is dirty, 1 when one cannot be measured (ADR 0016).
+
+    Dirty is 3, not 2: argparse exits 2 on a usage error, which must never read as "dirty"."""
+    try:
+        repo, _ = _open(args.root)
+        states = check_pins(load_versions(repo), remote_tags(repo))
+    except SetupError as exc:
+        return _fail(exc)
+    except VersionsError as exc:
+        print(f"masz wersje: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        rows = [
+            {"name": s.pin.name, "repo": s.pin.repo, "tag": s.pin.tag, "newest": s.newest, "state": s.state}
+            | ({"error": s.error} if s.error else {})
+            for s in states
+        ]
+        print(json.dumps({"pins": rows}, indent=2, ensure_ascii=False))
+    else:
+        for s in states:
+            detail = s.error if s.error else (f"-> {s.newest}" if s.state == "dirty" else "newest")
+            print(f"{s.pin.name} {s.pin.tag}: {s.state} ({detail})")
+    if any(s.state == "unmeasured" for s in states):
+        return 1
+    return 3 if any(s.state == "dirty" for s in states) else 0
 
 
 def hook(args: argparse.Namespace) -> int:
