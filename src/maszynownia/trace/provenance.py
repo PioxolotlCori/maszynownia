@@ -33,10 +33,12 @@ STATE = "stan.md"
 BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
 _BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
 _H2 = re.compile(r"^ {0,3}##(?:[ \t]|$)")
-_MODEL_NAME = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+(?:\.[0-9]+)*)*$")  # dots only between digits
-_DATE_SUFFIX = re.compile(r"-\d{6,8}$")
-# Brand words that only prefix the model's own name (`claude-opus-*`): dropped before comparing two models.
-_BRANDS = ("claude", "gemini", "gpt", "grok", "llama", "qwen", "deepseek", "mistral")
+_DOT = r"(?:(?<=[0-9])\.[0-9]+)*"  # dots only between digits
+_MODEL_NAME = re.compile(rf"^[a-z][a-z0-9]*{_DOT}(?:-[a-z0-9]+{_DOT})*$")
+# Words that name no model line: brands before the line's name (`claude-opus-*`) and release tags.
+_NOT_A_LINE = frozenset(
+    ("claude", "gemini", "gpt", "grok", "llama", "qwen", "deepseek", "mistral", "latest", "preview")
+)
 _CLASS_LINE = re.compile(r"^\*\*Klasa\*\*:(.*)$", re.IGNORECASE)
 _AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
 _TOKEN = re.compile(r"^[a-z0-9-]+$")
@@ -226,23 +228,23 @@ def _family(name: str) -> str | None:
     return None
 
 
-def _core(model: str) -> str:
-    """The model's own name for comparison: no brand prefix, no date suffix, letters and digits only."""
-    name = _DATE_SUFFIX.sub("", _bare(model))
-    first, _, rest = name.partition("-")
-    if first in _BRANDS and rest:
-        name = rest
-    return re.sub(r"[^a-z0-9]", "", name)
+def _line_words(model: str) -> set[str]:
+    """The words naming the model's line (`opus`, `sonnet`, `neon`): letters only, two or more, no brand or tag."""
+    return set(re.findall(r"[a-z]{2,}", _bare(model))) - _NOT_A_LINE
 
 
 def _substitute_model_problem(reviewer: str, writer: str) -> str | None:
-    """A substitute reviewer names one bare model of a known family, and not the author's model in another spelling."""
+    """A substitute reviewer names one bare model of a known family from another line than the author's model.
+
+    Another version of the same line (`opus-4` for an `opus-5` author) is not another model; a name without a line
+    word (`claude`, `gpt-5`) cannot be told apart, so it is refused.
+    """
     name = _bare(reviewer)
     if not _MODEL_NAME.match(name) or _family(name) is None:
         return f"a {SUBSTITUTE} review names one bare model of a known family, not {reviewer!r} (ADR 0015)"
-    mine, theirs = _core(name), _core(writer)
-    if mine in theirs or theirs in mine:
-        return f"a {SUBSTITUTE} review needs another model than the author's {writer!r} (ADR 0015)"
+    mine = _line_words(name)
+    if not mine or mine & _line_words(writer):
+        return f"a {SUBSTITUTE} review needs a model of another line than the author's {writer!r} (ADR 0015)"
     return None
 
 

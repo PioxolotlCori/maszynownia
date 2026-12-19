@@ -41,7 +41,7 @@ def test_substitute_review_needs_attempt_other_model_and_backlog(
     assert code == 1 and "proba" in out
     substitute(repo, ATTEMPT, model="claude-opus-5-5")
     code, out = accept_on_verdict(repo, capsys)
-    assert code == 1 and "another model" in out
+    assert code == 1 and "another line" in out
     substitute(repo, ATTEMPT)
     assert accept_on_verdict(repo, capsys)[0] == 0
 
@@ -105,6 +105,9 @@ def test_author_model_in_another_spelling_is_not_another_model(repo: Path, capsy
         "anthropic.opus-5-5",
         "us.anthropic.opus-5-5",
         "foo.claude",
+        "claude",
+        "claude-20261219",
+        "claude-opus-4-1",
     ):
         substitute(repo, ATTEMPT, model=model)
         assert accept_on_verdict(repo, capsys)[0] == 1, model
@@ -134,6 +137,7 @@ def test_attempt_must_name_tool_and_error(repo: Path, capsys: pytest.CaptureFixt
         "<!--\n- logout\n",
         " ## Done\n- logout\n",
         "~~~\n\t~~~\n- logout\n~~~\n",
+        "<!-- done --> <!--\n- logout\n<!-- -->\n",
     ],
 )
 def test_backlog_entry_hidden_or_closed_does_not_count(

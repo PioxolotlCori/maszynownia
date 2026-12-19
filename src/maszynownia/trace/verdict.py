@@ -56,18 +56,19 @@ def unfenced(text: str, *, comments: bool = False) -> list[str]:
 
     Fences close as in CommonMark: the same character, at least as long, no info string; a backtick run followed by
     more backticks (an inline code span) opens nothing. A line starting with `<!--` opens an HTML block that ends
-    with the line holding `-->` (or at the end of the text); its lines are dropped whole, text after `-->` included.
+    with the line holding `-->` (or at the end of the text; a `<!--` after the last `-->` keeps it open); its lines
+    are dropped whole, text after `-->` included.
     """
     kept: list[str] = []
     fence: str | None = None
     comment = False
     for line in text.splitlines():
         if comment:
-            comment = "-->" not in line
+            comment = "-->" not in line or line.rfind("<!--") > line.rfind("-->")
         elif fence is not None:
             fence = None if _closes(line, fence) else fence
         elif comments and _COMMENT_OPEN.match(line):
-            comment = "-->" not in line[line.index("<!--") + 4 :]
+            comment = line.rfind("<!--") > line.rfind("-->")  # still open after the last close on the line
         elif (opening := _OPEN.match(line)) and not (opening[1][0] == "`" and "`" in opening[2]):
             fence = opening[1]
         else:
