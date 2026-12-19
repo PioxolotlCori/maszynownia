@@ -323,3 +323,51 @@ def test_u9_widening_tests_in_the_same_pr_does_not_hide_code(repo: Path, capsys:
     write_file(repo, ".masz/config.toml", RUST.replace('tests = ["', 'tests = ["src/**", "'))
     write_file(repo, "src/lib.rs", "pub fn g() {}\n")
     assert u9(repo, capsys, "--base", fork) == [".masz/config.toml"]
+
+
+def test_u9_code_that_is_also_a_gate_still_counts_as_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a link to `src`, or `[gates] paths` covering `src/**`, turns code into gates and U9 sees no code."""
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "src/app.py", "x = 1\n")
+    fork = commit(repo)
+    write_file(repo, ".masz/config.toml", CONFIG + '\n[gates]\npaths = ["src/**"]\n')
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", fork) == [".masz/config.toml", "src/app.py"]
+    git(repo, "checkout", "-q", "--", ".masz/config.toml")
+    _link(repo, "code", "src")
+    write_file(repo, "clippy.toml", "x\n")
+    assert u9(repo, capsys, "--base", fork) == ["clippy.toml", "code", "src/app.py"]
+
+
+def test_u9_link_to_the_root_and_dotdot_after_a_linked_directory(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: `.github -> .` or `ruff.toml -> b/../rules.toml` with `b -> d1/d2` resolve wrongly and hide a gate."""
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "workflows/ci.yml", "on: push\n")
+    write_file(repo, "d1/d2/x.txt", "x\n")
+    write_file(repo, "d1/rules.toml", "select = []\n")
+    commit(repo)
+    _link(repo, "b", "d1/d2")
+    _link(repo, "ruff.toml", "b/../rules.toml")
+    fork = git(repo, "rev-parse", "HEAD")
+    write_file(repo, "d1/rules.toml", 'select = ["ALL"]\n')
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == ["d1/rules.toml"]
+    git(repo, "checkout", "-q", "--", "d1/rules.toml")
+    _link(repo, ".github", ".")
+    root = git(repo, "rev-parse", "HEAD")
+    write_file(repo, "workflows/ci.yml", "on: [push]\n")
+    assert "workflows/ci.yml" in u9(repo, capsys, "--base", root)
+
+
+def test_u9_branch_forked_before_adoption_is_not_exempt(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the base already has `.masz/config.toml`, a branch forked earlier claims the adoption exemption."""
+    write_file(repo, "src/app.py", "x = 1\n")
+    old = commit(repo)
+    write_file(repo, ".masz/config.toml", CONFIG)
+    adopted = commit(repo)
+    git(repo, "checkout", "-q", "-b", "late", old)
+    write_file(repo, "clippy.toml", "x\n")
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", adopted) == ["clippy.toml"]

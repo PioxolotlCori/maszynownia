@@ -13,7 +13,7 @@ into counts as a gate, so a symlink changes with code only in a PR of its own. T
 
 from __future__ import annotations
 
-import posixpath
+import os
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -105,7 +105,7 @@ class Globs:
     targets: frozenset[str] = frozenset()  # what they point to, inside the repo
 
     def gate(self, path: str) -> bool:
-        if matches(path, self.gates) or path in self.links:
+        if matches(path, self.gates) or path in self.links or "." in self.targets:
             return True
         return any(path == target or path.startswith(target + "/") for target in self.targets)
 
@@ -122,30 +122,60 @@ class Tree:
     fork_links: frozenset[str]
 
 
-def _inside(target: str) -> bool:
-    return target not in ("", ".", "..") and not target.startswith(("../", "/"))
+_HOPS = 8  # symlinked directories followed while resolving one target; more (or a loop) = the whole repo
+
+
+def _resolve(link: str, raw: str, raws: dict[str, str]) -> str | None:
+    """Repo-relative path the symlink `link` -> `raw` points to, through symlinked directories on the way.
+
+    `..` after a symlinked directory goes up from that directory's target, as the file system does, not
+    lexically. "." = the repo root; None = outside the repo; too many hops = the root (everything is a gate).
+    """
+    if raw.startswith("/"):
+        return None
+    parts = link.split("/")[:-1] + raw.split("/")
+    out: list[str] = []
+    hops = 0
+    while parts:
+        part = parts.pop(0)
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if not out:
+                return None
+            out.pop()
+            continue
+        out.append(part)
+        prefix = "/".join(out)
+        if parts and prefix in raws:  # a symlinked directory on the way: continue from where it points
+            hops += 1
+            if hops > _HOPS or raws[prefix].startswith("/"):
+                return "." if hops > _HOPS else None
+            out.pop()
+            parts = raws[prefix].split("/") + parts
+    return "/".join(out) or "."
+
+
+def _symlinks(repo: Repo, entries: str, sha_column: int) -> dict[str, str]:
+    """Symlink path -> raw target from `git ls-files -s -z` (sha in column 1) or `git ls-tree -r -z` (column 2)."""
+    raws: dict[str, str] = {}
+    for entry in entries.split("\0"):
+        meta, _, path = entry.partition("\t")
+        fields = meta.split()
+        if fields and fields[0] == _SYMLINK:
+            raws[path] = git(repo.root, "cat-file", "-p", fields[sha_column])  # exact bytes: no strip
+    return raws
 
 
 def _tree(repo: Repo, fork: str, changed: Iterable[str]) -> Tree:
-    links: set[str] = set()
-    targets: set[str] = set()
-    fork_links: set[str] = set()
-    index = [(e, 1, False) for e in git(repo.root, "ls-files", "-s", "-z").split("\0") if e]  # mode sha stage\tpath
-    tree = [(e, 2, True) for e in git(repo.root, "ls-tree", "-r", "-z", fork).split("\0") if e]  # mode type sha\tpath
-    for entry, sha_column, at_fork in index + tree:
-        meta, _, path = entry.partition("\t")
-        fields = meta.split()
-        if not fields or fields[0] != _SYMLINK:
-            continue
-        links.add(path)
-        if at_fork:
-            fork_links.add(path)
-        target = git(repo.root, "cat-file", "-p", fields[sha_column]).strip()
-        resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-        if not target.startswith("/") and _inside(resolved):
-            targets.add(resolved)
-    links.update(path for path in changed if (repo.root / path).is_symlink())  # not staged yet
-    return Tree(frozenset(links), frozenset(targets), frozenset(fork_links))
+    index = _symlinks(repo, git(repo.root, "ls-files", "-s", "-z"), 1)
+    for path in changed:  # symlinks not staged yet
+        full = repo.root / path
+        if full.is_symlink():
+            index[path] = os.readlink(full).replace("\\", "/")
+    forked = _symlinks(repo, git(repo.root, "ls-tree", "-r", "-z", fork), 2)
+    targets = {_resolve(link, raw, raws) for raws in (index, forked) for link, raw in raws.items()}
+    return Tree(frozenset(index) | frozenset(forked), frozenset(t for t in targets if t), frozenset(forked))
 
 
 Globbed = tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]  # code, gates, tests
@@ -207,19 +237,28 @@ def _manifest_change(repo: Repo, fork: str, path: str, tables: tuple[tuple[str, 
 
 
 def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str]]:
-    """(gate files, code files) among the changed paths; a manifest can be both (lint tables and dependencies)."""
+    """(gate files, code files) among the changed paths; one path can be both (a manifest's lint tables and
+    dependencies, code reached through a symlink or covered by a gate glob)."""
     gate, code = [], []
     for path in sorted(changed):
-        if rules.gate(path):
-            gate.append(path)
-            continue
         tables = LINT_TABLES.get(PurePosixPath(path).name)
-        lints, rest = (False, True) if tables is None else _manifest_change(repo, fork, path, tables)
+        if rules.gate(path):
+            lints, rest = True, True
+        elif tables is None:
+            lints, rest = False, True
+        else:
+            lints, rest = _manifest_change(repo, fork, path, tables)
         if lints:
             gate.append(path)
         if rest and matches(path, rules.code) and not rules.test(path):
             code.append(path)
     return gate, code
+
+
+def _indivisible(paths: set[str]) -> bool:
+    """One file that is both gate and code and cannot be split (a manifest can: lint tables in one PR, the rest in
+    another): changing it alone is a gate PR of its own."""
+    return len(paths) == 1 and PurePosixPath(next(iter(paths))).name not in LINT_TABLES
 
 
 def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: str | None) -> RuleResult:
@@ -230,7 +269,8 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         fork = git(repo.root, "merge-base", revision, "HEAD").strip()  # manifests compared where the branch forked
         tree = _tree(repo, fork, changed)
         forked = _fork_config(repo, fork, tree)
-        if forked is _ADOPTION:  # the PR that enters the rules
+        entered = git(repo.root, "ls-tree", "-z", revision, "--", _MASZ, CONFIG_PATH)  # rules already on the base
+        if forked is _ADOPTION and not entered:  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
         default = Config().trace
         code_globs, gate_globs, test_globs = forked if isinstance(forked, tuple) else (default.code, (), default.tests)
@@ -248,7 +288,7 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
             "(defaults used)"
         )
         findings.append(Finding("U9", CONFIG_PATH, message, Status.UNMEASURED))
-    if not gate or not code:
+    if not gate or not code or _indivisible({*gate, *code}):
         return RuleResult("U9", TITLE, findings)
     shown = ", ".join(code[:_SHOWN]) + (", ..." if len(code) > _SHOWN else "")
     message = (
