@@ -117,6 +117,7 @@
     {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"},
     {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "amended by ADR-0014"},
     {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "amended by ADR-0015"},
-    {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "accepted"}
+    {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "accepted"},
+    {"number": "0016", "file": "docs/adr/0016-wersje-zasad.md", "title": "Wersje zasad przypięte w repo, „dirty” przy nowszych", "status": "accepted"}
   ]
 }

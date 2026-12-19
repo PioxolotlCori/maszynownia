@@ -22,3 +22,4 @@ zamknięciu.
 | [0013](0013-opis-stanu-zastanego.md) | Opis stanu zastanego - specyfikacja istniejących zdolności | amended by ADR-0014 |
 | [0014](0014-samodzielnosc-i-klasy-z.md) | Samodzielność i klasy Z1-Z3 | amended by ADR-0015 |
 | [0015](0015-recenzja-zastepcza.md) | Recenzja zastępcza, gdy innego dostawcy nie ma | accepted |
+| [0016](0016-wersje-zasad.md) | Wersje zasad przypięte w repo, „dirty” przy nowszych | accepted |

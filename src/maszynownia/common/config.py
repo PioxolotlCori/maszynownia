@@ -78,6 +78,7 @@ DEFAULT_GATES = (
     "**/security-ignore.toml",
     "**/standard.toml",
     ".masz/config.toml",
+    ".masz/wersje.toml",
     "**/tests/docs.rs",
     "hooks/**",
 )

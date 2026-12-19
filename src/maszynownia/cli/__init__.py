@@ -38,6 +38,15 @@ def _base(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _add_wersje(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    wersje = sub.add_parser(
+        "wersje", help="pinned rule versions (.masz/wersje.toml) against the newest tags: exit 0 clean, 2 dirty"
+    )
+    wersje.add_argument("--json", action="store_true", help="machine-readable output")
+    _root(wersje)
+    wersje.set_defaults(run=commands.wersje)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="masz", description="maszynownia: SDLC rules checker")
     parser.add_argument("--version", action="version", version=f"masz {_version()}")
@@ -74,6 +83,8 @@ def _parser() -> argparse.ArgumentParser:
     _junit(stan)
     _root(stan)
     stan.set_defaults(run=commands.stan)
+
+    _add_wersje(sub)
 
     with_root = argparse.ArgumentParser(add_help=False)
     _root(with_root)
