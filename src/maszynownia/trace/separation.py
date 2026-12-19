@@ -115,11 +115,11 @@ class Globs:
 
 @dataclass(frozen=True)
 class Tree:
-    """Symlinks of the index (with the working tree) and of the fork commit."""
+    """Symlinks of the index (with the working tree) and of the commits compared (the fork and `--base`)."""
 
     links: frozenset[str]
     targets: frozenset[str]
-    fork_links: frozenset[str]
+    committed: dict[str, frozenset[str]]  # commit -> its symlink paths
 
 
 _HOPS = 8  # symlinked directories followed while resolving one target; more (or a loop) = the whole repo
@@ -167,15 +167,17 @@ def _symlinks(repo: Repo, entries: str, sha_column: int) -> dict[str, str]:
     return raws
 
 
-def _tree(repo: Repo, fork: str, changed: Iterable[str]) -> Tree:
+def _tree(repo: Repo, commits: Iterable[str], changed: Iterable[str]) -> Tree:
     index = _symlinks(repo, git(repo.root, "ls-files", "-s", "-z"), 1)
     for path in changed:  # symlinks not staged yet
         full = repo.root / path
         if full.is_symlink():
             index[path] = os.readlink(full).replace("\\", "/")
-    forked = _symlinks(repo, git(repo.root, "ls-tree", "-r", "-z", fork), 2)
-    targets = {_resolve(link, raw, raws) for raws in (index, forked) for link, raw in raws.items()}
-    return Tree(frozenset(index) | frozenset(forked), frozenset(t for t in targets if t), frozenset(forked))
+    trees = {commit: _symlinks(repo, git(repo.root, "ls-tree", "-r", "-z", commit), 2) for commit in commits}
+    targets = {_resolve(link, raw, raws) for raws in (index, *trees.values()) for link, raw in raws.items()}
+    links = frozenset(index).union(*trees.values())
+    committed = {commit: frozenset(raws) for commit, raws in trees.items()}
+    return Tree(links, frozenset(t for t in targets if t), committed)
 
 
 Globbed = tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]  # code, gates, tests
@@ -203,16 +205,16 @@ def _lenient(text: str) -> Globbed | None:
     return found[0], found[1], found[2]
 
 
-_ADOPTION = object()
+_ABSENT = object()
 
 
-def _fork_config(repo: Repo, fork: str, tree: Tree) -> Globbed | object | None:
-    """Globs of the config where the branch forked; `_ADOPTION` without one; None if unreadable or behind a symlink."""
-    if tree.fork_links & {_MASZ, CONFIG_PATH}:
+def _config_at(repo: Repo, commit: str, links: frozenset[str]) -> Globbed | object | None:
+    """Globs of the config in `commit`; `_ABSENT` without one; None if unreadable or behind a symlink."""
+    if links & {_MASZ, CONFIG_PATH}:
         return None
-    text = repo.read_at(fork, CONFIG_PATH)
+    text = repo.read_at(commit, CONFIG_PATH)
     if text is None:
-        return _ADOPTION
+        return _ABSENT
     try:
         config = parse_config(text)
     except ConfigError:
@@ -236,14 +238,15 @@ def _manifest_change(repo: Repo, fork: str, path: str, tables: tuple[tuple[str, 
         return True, True
 
 
-def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str]]:
-    """(gate files, code files) among the changed paths; one path can be both (a manifest's lint tables and
-    dependencies, code reached through a symlink or covered by a gate glob)."""
-    gate, code = [], []
+def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str], set[str]]:
+    """(gate files, code files, whole gates) among the changed paths. One path can be both: a manifest whose lint
+    tables and the rest changed (divisible), or a whole gate (glob, symlink) that is also code (indivisible)."""
+    gate, code, whole = [], [], set()
     for path in sorted(changed):
         tables = LINT_TABLES.get(PurePosixPath(path).name)
         if rules.gate(path):
             lints, rest = True, True
+            whole.add(path)
         elif tables is None:
             lints, rest = False, True
         else:
@@ -252,43 +255,52 @@ def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tup
             gate.append(path)
         if rest and matches(path, rules.code) and not rules.test(path):
             code.append(path)
-    return gate, code
+    return gate, code, whole
 
 
-def _indivisible(paths: set[str]) -> bool:
-    """One file that is both gate and code and cannot be split (a manifest can: lint tables in one PR, the rest in
-    another): changing it alone is a gate PR of its own."""
-    return len(paths) == 1 and PurePosixPath(next(iter(paths))).name not in LINT_TABLES
+def _indivisible(paths: set[str], whole: set[str]) -> bool:
+    """One file that is both gate and code and cannot be split (a manifest can, unless it is a gate as a whole:
+    lint tables in one PR, the rest in another): changing it alone is a gate PR of its own."""
+    if len(paths) != 1:
+        return False
+    path = next(iter(paths))
+    return path in whole or PurePosixPath(path).name not in LINT_TABLES
+
+
+def _rules(trace: TraceConfig, gates: GatesConfig, configs: list[Globbed | object | None], tree: Tree) -> Globs:
+    """Current globs plus those of every compared commit (defaults where a commit has no readable config)."""
+    default = Config().trace
+    found = [c if isinstance(c, tuple) else (default.code, (), default.tests) for c in configs]
+    code = trace.code + tuple(g for c in found for g in c[0])
+    gate = gates.paths + tuple(g for c in found for g in c[1])
+    return Globs(code, gate, (trace.tests, *(c[2] for c in found)), tree.links, tree.targets)
 
 
 def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: str | None) -> RuleResult:
-    """U9: a diff touches gate files or code, not both. Without --base the uncommitted changes against HEAD count."""
+    """U9: a diff touches gate files or code, not both. Without --base the uncommitted changes against HEAD count.
+
+    Globs and symlinks come from the fork and from `--base` (they differ when the branch forked earlier)."""
     revision = base or "HEAD"
     try:
         changed = repo.changed_since(revision)
         fork = git(repo.root, "merge-base", revision, "HEAD").strip()  # manifests compared where the branch forked
-        tree = _tree(repo, fork, changed)
-        forked = _fork_config(repo, fork, tree)
-        entered = git(repo.root, "ls-tree", "-z", revision, "--", _MASZ, CONFIG_PATH)  # rules already on the base
-        if forked is _ADOPTION and not entered:  # the PR that enters the rules
+        commits = dict.fromkeys((fork, git(repo.root, "rev-parse", f"{revision}^{{commit}}").strip()))
+        tree = _tree(repo, commits, changed)
+        configs = [_config_at(repo, commit, tree.committed[commit]) for commit in commits]
+        if all(config is _ABSENT for config in configs):  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
-        default = Config().trace
-        code_globs, gate_globs, test_globs = forked if isinstance(forked, tuple) else (default.code, (), default.tests)
-        rules = Globs(
-            trace.code + code_globs, gates.paths + gate_globs, (trace.tests, test_globs), tree.links, tree.targets
-        )
-        gate, code = classify(repo, changed, fork, rules)
+        gate, code, whole = classify(repo, changed, fork, _rules(trace, gates, configs, tree))
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
     findings = []
-    if forked is None:
+    if any(config is None for config in configs):
         message = (
-            f"{CONFIG_PATH} at the fork point is not valid TOML or is a symlink: its globs are not known "
+            f"{CONFIG_PATH} at the fork point or the base is not valid TOML or is a symlink: its globs are not known "
             "(defaults used)"
         )
         findings.append(Finding("U9", CONFIG_PATH, message, Status.UNMEASURED))
-    if not gate or not code or _indivisible({*gate, *code}):
+    if not gate or not code or _indivisible({*gate, *code}, whole):
         return RuleResult("U9", TITLE, findings)
     shown = ", ".join(code[:_SHOWN]) + (", ..." if len(code) > _SHOWN else "")
     message = (

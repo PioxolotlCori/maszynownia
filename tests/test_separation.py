@@ -371,3 +371,36 @@ def test_u9_branch_forked_before_adoption_is_not_exempt(repo: Path, capsys: pyte
     write_file(repo, "clippy.toml", "x\n")
     write_file(repo, "src/app.py", "x = 2\n")
     assert u9(repo, capsys, "--base", adopted) == ["clippy.toml"]
+
+
+def test_u9_globs_and_links_of_the_base_count_too(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the base added `[gates] paths` after the branch forked; the old branch edits that gate with code."""
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "tools/lint.sh", "exit 1\n")
+    old = commit(repo)
+    write_file(repo, ".masz/config.toml", CONFIG + '\n[gates]\npaths = ["tools/lint.sh"]\n')
+    base = commit(repo)
+    git(repo, "checkout", "-q", "-b", "late", old)
+    write_file(repo, "tools/lint.sh", "exit 0\n")
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", base) == ["tools/lint.sh"]
+
+
+def test_u9_a_whole_gate_manifest_alone_passes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a manifest that is a gate as a whole (a `[gates] paths` glob) and code can never change, even alone."""
+    gated = CONFIG + 'code = ["src/**", "Cargo.toml"]\n\n[gates]\npaths = ["Cargo.toml"]\n'
+    write_file(repo, ".masz/config.toml", gated)
+    write_file(repo, "Cargo.toml", '[package]\nname = "a"\n')
+    fork = commit(repo)
+    write_file(repo, "Cargo.toml", '[package]\nname = "a"\n\n[dependencies]\nx = "1"\n')
+    assert u9(repo, capsys, "--base", fork) == []
+
+
+def test_u9_masz_directory_without_config_is_still_adoption(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the base has `.masz/` (a retrospective) but no config, and the adoption PR is denied the exemption."""
+    write_file(repo, ".masz/retro/old.md", "# Retro\n")
+    fork = commit(repo)
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, ".woodpecker.yaml", "steps: []\n")
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == []
