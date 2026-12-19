@@ -37,7 +37,7 @@ def messages(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> dict
     return found
 
 
-def make_change(root: Path, klass: str = "Z2", author: str = "author/model-1") -> Path:
+def make_change(root: Path, klass: str = "Z2", author: str = "anthropic/claude-opus-5-5") -> Path:
     """A change by `author` with proposal, delta and tasks, committed, nothing accepted yet."""
     write_file(root, ".masz/config.toml", '[trace]\njunit = "optional"\n')
     write_file(root, CHANGE + "proposal.md", f"# Logout\n\n**Klasa**: {klass}\n")
@@ -49,7 +49,11 @@ def make_change(root: Path, klass: str = "Z2", author: str = "author/model-1") -
 
 
 def verdict(
-    root: Path, *fields: str, reviewer: str = "other", model: str = "m-1", author: str = "author/model-1"
+    root: Path,
+    *fields: str,
+    reviewer: str = "google",
+    model: str = "gemini-4",
+    author: str = "anthropic/claude-opus-5-5",
 ) -> None:
     """Write werdykt-spec.md for the current spec files; `fields` replace the default header lines when given."""
     rows = "".join(f"| {n} | {checksum(n, (root / CHANGE / n).read_text(encoding='utf-8'))} |\n" for n in SPEC_FILES)
@@ -67,4 +71,4 @@ def verdict(
 def accept_on_verdict(
     root: Path, capsys: pytest.CaptureFixture[str], dowod: str = "werdykt-spec.md"
 ) -> tuple[int, str]:
-    return run(root, capsys, "akceptuj", "logout", "--etap", "spec", "--kto", "other/m-1", "--dowod", dowod)
+    return run(root, capsys, "akceptuj", "logout", "--etap", "spec", "--kto", "google/gemini-4", "--dowod", dowod)

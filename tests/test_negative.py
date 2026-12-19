@@ -70,7 +70,7 @@ def test_n1_code_before_spec_acceptance(change: Path, capsys: pytest.CaptureFixt
 
 def test_n4_same_provider_verdict_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: N4 - the author's own provider (or a verdict on a Z3 change) accepts the spec."""
-    verdict(change, reviewer="Author")
+    verdict(change, reviewer="Anthropic")
     code, out = accept_on_verdict(change, capsys)
     assert code == 1
     assert "is the author's" in out
@@ -94,7 +94,7 @@ def test_n4_u5_rechecks_the_verdict_provenance(change: Path, capsys: pytest.Capt
     assert accept_on_verdict(change, capsys)[0] == 0
     base = commit(change)
     assert "U5" not in messages(change, capsys, "--base", base)
-    write_file(change, CHANGE + "stan.md", "# Stan\n\nAutorka: `other/model-2`\n")
+    write_file(change, CHANGE + "stan.md", "# Stan\n\nAutorka: `google/gemini-4`\n")
     found = messages(change, capsys, "--base", base)
     assert any("is the author's" in message for message in found["U5"])
 

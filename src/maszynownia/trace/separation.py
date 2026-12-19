@@ -18,6 +18,7 @@ from pathlib import PurePosixPath
 
 from maszynownia.common import (
     CONFIG_PATH,
+    Config,
     ConfigError,
     Finding,
     GatesConfig,
@@ -89,57 +90,102 @@ def _split_change(old: str | None, new: str | None, tables: tuple[tuple[str, ...
     return lints, _without(before, tables) != _without(after, tables)
 
 
+_HOPS = 8  # symlink hops followed (a chain longer than this, or a loop, stops there)
+
+
 @dataclass(frozen=True)
 class Globs:
-    """What counts as code and as a gate: both configs' globs and the targets of symlinked gate files."""
+    """What counts as code and as a gate: both configs' globs and the symlinks that can make a path a gate."""
 
     code: tuple[str, ...]
     gates: tuple[str, ...]
-    linked: frozenset[str] = frozenset()
+    links: frozenset[tuple[str, str]] = frozenset()  # (link, target) pairs, targets inside the repo
+
+    def aliases(self, path: str) -> set[str]:
+        """`path` and every path that reaches it through symlinks (directory links and chains included)."""
+        found, frontier = {path}, {path}
+        for _ in range(_HOPS):
+            step = {
+                link + seen[len(target) :]
+                for seen in frontier
+                for link, target in self.links
+                if seen == target or seen.startswith(target + "/")
+            }
+            frontier = step - found
+            if not frontier:
+                break
+            found |= frontier
+        return found
 
     def gate(self, path: str) -> bool:
-        return matches(path, self.gates) or any(path == t or path.startswith(t + "/") for t in self.linked)
+        return any(matches(alias, self.gates) for alias in self.aliases(path))
 
 
-def _symlinks(repo: Repo, fork: str) -> dict[str, str]:
-    """Symlinks in the index and in the fork commit: link path -> target relative to the repo root."""
-    links: dict[str, str] = {}
+def _inside(target: str) -> bool:
+    return target not in ("", ".", "..") and not target.startswith(("../", "/"))
+
+
+def _symlinks(repo: Repo, fork: str) -> frozenset[tuple[str, str]]:
+    """Symlinks in the index and in the fork commit as (link, target relative to the repo root) pairs."""
+    links = set()
     index = [(e, 1) for e in git(repo.root, "ls-files", "-s", "-z").split("\0") if e]  # mode sha stage\tpath
     tree = [(e, 2) for e in git(repo.root, "ls-tree", "-r", "-z", fork).split("\0") if e]  # mode type sha\tpath
     for entry, sha_column in index + tree:
         meta, _, path = entry.partition("\t")
         fields = meta.split()
         if fields and fields[0] == _SYMLINK:
-            sha = fields[sha_column]
-            target = git(repo.root, "cat-file", "-p", sha).strip()
-            links[path] = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-    return links
+            target = git(repo.root, "cat-file", "-p", fields[sha_column]).strip()
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+            if not target.startswith("/") and _inside(resolved):
+                links.add((path, resolved))
+    return frozenset(links)
 
 
-def _fork_config(repo: Repo, fork: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """(code globs, gate globs) of the config where the branch forked; nothing when it has none or it is broken."""
+def _lenient(text: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    """`[trace] code` and `[gates] paths` of a config that is valid TOML but fails strict validation (an older one)."""
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return None
+    found: list[tuple[str, ...]] = []
+    for table, key, default in (("trace", "code", Config().trace.code), ("gates", "paths", ())):
+        section = raw.get(table)
+        value = section.get(key) if isinstance(section, dict) else None
+        if isinstance(value, list) and all(isinstance(item, str) for item in value):
+            found.append(tuple(str(item) for item in value))
+        else:
+            found.append(default)
+    return found[0], found[1]
+
+
+def _fork_config(repo: Repo, fork: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    """(code globs, gate globs) of the config where the branch forked: the defaults without one; None if unreadable."""
     text = repo.read_at(fork, CONFIG_PATH)
     if text is None:
-        return (), ()
+        return Config().trace.code, ()
     try:
         config = parse_config(text)
     except ConfigError:
-        return (), ()
+        return _lenient(text)
     return config.trace.code, config.gates.paths
 
 
-def globs(repo: Repo, fork: str, trace: TraceConfig, gates: GatesConfig) -> Globs:
-    code, gate = _fork_config(repo, fork)
-    found = Globs(trace.code + code, gates.paths + gate)
-    linked = {t for link, t in _symlinks(repo, fork).items() if found.gate(link) and not t.startswith("..")}
-    return Globs(found.code, found.gates, frozenset(linked))
+def _strict(text: str | None) -> str | None:
+    """None stays None; text with bytes that were not UTF-8 (decoded as surrogates) is unreadable."""
+    if text is not None:
+        text.encode("utf-8")  # raises UnicodeEncodeError on surrogates
+    return text
 
 
 def _manifest_change(repo: Repo, fork: str, path: str, tables: tuple[tuple[str, ...], ...]) -> tuple[bool, bool]:
-    if (repo.root / path).is_symlink():  # a linked manifest is not parsed through the link: count it as both
+    full = repo.root / path
+    if full.is_symlink():  # a linked manifest is not parsed through the link: count it as both
         return True, True
-    current = repo.read(path) if (repo.root / path).is_file() else None
-    return _split_change(repo.read_at(fork, path), current, tables)
+    try:
+        current = full.read_text(encoding="utf-8") if full.is_file() else None
+        return _split_change(_strict(repo.read_at(fork, path, raw=True)), current, tables)
+    except UnicodeError:
+        return True, True
 
 
 def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str]]:
@@ -164,15 +210,24 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
     try:
         changed = repo.changed_since(revision)
         fork = git(repo.root, "merge-base", revision, "HEAD").strip()  # manifests compared where the branch forked
-        gate, code = classify(repo, changed, fork, globs(repo, fork, trace, gates))
+        forked = _fork_config(repo, fork)
+        code_globs, gate_globs = forked or (Config().trace.code, ())
+        rules = Globs(trace.code + code_globs, gates.paths + gate_globs, _symlinks(repo, fork))
+        gate, code = classify(repo, changed, fork, rules)
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
+    findings = []
+    if forked is None:
+        message = (
+            f"{CONFIG_PATH} at the fork point is not valid TOML: its code and gate globs are not known (defaults used)"
+        )
+        findings.append(Finding("U9", CONFIG_PATH, message, Status.UNMEASURED))
     if not gate or not code:
-        return RuleResult("U9", TITLE, [])
+        return RuleResult("U9", TITLE, findings)
     shown = ", ".join(code[:_SHOWN]) + (", ..." if len(code) > _SHOWN else "")
     message = (
         f"gate file changed together with code ({shown}): split the gate change into its own PR "
         "(ADR 0014: loosening a gate is Z3 and is reviewed on its own)"
     )
-    return RuleResult("U9", TITLE, [Finding("U9", path, message) for path in gate])
+    return RuleResult("U9", TITLE, [*findings, *(Finding("U9", path, message) for path in gate)])

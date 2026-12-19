@@ -46,8 +46,11 @@ DEFAULT_TEST_DEF = (
 JUNIT_MODES = ("required", "optional")
 
 # Gate files (U9, ADR 0002 and 0014): the rules that check the agent. A PR that changes them must not change code too,
-# so a loosened gate is reviewed on its own (loosening = Z3). Cargo.toml and pyproject.toml count only through their
-# lint tables (LINT_TABLES in trace/separation.py). `[gates] paths` adds globs; the defaults cannot be removed.
+# so a loosened gate is reviewed on its own (loosening = Z3). Debt files are not gates: paying debt goes with code and
+# their growth is caught elsewhere (U0 for .masz/baseline.json, the standard's own check for its baseline); neither are
+# retrospectives (.masz/retro/), written in the same PR as the code they close. Cargo.toml and pyproject.toml count
+# only through their lint tables (LINT_TABLES in trace/separation.py). `[gates] paths` adds globs; the defaults
+# cannot be removed.
 DEFAULT_GATES = (
     ".woodpecker.yaml",
     ".woodpecker.yml",
@@ -74,8 +77,7 @@ DEFAULT_GATES = (
     "**/.gitleaksignore",
     "**/security-ignore.toml",
     "**/standard.toml",
-    "**/standard-baseline.json",
-    ".masz/**",
+    ".masz/config.toml",
     "**/tests/docs.rs",
     "hooks/**",
 )

@@ -140,3 +140,85 @@ def test_u9_target_of_a_symlinked_gate_is_a_gate(repo: Path, capsys: pytest.Capt
     write_file(repo, "lint/rules.toml", 'select = ["ALL"]\n')
     write_file(repo, "src/app.py", "x = 1\n")
     assert u9(repo, capsys, "--base", fork) == ["lint/rules.toml"]
+
+
+def _link(repo: Path, link: str, target: str) -> None:
+    """Commit a symlink entry `link -> target` (works where the checkout cannot create symlinks)."""
+    executable = shutil.which("git")
+    assert executable is not None
+    hashed = subprocess.run(
+        [executable, "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=target,
+        text=True,
+        check=True,
+        capture_output=True,
+    )
+    git(repo, "update-index", "--add", "--cacheinfo", f"120000,{hashed.stdout.strip()},{link}")
+    git(repo, "commit", "-q", "-m", f"link {link}")
+    git(repo, "checkout", "--", link)
+
+
+def test_u9_no_false_alarm_for_retro_debt_and_dependencies(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a normal PR (code with its retrospective, debt paid by a new test, a dependency bump) fails U9."""
+    write_file(repo, ".masz/config.toml", CONFIG + 'code = ["**/src/**", "Cargo.toml"]\n')
+    write_file(repo, ".masz/baseline.json", '[{"code": "U2", "path": "x", "key": "A-001.1"}]\n')
+    write_file(
+        repo, "Cargo.toml", '[package]\nname = "a"\n\n[dependencies]\nx = "1"\n\n[lints.rust]\nunsafe_code = "forbid"\n'
+    )
+    fork = commit(repo)
+    write_file(repo, ".masz/retro/2026-12-19-logout.md", "# Retro\n")
+    write_file(repo, ".masz/baseline.json", "[]\n")
+    write_file(repo, "src/config/tests.rs", "#[test]\nfn a() {}\n")
+    write_file(
+        repo, "Cargo.toml", '[package]\nname = "a"\n\n[dependencies]\nx = "2"\n\n[lints.rust]\nunsafe_code = "forbid"\n'
+    )
+    assert u9(repo, capsys, "--base", fork) == []
+
+
+def test_u9_symlinked_gate_directories_and_chains(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `.github` links to infra/gh, or ruff.toml links through a chain; editing the targets with code passes."""
+    write_file(repo, "infra/gh/workflows/ci.yml", "on: push\n")
+    write_file(repo, "lint/rules.toml", "select = []\n")
+    commit(repo)
+    _link(repo, ".github", "infra/gh")
+    _link(repo, "lint/current.toml", "rules.toml")
+    _link(repo, "ruff.toml", "lint/current.toml")
+    fork = git(repo, "rev-parse", "HEAD")
+    write_file(repo, "infra/gh/workflows/ci.yml", "on: [push]\n")
+    write_file(repo, "lint/rules.toml", 'select = ["ALL"]\n')
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == ["infra/gh/workflows/ci.yml", "lint/rules.toml"]
+
+
+def test_u9_fork_without_config_or_with_an_old_one(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the fork has no config (defaults apply) or an outdated one, and a PR emptying `code` hides its code."""
+    fork = commit(repo) if git(repo, "status", "--porcelain") else git(repo, "rev-parse", "HEAD")
+    write_file(repo, ".masz/config.toml", CONFIG + "code = []\n")
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == [".masz/config.toml"]
+    write_file(repo, ".masz/config.toml", '[klasy]\nagent_scala_k3 = []\n\n[gates]\npaths = ["tools/lint.sh"]\n')
+    write_file(repo, "src/app.py", "x = 0\n")
+    old = commit(repo)
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "tools/lint.sh", "exit 0\n")
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", old) == [".masz/config.toml", "tools/lint.sh"]
+
+
+def test_u9_manifest_that_is_not_utf8_is_unreadable(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a manifest with a broken UTF-8 byte is decoded leniently, parsed as unchanged, and passes with code."""
+    write_file(repo, ".masz/config.toml", CONFIG + 'code = ["src/**", "Cargo.toml"]\n')
+    write_file(repo, "Cargo.toml", '[package]\nname = "a"\n')
+    fork = commit(repo)
+    (repo / "Cargo.toml").write_bytes(b'[package]\nname = "a"\n# \xff\n')
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == ["Cargo.toml"]
+
+
+def test_u9_unreadable_config_at_the_fork_is_unmeasured(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the fork's config is broken TOML, its globs are silently dropped and a code-plus-gate PR passes."""
+    write_file(repo, ".masz/config.toml", "[trace\n")
+    fork = commit(repo)
+    write_file(repo, ".masz/config.toml", CONFIG)
+    found = messages(repo, capsys, "--base", fork).get("U9", [])
+    assert found == [f".masz/config.toml: {found[0].split(': ', 1)[1]}"] and found[0].endswith("(UNMEASURED)")

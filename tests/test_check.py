@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-import subprocess
+import locale
 from pathlib import Path
 
 import pytest
@@ -148,14 +148,12 @@ def test_l5_rejects_archive_placeholder_purpose(repo: Path, capsys: pytest.Captu
     assert check(repo, capsys) == (1, [("L5", "openspec/specs/pay/spec.md", "ERROR")])
 
 
-def test_git_output_is_utf8_whatever_the_locale(
-    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_git_output_is_utf8_whatever_the_locale(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Defect: on a cp1250 system git output is decoded with the locale, so a Polish spec differs from its own base."""
     letters = "\u017c\u00f3\u0142\u0107 \u0119\u015b\u0144 \u0105\u017a"  # Polish letters outside ASCII
     text = f"# auth\n\n## Requirements\n\n{letters}\n"
     write_file(repo, "openspec/specs/auth/spec.md", text)
     base = commit(repo)
-    monkeypatch.setattr(subprocess, "_text_encoding", lambda: "cp1250")  # what text=True falls back to
+    monkeypatch.setattr(locale, "getencoding", lambda: "cp1250")  # the locale text mode falls back to (no UTF-8 mode)
     opened = open_repo(repo)
     assert opened.read_at(base, "openspec/specs/auth/spec.md") == opened.read("openspec/specs/auth/spec.md")

@@ -2,8 +2,9 @@
 
 The class is the `**Klasa**: Z1|Z2|Z3` line of `proposal.md`; the author is the `Autorka: <provider>/<model>` line of
 `stan.md`. Both are needed only when the evidence is a verdict: an owner's answer accepts a change of any class, and
-changes accepted by the owner before ADR 0014 stay valid without the new lines. A provider is a bare lowercase token;
-known aliases and model families map to the provider that trains the model, so a gateway or an alias does not hide it.
+changes accepted by the owner before ADR 0014 stay valid without the new lines. A provider is one of PROVIDERS (aliases
+resolved); gateways and tools are refused, and on both sides the model's family must belong to the declared provider,
+so neither an alias, a gateway nor a tool name hides that the reviewer and the author share a provider.
 """
 
 from __future__ import annotations
@@ -22,58 +23,125 @@ _FENCE = re.compile(r"^[ \t]*(```|~~~)")
 _CLASS_LINE = re.compile(r"^\*\*Klasa\*\*:(.*)$", re.IGNORECASE)
 _AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
 _TOKEN = re.compile(r"^[a-z0-9-]+$")
-# Aliases of a provider and the model families it trains (the leading word of a model name).
-_ALIASES = {"claude": "anthropic", "gemini": "google", "chatgpt": "openai", "gpt": "openai", "codex": "openai"}
+# Providers that train models (closed list: an unknown name is an error, never "another provider"), their aliases,
+# and tools or gateways that run other providers' models and are therefore never a provider themselves.
+PROVIDERS = ("anthropic", "google", "openai", "xai", "meta", "mistral", "deepseek", "alibaba")
+_ALIASES = {
+    "claude": "anthropic",
+    "gemini": "google",
+    "deepmind": "google",
+    "google-deepmind": "google",
+    "chatgpt": "openai",
+    "gpt": "openai",
+    "codex": "openai",
+    "x-ai": "xai",
+    "grok": "xai",
+    "meta-llama": "meta",
+    "llama": "meta",
+    "mistralai": "mistral",
+    "qwen": "alibaba",
+}
+GATEWAYS = (
+    "openrouter",
+    "opencode",
+    "bedrock",
+    "aws",
+    "vertex",
+    "vertexai",
+    "azure",
+    "litellm",
+    "claude-code",
+    "agy",
+    "antigravity",
+    "together",
+    "fireworks",
+    "groq",
+    "ollama",
+    "copilot",
+    "cursor",
+)
+# The leading word of a model name (or of a segment of a vendor id like `us.anthropic.claude-...:0`) -> provider.
 _FAMILIES = {
     "claude": "anthropic",
+    "opus": "anthropic",
+    "sonnet": "anthropic",
+    "haiku": "anthropic",
     "gemini": "google",
     "gemma": "google",
     "gpt": "openai",
+    "chatgpt": "openai",
+    "codex": "openai",
     "o1": "openai",
     "o3": "openai",
     "o4": "openai",
-    "codex": "openai",
-    "mistral": "mistral",
-    "codestral": "mistral",
     "grok": "xai",
     "llama": "meta",
-    "qwen": "alibaba",
+    "mistral": "mistral",
+    "mixtral": "mistral",
+    "codestral": "mistral",
+    "devstral": "mistral",
+    "magistral": "mistral",
     "deepseek": "deepseek",
+    "qwen": "alibaba",
+    "qwq": "alibaba",
 }
+_SEGMENTS = re.compile(r"[/.:]")
 
 
 def _bare(value: str) -> str:
     return value.strip().strip("`\"'").strip().lower()
 
 
-def canonical(provider: str) -> str | None:
-    """A provider as a bare lowercase token with aliases resolved; None when it is not a single token."""
-    name = _bare(provider)
+def provider_problem(value: str) -> tuple[str | None, str | None]:
+    """(provider, None) for a known provider or alias; (None, why) for anything else."""
+    name = _bare(value)
     if not _TOKEN.match(name):
-        return None
-    return _ALIASES.get(name, name)
+        return None, f"{value!r} is not one bare provider name"
+    if name in GATEWAYS:
+        return None, f"{name!r} is a tool or gateway, not a provider: name the model's provider"
+    name = _ALIASES.get(name, name)
+    if name not in PROVIDERS:
+        return None, f"{name!r} is not a known provider ({', '.join(PROVIDERS)})"
+    return name, None
+
+
+def canonical(value: str) -> str | None:
+    """A known provider from a name or alias; None otherwise."""
+    return provider_problem(value)[0]
 
 
 def model_provider(model: str) -> str | None:
-    """The provider behind a model name: `<provider>/<model>` prefix, else the model family; None when unknown."""
-    segments = _bare(model).split("/")
-    family = re.match(r"[a-z]+\d*", segments[-1])
-    if family and family[0] in _FAMILIES:  # the model name itself is the most reliable sign
-        return _FAMILIES[family[0]]
-    for segment in segments[:-1]:  # `<provider>/<model>`, also behind a gateway: `<gateway>/<provider>/<model>`
-        name = canonical(segment)
-        if name is not None and name in _FAMILIES.values():
-            return name
-    return canonical(segments[0]) if len(segments) > 1 else None
+    """The provider behind a model name from its family or a provider segment; None when unknown."""
+    for segment in reversed(_SEGMENTS.split(_bare(model))):  # the model name itself is the most reliable sign
+        word = re.match(r"[a-z]+", segment)
+        with_digits = re.match(r"[a-z]+\d+", segment)
+        for key in (with_digits[0] if with_digits else None, word[0] if word else None):
+            if key in _FAMILIES:
+                return _FAMILIES[key]
+        if canonical(segment):
+            return canonical(segment)
+    return None
+
+
+def _side_problems(who: str, provider: str, model: str) -> tuple[set[str], list[str]]:
+    """Providers one side stands for (declared and the model's) and what is wrong with them."""
+    known, problem = provider_problem(provider)
+    if problem:
+        return set(), [f"{who}: {problem}"]
+    if not model.strip() or " " in model.strip():
+        return {str(known)}, [f"{who}: model {model!r} must be one name without spaces"]
+    behind = model_provider(model)
+    if behind is not None and behind != known:
+        return {str(known), behind}, [f"{who}: model {model!r} belongs to {behind!r}, not to {known!r}"]
+    return {str(known)}, []
 
 
 def author(value: str) -> tuple[str, str] | None:
-    """`<provider>/<model>` as (canonical provider, model), backticks and quotes stripped; None when malformed."""
+    """`<provider>/<model>` as (provider as written, lowercase; model); None when not in that form."""
     name, slash, model = _bare(value).partition("/")
-    provider = canonical(name)
-    if not slash or provider is None or not model or "/" in model or " " in model or "<" in model:
+    if not slash or not _TOKEN.match(name) or not model or "/" in model or " " in model or "<" in model:
         return None
-    return provider, model
+    return name, model
 
 
 def _lines(repo: Repo, path: str, pattern: re.Pattern[str]) -> list[str]:
@@ -103,17 +171,16 @@ def change_author(repo: Repo, change: str) -> tuple[str, str] | None:
 
 
 def _reviewer_problems(fields: dict[str, str], writer: tuple[str, str] | None) -> list[str]:
-    reviewer = canonical(fields.get("dostawca", ""))
-    if reviewer is None:
-        return ["`dostawca` of the verdict must be one bare provider name (e.g. google)"]
-    problems = []
-    behind = model_provider(fields.get("model", ""))
-    if behind is not None and behind != reviewer:
-        problems.append(f"the verdict's model belongs to {behind!r}, not to `dostawca` {reviewer!r}")
-    if writer is not None and writer[0] in (reviewer, behind):
-        problems.append(f"the reviewer's provider {writer[0]!r} is the author's: needs another provider (ADR 0014)")
-    claimed = author(fields.get("autorka", ""))
-    if writer is not None and claimed != writer:
+    reviewers, problems = _side_problems(
+        "the verdict's `dostawca`", fields.get("dostawca", ""), fields.get("model", "")
+    )
+    if writer is None:
+        return problems
+    writers, author_problems = _side_problems(f"{STATE} author", *writer)
+    problems += author_problems
+    if shared := sorted(reviewers & writers):
+        problems.append(f"the reviewer's provider {shared[0]!r} is the author's: needs another provider (ADR 0014)")
+    if author(fields.get("autorka", "")) != writer:
         problems.append(f"the verdict reviews author {fields.get('autorka', '')!r}, {STATE} names {'/'.join(writer)!r}")
     return problems
 
