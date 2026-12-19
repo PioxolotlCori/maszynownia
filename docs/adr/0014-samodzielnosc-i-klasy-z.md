@@ -146,7 +146,9 @@ jakości przy Z2 i Z3):
 - Złe, bo właściciel widzi specyfikacje Z1/Z2 dopiero w podsumowaniu dnia albo w repo, nie przed budową. Ochroną są
   inny dostawca jako przyjmujący, sumy plików (U5), haki H1 i H2 oraz specyfikacja w repo.
 - Złe, bo „luzuje czy zaostrza” ocenia recenzja, nie reguła: mechanicznie da się wykryć tylko dotknięcie pliku
-  bramki (N8, N9 częściowo).
+  bramki (N8, N9 częściowo). U9 nie analizuje dowiązań symbolicznych: każde zmienione dowiązanie i każdy cel
+  dowiązania jest bramką (prosto i bez obejść, czasem fałszywy alarm), a PR wejścia pod reguły (bez
+  `.masz/config.toml` w punkcie rozwidlenia) jest z U9 zwolniony, bo migracja na szablon zmienia bramki i kod naraz.
 - Złe, bo `masz check` porównuje dostawców z plików, a nie z samego przebiegu recenzji: werdykt napisany przez
   orkiestratorkę bez recenzji, z cudzym dostawcą w polu, przejdzie CI tak samo jak zmyślona akceptacja (ADR 0006);
   łapie to przegląd śladu (rozmowa, logi narzędzia recenzentki).

@@ -111,6 +111,7 @@ def test_u9_member_manifest_lints_and_broken_manifests(repo: Path, capsys: pytes
 
 def test_u9_deleted_or_renamed_gate_with_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: deleting or renaming the pipeline or a lint config together with code is not a gate change."""
+    write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, ".woodpecker.yaml", "steps: []\n")
     write_file(repo, "deny.toml", "[bans]\n")
     fork = commit(repo)
@@ -122,7 +123,9 @@ def test_u9_deleted_or_renamed_gate_with_code(repo: Path, capsys: pytest.Capture
 
 def test_u9_target_of_a_symlinked_gate_is_a_gate(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: ruff.toml links to lint/rules.toml; editing the target with code loosens the gate unseen."""
+    write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, "lint/rules.toml", "select = []\n")
+    commit(repo)
     executable = shutil.which("git")
     assert executable is not None
     hashed = subprocess.run(
@@ -177,6 +180,7 @@ def test_u9_no_false_alarm_for_retro_debt_and_dependencies(repo: Path, capsys: p
 
 def test_u9_symlinked_gate_directories_and_chains(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: `.github` links to infra/gh, or ruff.toml links through a chain; editing the targets with code passes."""
+    write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, "infra/gh/workflows/ci.yml", "on: push\n")
     write_file(repo, "lint/rules.toml", "select = []\n")
     commit(repo)
@@ -190,12 +194,13 @@ def test_u9_symlinked_gate_directories_and_chains(repo: Path, capsys: pytest.Cap
     assert u9(repo, capsys, "--base", fork) == ["infra/gh/workflows/ci.yml", "lint/rules.toml"]
 
 
-def test_u9_fork_without_config_or_with_an_old_one(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: the fork has no config (defaults apply) or an outdated one, and a PR emptying `code` hides its code."""
+def test_u9_adoption_is_exempt_and_an_old_fork_config_counts(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: entering the rules (no config at the fork) fails U9, or an outdated fork config lets `code` shrink."""
     fork = commit(repo) if git(repo, "status", "--porcelain") else git(repo, "rev-parse", "HEAD")
     write_file(repo, ".masz/config.toml", CONFIG + "code = []\n")
+    write_file(repo, ".woodpecker.yaml", "steps: []\n")
     write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == [".masz/config.toml"]
+    assert u9(repo, capsys, "--base", fork) == []  # the adoption PR moves gates and code together
     write_file(repo, ".masz/config.toml", '[klasy]\nagent_scala_k3 = []\n\n[gates]\npaths = ["tools/lint.sh"]\n')
     write_file(repo, "src/app.py", "x = 0\n")
     old = commit(repo)
@@ -241,6 +246,7 @@ def _retarget(repo: Path, link: str, target: str) -> None:
 
 def test_u9_removed_or_retargeted_gate_directory_link(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the `.github` link (the CI pipeline) is removed or pointed elsewhere together with code, unseen."""
+    write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, "infra/gh/workflows/ci.yml", "on: push\n")
     write_file(repo, "infra/off/README.md", "# off\n")
     commit(repo)
@@ -256,6 +262,7 @@ def test_u9_removed_or_retargeted_gate_directory_link(repo: Path, capsys: pytest
 
 def test_u9_retargeted_link_inside_a_chain(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: `.github -> ci/active -> ci/v1`; switching `ci/active` to an empty version with code passes U9."""
+    write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, "ci/v1/workflows/ci.yml", "on: push\n")
     write_file(repo, "ci/v2/README.md", "# none\n")
     commit(repo)
@@ -265,3 +272,54 @@ def test_u9_retargeted_link_inside_a_chain(repo: Path, capsys: pytest.CaptureFix
     _retarget(repo, "ci/active", "v2")
     write_file(repo, "src/app.py", "x = 1\n")
     assert u9(repo, capsys, "--base", fork) == ["ci/active"]
+
+
+def test_u9_any_changed_symlink_with_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a symlink outside the gate globs changes with code and points a gate somewhere else."""
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "README.md", "# a\n")
+    commit(repo)
+    _link(repo, "docs/index.md", "../README.md")
+    fork = git(repo, "rev-parse", "HEAD")
+    _retarget(repo, "docs/index.md", "../LICENSE")
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == ["docs/index.md"]
+    git(repo, "reset", "-q", "--hard")
+    write_file(repo, "README.md", "# b\n")  # a symlink target is a gate too, whatever it holds
+    write_file(repo, "src/app.py", "x = 3\n")
+    assert u9(repo, capsys, "--base", fork) == ["README.md"]
+
+
+def test_u9_config_behind_a_symlink_at_the_fork_is_unmeasured(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `.masz` links elsewhere, the fork config reads as missing and the adoption exemption skips U9."""
+    write_file(repo, "rules/config.toml", CONFIG)
+    commit(repo)
+    _link(repo, ".masz", "rules")
+    fork = git(repo, "rev-parse", "HEAD")
+    write_file(repo, "src/app.py", "x = 1\n")
+    found = messages(repo, capsys, "--base", fork).get("U9", [])
+    assert len(found) == 1 and found[0].startswith(".masz/config.toml") and found[0].endswith("(UNMEASURED)")
+
+
+RUST = CONFIG + 'code = ["src/**"]\ntests = ["src/**/tests.rs", "tests/**"]\n'
+
+
+def test_u9_test_files_are_not_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a gate PR with its own test (`src/**/tests.rs`) fails U9 as if it changed code."""
+    write_file(repo, ".masz/config.toml", RUST)
+    write_file(repo, "src/lib.rs", "pub fn f() {}\n")
+    fork = commit(repo)
+    write_file(repo, "clippy.toml", 'msrv = "1.100"\n')
+    write_file(repo, "src/config/tests.rs", "#[test]\nfn a() {}\n")
+    write_file(repo, "tests/docs.rs", "#[test]\nfn b() {}\n")
+    assert u9(repo, capsys, "--base", fork) == []  # tests/docs.rs is a gate, but no code changed
+
+
+def test_u9_widening_tests_in_the_same_pr_does_not_hide_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the PR adds `src/**` to `[trace] tests`, so its code counts as tests and passes with the gate."""
+    write_file(repo, ".masz/config.toml", RUST)
+    write_file(repo, "src/lib.rs", "pub fn f() {}\n")
+    fork = commit(repo)
+    write_file(repo, ".masz/config.toml", RUST.replace('tests = ["', 'tests = ["src/**", "'))
+    write_file(repo, "src/lib.rs", "pub fn g() {}\n")
+    assert u9(repo, capsys, "--base", fork) == [".masz/config.toml"]
