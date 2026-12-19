@@ -128,7 +128,8 @@ def _side_problems(who: str, provider: str, model: str) -> tuple[set[str], list[
     known, problem = provider_problem(provider)
     if problem:
         return set(), [f"{who}: {problem}"]
-    if not model.strip() or " " in model.strip():
+    name = _bare(model)
+    if not name or any(char.isspace() for char in name):
         return {str(known)}, [f"{who}: model {model!r} must be one name without spaces"]
     behind = model_provider(model)
     if behind is not None and behind != known:

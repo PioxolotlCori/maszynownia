@@ -1,12 +1,12 @@
 """U9 (N8, ADR 0002 and 0014): gate files and code do not change in the same diff.
 
-A gate is a rule that checks the agent (CI pipeline, lint and dependency policy, `.masz/`, hooks, debt files).
-Loosening a gate is class Z3, so a gate change must be reviewable on its own: mixed with code, a loosened lint can
-hide the code it lets through. Cargo.toml and pyproject.toml hold dependencies and lint settings together; they count
-as gate files only when their lint tables change, and as code only when the rest changes. The code and gate globs are
-those of the current config and of the config where the branch forked, so a PR cannot narrow them for itself; the
-target of a symlinked gate file is a gate too.
-"""
+A gate is a rule that checks the agent (CI pipeline, lint and dependency policy, `.masz/config.toml`, hooks; not debt
+files or retrospectives). Loosening a gate is class Z3, so a gate change must be reviewable on its own: mixed with
+code, a loosened lint can hide the code it lets through. Cargo.toml and pyproject.toml hold dependencies and lint
+settings together; they count as gate files only when their lint tables change, and as code only when the rest
+changes. The code and gate globs are those of the current config and of the config where the branch forked, so a PR
+cannot narrow them for itself. Symlinks count: a path reached through a symlinked gate file or directory is a gate,
+and a symlink that is, held or now holds a gate (added, removed or retargeted, also inside a chain) is a gate change."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import posixpath
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import PurePosixPath
 
 from maszynownia.common import (
@@ -93,13 +94,31 @@ def _split_change(old: str | None, new: str | None, tables: tuple[tuple[str, ...
 _HOPS = 8  # symlink hops followed (a chain longer than this, or a loop, stops there)
 
 
+@cache
+def _containers(patterns: tuple[str, ...]) -> tuple[frozenset[str], frozenset[str]]:
+    """Directories that hold gate files: (anchored paths like `.github/workflows`, names anywhere like `.cargo`)."""
+    anchored: set[str] = set()
+    anywhere: set[str] = set()
+    for pattern in patterns:
+        floating = pattern.startswith("**/")
+        parts = (pattern[3:] if floating else pattern).split("/")[:-1]  # directories only, not the file pattern
+        literal = []
+        for part in parts:
+            if "*" in part or "?" in part or "[" in part:
+                break
+            literal.append(part)
+            (anywhere if floating else anchored).add("/".join(literal))
+    return frozenset(anchored), frozenset(anywhere)
+
+
 @dataclass(frozen=True)
 class Globs:
-    """What counts as code and as a gate: both configs' globs and the symlinks that can make a path a gate."""
+    """What counts as code and as a gate: both configs' globs, the symlinks and files of the index and the fork."""
 
     code: tuple[str, ...]
     gates: tuple[str, ...]
     links: frozenset[tuple[str, str]] = frozenset()  # (link, target) pairs, targets inside the repo
+    files: frozenset[str] = frozenset()  # every path in the index and in the fork commit
 
     def aliases(self, path: str) -> set[str]:
         """`path` and every path that reaches it through symlinks (directory links and chains included)."""
@@ -117,28 +136,63 @@ class Globs:
             found |= frontier
         return found
 
+    def _container(self, path: str) -> bool:
+        anchored, anywhere = _containers(self.gates)
+        return path in anchored or any(path == name or path.endswith("/" + name) for name in anywhere)
+
+    def _link_reaches_gate(self, link: str, names: set[str]) -> bool:
+        """The symlink `link` (as any of `names`) is, holds or held a gate: its own place or an old or new target."""
+        if any(self._container(name) or matches(name, self.gates) for name in names):
+            return True
+        for target in {t for source, t in self.links if source == link}:
+            inside = [f[len(target) :] for f in self.files if f == target or f.startswith(target + "/")]
+            if any(matches(name + rest, self.gates) for name in names for rest in inside):
+                return True
+        return False
+
     def gate(self, path: str) -> bool:
-        return any(matches(alias, self.gates) for alias in self.aliases(path))
+        names = self.aliases(path)
+        if any(matches(name, self.gates) for name in names):
+            return True
+        return any(source == path for source, _ in self.links) and self._link_reaches_gate(path, names)
+
+    def forward(self, path: str) -> set[str]:
+        """`path` and where it points to through symlinked directories or files (to read a file at the fork)."""
+        found, frontier = {path}, {path}
+        for _ in range(_HOPS):
+            step = {
+                target + seen[len(link) :]
+                for seen in frontier
+                for link, target in self.links
+                if seen == link or seen.startswith(link + "/")
+            }
+            frontier = step - found
+            if not frontier:
+                break
+            found |= frontier
+        return found
 
 
 def _inside(target: str) -> bool:
     return target not in ("", ".", "..") and not target.startswith(("../", "/"))
 
 
-def _symlinks(repo: Repo, fork: str) -> frozenset[tuple[str, str]]:
-    """Symlinks in the index and in the fork commit as (link, target relative to the repo root) pairs."""
-    links = set()
+def _tree(repo: Repo, fork: str) -> tuple[frozenset[tuple[str, str]], frozenset[str]]:
+    """Symlinks as (link, target relative to the repo root) pairs and all paths, from the index and the fork."""
+    links: set[tuple[str, str]] = set()
+    files: set[str] = set()
     index = [(e, 1) for e in git(repo.root, "ls-files", "-s", "-z").split("\0") if e]  # mode sha stage\tpath
     tree = [(e, 2) for e in git(repo.root, "ls-tree", "-r", "-z", fork).split("\0") if e]  # mode type sha\tpath
     for entry, sha_column in index + tree:
         meta, _, path = entry.partition("\t")
         fields = meta.split()
+        files.add(path)
         if fields and fields[0] == _SYMLINK:
             target = git(repo.root, "cat-file", "-p", fields[sha_column]).strip()
             resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
             if not target.startswith("/") and _inside(resolved):
                 links.add((path, resolved))
-    return frozenset(links)
+    return frozenset(links), frozenset(files)
 
 
 def _lenient(text: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
@@ -158,9 +212,13 @@ def _lenient(text: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
     return found[0], found[1]
 
 
-def _fork_config(repo: Repo, fork: str) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
-    """(code globs, gate globs) of the config where the branch forked: the defaults without one; None if unreadable."""
-    text = repo.read_at(fork, CONFIG_PATH)
+def _fork_config(repo: Repo, fork: str, rules: Globs) -> tuple[tuple[str, ...], tuple[str, ...]] | None:
+    """(code globs, gate globs) of the config where the branch forked: the defaults without one; None if unreadable.
+
+    git does not follow symlinks, so a `.masz` linked to another directory is followed here.
+    """
+    texts = (repo.read_at(fork, path) for path in sorted(rules.forward(CONFIG_PATH)))
+    text = next((found for found in texts if found is not None), None)
     if text is None:
         return Config().trace.code, ()
     try:
@@ -192,7 +250,8 @@ def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tup
     """(gate files, code files) among the changed paths; a manifest can be both (lint tables and dependencies)."""
     gate, code = [], []
     for path in sorted(changed):
-        tables = LINT_TABLES.get(PurePosixPath(path).name)
+        names = sorted(rules.aliases(path))  # a manifest may be reached through a link with another name
+        tables = next((LINT_TABLES[n] for n in (PurePosixPath(m).name for m in names) if n in LINT_TABLES), None)
         if rules.gate(path):
             gate.append(path)
             continue
@@ -210,9 +269,10 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
     try:
         changed = repo.changed_since(revision)
         fork = git(repo.root, "merge-base", revision, "HEAD").strip()  # manifests compared where the branch forked
-        forked = _fork_config(repo, fork)
+        links, files = _tree(repo, fork)
+        forked = _fork_config(repo, fork, Globs((), (), links, files))
         code_globs, gate_globs = forked or (Config().trace.code, ())
-        rules = Globs(trace.code + code_globs, gates.paths + gate_globs, _symlinks(repo, fork))
+        rules = Globs(trace.code + code_globs, gates.paths + gate_globs, links, files)
         gate, code = classify(repo, changed, fork, rules)
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"

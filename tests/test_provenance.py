@@ -125,6 +125,8 @@ def test_stan_reports_verdict_problems_like_u5(change: Path, accepted: str, caps
         ("google", "us.anthropic.claude-sonnet-5:0"),
         ("google", "sonnet-5"),
         ("google", "my claude"),  # no spaces in a model name
+        ("google", "my\tclaude"),
+        ("google", "``"),  # an empty name in backticks
     ],
 )
 def test_reviewer_must_be_a_known_provider_of_its_own_model(

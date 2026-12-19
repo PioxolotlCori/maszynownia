@@ -222,3 +222,46 @@ def test_u9_unreadable_config_at_the_fork_is_unmeasured(repo: Path, capsys: pyte
     write_file(repo, ".masz/config.toml", CONFIG)
     found = messages(repo, capsys, "--base", fork).get("U9", [])
     assert found == [f".masz/config.toml: {found[0].split(': ', 1)[1]}"] and found[0].endswith("(UNMEASURED)")
+
+
+def _retarget(repo: Path, link: str, target: str) -> None:
+    """Point an existing symlink entry at another target in the index and the working tree (not committed)."""
+    executable = shutil.which("git")
+    assert executable is not None
+    hashed = subprocess.run(
+        [executable, "-C", str(repo), "hash-object", "-w", "--stdin"],
+        input=target,
+        text=True,
+        check=True,
+        capture_output=True,
+    )
+    git(repo, "update-index", "--cacheinfo", f"120000,{hashed.stdout.strip()},{link}")
+    git(repo, "checkout", "--", link)
+
+
+def test_u9_removed_or_retargeted_gate_directory_link(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the `.github` link (the CI pipeline) is removed or pointed elsewhere together with code, unseen."""
+    write_file(repo, "infra/gh/workflows/ci.yml", "on: push\n")
+    write_file(repo, "infra/off/README.md", "# off\n")
+    commit(repo)
+    _link(repo, ".github", "infra/gh")
+    fork = git(repo, "rev-parse", "HEAD")
+    _retarget(repo, ".github", "infra/off")
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == [".github"]
+    git(repo, "rm", "-q", "--cached", ".github")
+    (repo / ".github").unlink()
+    assert u9(repo, capsys, "--base", fork) == [".github"]
+
+
+def test_u9_retargeted_link_inside_a_chain(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `.github -> ci/active -> ci/v1`; switching `ci/active` to an empty version with code passes U9."""
+    write_file(repo, "ci/v1/workflows/ci.yml", "on: push\n")
+    write_file(repo, "ci/v2/README.md", "# none\n")
+    commit(repo)
+    _link(repo, "ci/active", "v1")
+    _link(repo, ".github", "ci/active")
+    fork = git(repo, "rev-parse", "HEAD")
+    _retarget(repo, "ci/active", "v2")
+    write_file(repo, "src/app.py", "x = 1\n")
+    assert u9(repo, capsys, "--base", fork) == ["ci/active"]

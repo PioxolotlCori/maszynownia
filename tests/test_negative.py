@@ -21,6 +21,7 @@
 | N9 | loosened lint with code | U9 | test_negative.py::test_n9_loosened_lint_with_code_is_caught |
 | N9 | code globs narrowed | U9 | test_separation.py::test_u9_narrowing_code_in_the_same_diff_does_not_hide_code |
 | N10 | the debt grows | U0 | test_acceptance.py::test_u0_baseline_hides_debt_but_cannot_grow |
+| N10 | new baseline after adoption | U0 | test_negative.py::test_n10_new_baseline_after_adoption_is_growth |
 
 N7 (a test without an assertion) is checked by the service template (`tests/docs.rs`), not by `masz`. N9's judgement
 (does the gate change loosen or tighten?) stays with the review (ADR 0014); U9 only forces it into its own PR.
@@ -34,8 +35,8 @@ import re
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, write_file
-from process import CHANGE, accept_on_verdict, make_change, messages, verdict
+from conftest import commit, git, requirement, spec, write_file
+from process import CHANGE, accept_on_verdict, make_change, messages, run, verdict
 
 _ROW = re.compile(r"^\| N\d+ \|.*\| (test_\w+\.py)::(test_\w+) \|$", re.MULTILINE)
 
@@ -142,3 +143,12 @@ def test_n8_configured_gate_paths_extend_the_defaults(change: Path, capsys: pyte
     write_file(change, "tools/lint.sh", "exit 0\n")
     write_file(change, "src/app.py", "x = 1\n")
     assert [line.split(":", 1)[0] for line in messages(change, capsys, "--base", base)["U9"]] == ["tools/lint.sh"]
+
+
+def test_n10_new_baseline_after_adoption_is_growth(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: N10 - a repo already under the rules hides new untested scenarios in a freshly created baseline."""
+    write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
+    base = commit(repo)
+    write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login", "AUTH-001.1 Untested")))
+    assert run(repo, capsys, "baseline", "--write")[0] == 0
+    assert any("baseline grew" in line for line in messages(repo, capsys, "--base", base).get("U0", []))
