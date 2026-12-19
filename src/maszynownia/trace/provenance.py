@@ -17,15 +17,23 @@ import re
 
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import AcceptanceError, change_dir
-from maszynownia.trace.verdict import INDEPENDENCE, SUBSTITUTE, verdict_fields, verdict_file, verdict_problems
+from maszynownia.trace.verdict import (
+    INDEPENDENCE,
+    SUBSTITUTE,
+    unfenced,
+    verdict_fields,
+    verdict_file,
+    verdict_problems,
+)
 
 CLASSES = ("Z1", "Z2", "Z3")
 OWNER_ONLY = "Z3"
 PROPOSAL = "proposal.md"
 STATE = "stan.md"
 BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
-_BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?:\s|$)")
-_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+_BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
+_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+_MODEL_NAME = re.compile(r"^[a-z0-9][a-z0-9.-]*$")
 _CLASS_LINE = re.compile(r"^\*\*Klasa\*\*:(.*)$", re.IGNORECASE)
 _AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
 _TOKEN = re.compile(r"^[a-z0-9-]+$")
@@ -155,13 +163,7 @@ def _lines(repo: Repo, path: str, pattern: re.Pattern[str]) -> list[str]:
     """Values of every line starting like `pattern` outside fenced code (duplicates are visible, trailing text too)."""
     if path not in repo.files:
         return []
-    found, fenced = [], False
-    for line in repo.read(path).splitlines():
-        if _FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and (match := pattern.match(line)):
-            found.append(match[1])
-    return found
+    return [match[1] for line in unfenced(repo.read(path)) if (match := pattern.match(line))]
 
 
 def change_class(repo: Repo, change: str) -> str | None:
@@ -188,20 +190,42 @@ def _reviewer_problems(fields: dict[str, str], writer: tuple[str, str] | None) -
     shared = sorted(reviewers & writers)
     if shared and fields.get(INDEPENDENCE) != SUBSTITUTE:
         problems.append(f"the reviewer's provider {shared[0]!r} is the author's: needs another provider (ADR 0014)")
-    elif shared and _bare(fields.get("model", "")) == _bare(writer[1]):
-        problems.append(f"a {SUBSTITUTE} review needs another model than the author's {writer[1]!r} (ADR 0015)")
+    elif shared and (problem := _substitute_model_problem(fields.get("model", ""), writer[1])):
+        problems.append(problem)
     if author(fields.get("autorka", "")) != writer:
         problems.append(f"the verdict reviews author {fields.get('autorka', '')!r}, {STATE} names {'/'.join(writer)!r}")
     return problems
 
 
 def backlog(repo: Repo) -> set[str]:
-    """Change ids listed in BACKLOG (`- <id> ...` lines outside fenced code)."""
-    return {
-        match[1]
-        for match in (_BACKLOG_LINE.match(line) for line in _lines(repo, BACKLOG, re.compile("^(.*)$")))
-        if match
-    }
+    """Open entries of BACKLOG: `- <id>` lines before the first `## ` heading, outside code and HTML comments.
+
+    A reviewed entry is removed from the file, so nothing below a later section (e.g. a "done" list) counts.
+    """
+    if BACKLOG not in repo.files:
+        return set()
+    found: set[str] = set()
+    for line in unfenced(_COMMENT.sub("", repo.read(BACKLOG))):
+        if line.startswith("## "):
+            break
+        if match := _BACKLOG_LINE.match(line):
+            found.add(match[1])
+    return found
+
+
+def _squash(model: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", _bare(model))
+
+
+def _substitute_model_problem(reviewer: str, writer: str) -> str | None:
+    """A substitute reviewer names one bare model of a known family, and not the author's model in another spelling."""
+    name = _bare(reviewer)
+    if not _MODEL_NAME.match(name) or model_provider(name) is None:
+        return f"a {SUBSTITUTE} review names one bare model of a known family, not {reviewer!r} (ADR 0015)"
+    mine, theirs = _squash(name), _squash(writer)
+    if mine in theirs or theirs in mine:
+        return f"a {SUBSTITUTE} review needs another model than the author's {writer!r} (ADR 0015)"
+    return None
 
 
 def _backlog_problems(repo: Repo, change: str, fields: dict[str, str]) -> list[str]:

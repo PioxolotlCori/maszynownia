@@ -26,7 +26,9 @@ SUMS_SECTION = "Sumy"
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
 _SECTION = re.compile(r"^## +(.+?) *$")
-_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+_MAX_INDENT = 3  # a fence line may be indented up to three spaces (CommonMark)
+_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_ATTEMPT = re.compile(r"^\d{4}-\d{2}-\d{2} +[^\s:]+: +\S")  # <YYYY-MM-DD> <tool>: <error>
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -44,6 +46,28 @@ def names_verdict(dowod: str) -> bool:
     return dowod.strip().lower().startswith("werdykt-")  # any letter case, like is_verdict
 
 
+def unfenced(text: str) -> list[str]:
+    """Lines outside fenced code blocks, as CommonMark closes them: the same character, at least as long, no info.
+
+    A backtick run followed by more backticks on the line (an inline code span) opens nothing.
+    """
+    kept: list[str] = []
+    fence: str | None = None
+    for line in text.splitlines():
+        if fence is not None:
+            stripped = line.strip()
+            indent = len(line) - len(line.lstrip(" "))
+            if indent <= _MAX_INDENT and set(stripped) == {fence[0]} and len(stripped) >= len(fence):
+                fence = None
+            continue
+        opening = _OPEN.match(line)
+        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence = opening[1]
+            continue
+        kept.append(line)
+    return kept
+
+
 def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
     """Lines before the first `## ` heading (the header) and the lines of each `## ` section; fenced code is skipped.
 
@@ -52,13 +76,8 @@ def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
     header: list[str] = []
     sections: dict[str, list[str]] = {}
     current = header
-    in_fence = False
-    for line in text.splitlines():
-        if _FENCE.match(line):
-            in_fence = not in_fence
-        elif in_fence:
-            continue
-        elif heading := _SECTION.match(line):
+    for line in unfenced(text):
+        if heading := _SECTION.match(line):
             if heading[1] in sections:
                 raise AcceptanceError(f"duplicate section {heading[1]!r}")
             current = sections[heading[1]] = []
@@ -101,7 +120,7 @@ def _field_problems(fields: dict[str, str]) -> list[str]:
     if independence not in (OTHER_PROVIDER, SUBSTITUTE):
         problems.append(f"`{INDEPENDENCE}` is {independence!r}, not {OTHER_PROVIDER} or {SUBSTITUTE}")
     attempt = fields.get(ATTEMPT, "")
-    if independence == SUBSTITUTE and not (_DATE.match(attempt[:10]) and attempt[10:].strip()):
+    if independence == SUBSTITUTE and not (_DATE.match(attempt[:10]) and _ATTEMPT.match(attempt)):
         problems.append(f"a {SUBSTITUTE} review needs `- {ATTEMPT}: <YYYY-MM-DD> <tool>: <error>` (ADR 0015)")
     return problems
 

@@ -87,3 +87,51 @@ def test_unknown_independence_value_is_refused(repo: Path, capsys: pytest.Captur
     )
     code, out = accept_on_verdict(repo, capsys)
     assert code == 1 and "niezaleznosc" in out
+
+
+def test_author_model_in_another_spelling_is_not_another_model(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the author's model passes as another one with a prefix, a tag, a date, dots or an unknown name."""
+    make_change(repo, author=AUTHOR)
+    write_file(repo, ".masz/zalegle-recenzje.md", "- logout: spec, 2026-12-19\n")
+    for model in (
+        "anthropic/claude-opus-5-5",
+        "claude-opus-5-5:latest",
+        "claude-opus-5-5-20261219",
+        "claude-opus-5.5",
+        "opus-5-5",
+        "other",
+    ):
+        substitute(repo, ATTEMPT, model=model)
+        assert accept_on_verdict(repo, capsys)[0] == 1, model
+    substitute(repo, ATTEMPT)
+    assert accept_on_verdict(repo, capsys)[0] == 0
+
+
+def test_attempt_must_name_tool_and_error(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `proba` with only a date, a tool without an error or no separator records no failed attempt."""
+    make_change(repo, author=AUTHOR)
+    write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
+    for attempt in ("2026-12-19x", "2026-12-19 agy", "2026-12-19 :", "2026-12-19 none", "2026-12-19 agy:"):
+        substitute(repo, f"- proba: {attempt}")
+        code, out = accept_on_verdict(repo, capsys)
+        assert code == 1 and "proba" in out, attempt
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<!--\n- logout\n-->\n",
+        "# Backlog\n\n## Done\n\n- logout (reviewed)\n",
+        "~~~~\n```\n- logout\n```\n~~~~\n",
+        "````\n- logout\n```\n````\n",
+    ],
+)
+def test_backlog_entry_hidden_or_closed_does_not_count(
+    repo: Path, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    """Defect: an entry in a comment, under a later section or inside a nested fence counts as an open backlog item."""
+    make_change(repo, author=AUTHOR)
+    write_file(repo, ".masz/zalegle-recenzje.md", text)
+    substitute(repo, ATTEMPT)
+    code, out = accept_on_verdict(repo, capsys)
+    assert code == 1 and "zalegle-recenzje" in out
