@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from maszynownia.common import GitError, Repo, git
 
 VERSIONS_PATH = ".masz/wersje.toml"
-_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)\Z")
+_TAG = re.compile(r"v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\Z")  # ASCII, no leading zeros
 _KEYS = {"repo", "tag"}
 
 # repo URL or path -> tag names; raises GitError when the repository cannot be read
@@ -62,8 +62,8 @@ def parse_versions(text: str) -> list[Pin]:
         if not isinstance(table, dict) or set(table) != _KEYS:
             raise VersionsError(f"[{name}] in {VERSIONS_PATH} needs exactly the keys repo and tag")
         repo, tag = table["repo"], table["tag"]
-        if not isinstance(repo, str) or not repo.strip():
-            raise VersionsError(f"[{name}] repo must be a non-empty string")
+        if not isinstance(repo, str) or not repo.strip() or repo.startswith("-"):
+            raise VersionsError(f"[{name}] repo must be a non-empty URL or path not starting with -")
         if not isinstance(tag, str) or _version(tag) is None:
             raise VersionsError(f"[{name}] tag must look like vMAJOR.MINOR.PATCH, got {tag!r}")
         pins.append(Pin(name, repo, tag))
@@ -82,7 +82,7 @@ def remote_tags(root: Repo) -> TagLister:
     """Tags of a remote repository through `git ls-remote` (works for URLs and local paths)."""
 
     def lister(url: str) -> list[str]:
-        out = git(root.root, "ls-remote", "--tags", "--refs", url)
+        out = git(root.root, "ls-remote", "--tags", "--refs", "--", url)
         return [line.split("\t", 1)[1].removeprefix("refs/tags/") for line in out.splitlines() if "\t" in line]
 
     return lister

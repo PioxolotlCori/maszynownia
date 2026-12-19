@@ -165,7 +165,9 @@ def stan(args: argparse.Namespace) -> int:
 
 
 def wersje(args: argparse.Namespace) -> int:
-    """Exit 0 when every pin is the newest tag, 2 when one is dirty, 1 when one cannot be measured (ADR 0016)."""
+    """Exit 0 when every pin is the newest tag, 3 when one is dirty, 1 when one cannot be measured (ADR 0016).
+
+    Dirty is 3, not 2: argparse exits 2 on a usage error, which must never read as "dirty"."""
     try:
         repo, _ = _open(args.root)
         states = check_pins(load_versions(repo), remote_tags(repo))
@@ -187,7 +189,7 @@ def wersje(args: argparse.Namespace) -> int:
             print(f"{s.pin.name} {s.pin.tag}: {s.state} ({detail})")
     if any(s.state == "unmeasured" for s in states):
         return 1
-    return 2 if any(s.state == "dirty" for s in states) else 0
+    return 3 if any(s.state == "dirty" for s in states) else 0
 
 
 def hook(args: argparse.Namespace) -> int:

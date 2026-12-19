@@ -4,7 +4,7 @@ date: 2026-12-19
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz wersje (.masz/wersje.toml, kod wyjścia 0/2/1); U9 (plik przypięć jest bramką); krok CI repo usług z szablonu
+enforced-by: masz wersje (.masz/wersje.toml, kod wyjścia 0/3/1); U9 (plik przypięć jest bramką); krok CI repo usług z szablonu
 ---
 
 # ADR 0016: Wersje zasad przypięte w repo, „dirty” przy nowszych
@@ -40,9 +40,11 @@ Opcja 2.
 - `.masz/wersje.toml`: tabela na repo zasad, dokładnie klucze `repo` (adres dla `git ls-remote`) i `tag`
   (`vMAJOR.MINOR.PATCH`). Nieznany klucz, zły tag albo pusty plik to błąd, nie cichy domyślny stan.
 - `masz wersje [--json]` czyta tagi każdego repo przez `git ls-remote --tags`, bierze najwyższy tag wydania
-  (porównanie liczbowe; tagi spoza wzoru, np. `-rc1`, się nie liczą) i zwraca kod 0, gdy każde przypięcie jest
-  najnowsze, 2 przy „dirty”, 1, gdy czegoś nie da się zmierzyć (repo nieosiągalne, przypiętego tagu nie ma).
-  „Nie zmierzono” nigdy nie znaczy „aktualne”.
+  (porównanie liczbowe; tagi spoza wzoru, np. `-rc1` albo z zerem wiodącym, się nie liczą) i zwraca kod 0, gdy
+  każde przypięcie jest najnowsze, 3 przy „dirty”, 1, gdy czegoś nie da się zmierzyć (repo nieosiągalne,
+  przypiętego tagu nie ma). Przy kilku przypięciach „nie zmierzono” wygrywa z „dirty”. Kod 2 zostaje dla błędu
+  wywołania (argparse), żeby literówka w CI nie udawała „dirty”. „Nie zmierzono” nigdy nie znaczy „aktualne”.
+  Adres repo nie może zaczynać się od `-` (nie trafi do gita jako opcja).
 - Plik przypięć jest bramką (U9): podbicie zmienia zasady, które sprawdzają agenta, więc idzie osobnym PR-em, bez kodu.
 - CI repo bierze zasady z przypiętego tagu (blokująco) i uruchamia `masz wersje` jako krok nieblokujący. Przy „dirty”
   ten krok jest czerwony, a potok zielony. Krok uruchamia `masz check` z najnowszego tagu i pokazuje zmiany zasad

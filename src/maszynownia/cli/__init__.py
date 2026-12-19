@@ -40,7 +40,8 @@ def _base(parser: argparse.ArgumentParser) -> None:
 
 def _add_wersje(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     wersje = sub.add_parser(
-        "wersje", help="pinned rule versions (.masz/wersje.toml) against the newest tags: exit 0 clean, 2 dirty"
+        "wersje",
+        help="pinned rule versions (.masz/wersje.toml) against the newest tags: exit 0 clean, 3 dirty, 1 unmeasured",
     )
     wersje.add_argument("--json", action="store_true", help="machine-readable output")
     _root(wersje)

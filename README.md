@@ -98,7 +98,7 @@ jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki 
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
 - `masz wersje [--json]` - wersje zasad przypięte w `.masz/wersje.toml` (repo i tag `vX.Y.Z`) wobec najnowszych
-  tagów wydań: kod 0, gdy wszystkie są najnowsze, 2 przy „dirty”, 1, gdy czegoś nie da się zmierzyć
+  tagów wydań: kod 0, gdy wszystkie są najnowsze, 3 przy „dirty”, 1, gdy czegoś nie da się zmierzyć
   ([ADR 0016](docs/adr/0016-wersje-zasad.md)).
 - `masz tura start --rola <agentka> [--zmiana <id>] [--zakres <glob> ...] [--narzedzia ...] [--kroki N] [--koszt ...]
   [--wynik "..."]` - otwiera turę agentki: zapisuje zlecenie i bazowy HEAD w `.masz/tmp/tura.json` i wypisuje je do
