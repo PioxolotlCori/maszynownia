@@ -44,8 +44,12 @@ Wybrana opcja: A.
    (nieudana próba innego dostawcy). `masz akceptuj` i U5 przyjmują werdykt dostawcy autorki tylko z tymi polami,
    tylko z innym modelem niż model autorki (`stan.md`) i tylko gdy zmiana ma linię `- <id>` w
    `.masz/zalegle-recenzje.md`. Bez pola `niezaleznosc` (albo z `inny-dostawca`) obowiązuje N4 jak dotąd; inna
-   wartość to błąd. Z3 werdykt nie przyjmuje nigdy.
-3. **Zaległe recenzje:** `.masz/zalegle-recenzje.md` wymienia zmiany przyjęte zastępczo. Gdy inny dostawca wraca,
+   wartość to błąd. Z3 werdykt nie przyjmuje nigdy. Model recenzentki zastępczej to jedna nazwa znanej rodziny
+   (bez prefiksu dostawcy, tagu i spacji), która nie zawiera nazwy modelu autorki ani nie jest w niej zawarta
+   (po zdjęciu znaków innych niż litery i cyfry); `proba` ma postać `<RRRR-MM-DD> <narzędzie>: <błąd>`.
+3. **Zaległe recenzje:** `.masz/zalegle-recenzje.md` wymienia zmiany przyjęte zastępczo: linie `- <id>` (może być
+   `- <id>: <etap>, <data>`) przed pierwszym nagłówkiem `##`, poza blokami kodu i komentarzami HTML; przejrzana
+   zmiana znika z pliku (nie ma sekcji „zrobione”). Gdy inny dostawca wraca,
    orkiestratorka puszcza jego recenzję całego diffu każdej zaległej zmiany; P1/P2 = PR z poprawką (zwykła klasa),
    potem linia znika (w PR-ze z wynikiem recenzji w opisie). Dopóki zmiana jest otwarta, U5 nie pozwala usunąć jej
    linii.
