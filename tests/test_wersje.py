@@ -140,4 +140,4 @@ def test_usage_error_is_not_dirty(repo: Path, rules: Path) -> None:
     pin(repo, rules, "v0.1.0")
     with pytest.raises(SystemExit) as exc:
         main(["wersje", "--no-such-flag", "--root", str(repo)])
-    assert exc.value.code != 3
+    assert exc.value.code == 2
