@@ -32,8 +32,11 @@ PROPOSAL = "proposal.md"
 STATE = "stan.md"
 BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
 _BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
-_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-_MODEL_NAME = re.compile(r"^[a-z0-9][a-z0-9.-]*$")
+_H2 = re.compile(r"^ {0,3}##(?:[ \t]|$)")
+_MODEL_NAME = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+(?:\.[0-9]+)*)*$")  # dots only between digits
+_DATE_SUFFIX = re.compile(r"-\d{6,8}$")
+# Brand words that only prefix the model's own name (`claude-opus-*`): dropped before comparing two models.
+_BRANDS = ("claude", "gemini", "gpt", "grok", "llama", "qwen", "deepseek", "mistral")
 _CLASS_LINE = re.compile(r"^\*\*Klasa\*\*:(.*)$", re.IGNORECASE)
 _AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
 _TOKEN = re.compile(r"^[a-z0-9-]+$")
@@ -205,24 +208,39 @@ def backlog(repo: Repo) -> set[str]:
     if BACKLOG not in repo.files:
         return set()
     found: set[str] = set()
-    for line in unfenced(_COMMENT.sub("", repo.read(BACKLOG))):
-        if line.startswith("## "):
+    for line in unfenced(repo.read(BACKLOG), comments=True):
+        if _H2.match(line):
             break
         if match := _BACKLOG_LINE.match(line):
             found.add(match[1])
     return found
 
 
-def _squash(model: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", _bare(model))
+def _family(name: str) -> str | None:
+    """The provider of a model from its first word only (`claude-...`, `opus-...`, `o3-...`), never a later segment."""
+    word = re.match(r"[a-z]+", name)
+    with_digits = re.match(r"[a-z]+\d+", name)
+    for key in (with_digits[0] if with_digits else None, word[0] if word else None):
+        if key in _FAMILIES:
+            return _FAMILIES[key]
+    return None
+
+
+def _core(model: str) -> str:
+    """The model's own name for comparison: no brand prefix, no date suffix, letters and digits only."""
+    name = _DATE_SUFFIX.sub("", _bare(model))
+    first, _, rest = name.partition("-")
+    if first in _BRANDS and rest:
+        name = rest
+    return re.sub(r"[^a-z0-9]", "", name)
 
 
 def _substitute_model_problem(reviewer: str, writer: str) -> str | None:
     """A substitute reviewer names one bare model of a known family, and not the author's model in another spelling."""
     name = _bare(reviewer)
-    if not _MODEL_NAME.match(name) or model_provider(name) is None:
+    if not _MODEL_NAME.match(name) or _family(name) is None:
         return f"a {SUBSTITUTE} review names one bare model of a known family, not {reviewer!r} (ADR 0015)"
-    mine, theirs = _squash(name), _squash(writer)
+    mine, theirs = _core(name), _core(writer)
     if mine in theirs or theirs in mine:
         return f"a {SUBSTITUTE} review needs another model than the author's {writer!r} (ADR 0015)"
     return None

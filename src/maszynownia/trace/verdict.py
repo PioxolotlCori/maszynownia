@@ -27,6 +27,7 @@ _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
 _SECTION = re.compile(r"^## +(.+?) *$")
 _MAX_INDENT = 3  # a fence line may be indented up to three spaces (CommonMark)
+_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 _OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _ATTEMPT = re.compile(r"^\d{4}-\d{2}-\d{2} +[^\s:]+: +\S")  # <YYYY-MM-DD> <tool>: <error>
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -46,25 +47,31 @@ def names_verdict(dowod: str) -> bool:
     return dowod.strip().lower().startswith("werdykt-")  # any letter case, like is_verdict
 
 
-def unfenced(text: str) -> list[str]:
-    """Lines outside fenced code blocks, as CommonMark closes them: the same character, at least as long, no info.
+def _closes(line: str, fence: str) -> bool:
+    return re.match(rf"^ {{0,{_MAX_INDENT}}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line) is not None
 
-    A backtick run followed by more backticks on the line (an inline code span) opens nothing.
+
+def unfenced(text: str, *, comments: bool = False) -> list[str]:
+    """Lines outside fenced code blocks (and, with `comments`, outside HTML comment blocks), in one pass.
+
+    Fences close as in CommonMark: the same character, at least as long, no info string; a backtick run followed by
+    more backticks (an inline code span) opens nothing. A line starting with `<!--` opens an HTML block that ends
+    with the line holding `-->` (or at the end of the text); its lines are dropped whole, text after `-->` included.
     """
     kept: list[str] = []
     fence: str | None = None
+    comment = False
     for line in text.splitlines():
-        if fence is not None:
-            stripped = line.strip()
-            indent = len(line) - len(line.lstrip(" "))
-            if indent <= _MAX_INDENT and set(stripped) == {fence[0]} and len(stripped) >= len(fence):
-                fence = None
-            continue
-        opening = _OPEN.match(line)
-        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
+        if comment:
+            comment = "-->" not in line
+        elif fence is not None:
+            fence = None if _closes(line, fence) else fence
+        elif comments and _COMMENT_OPEN.match(line):
+            comment = "-->" not in line[line.index("<!--") + 4 :]
+        elif (opening := _OPEN.match(line)) and not (opening[1][0] == "`" and "`" in opening[2]):
             fence = opening[1]
-            continue
-        kept.append(line)
+        else:
+            kept.append(line)
     return kept
 
 

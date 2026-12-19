@@ -99,7 +99,12 @@ def test_author_model_in_another_spelling_is_not_another_model(repo: Path, capsy
         "claude-opus-5-5-20261219",
         "claude-opus-5.5",
         "opus-5-5",
+        "opus-5-5-20261219",
         "other",
+        "anthropic",
+        "anthropic.opus-5-5",
+        "us.anthropic.opus-5-5",
+        "foo.claude",
     ):
         substitute(repo, ATTEMPT, model=model)
         assert accept_on_verdict(repo, capsys)[0] == 1, model
@@ -124,6 +129,11 @@ def test_attempt_must_name_tool_and_error(repo: Path, capsys: pytest.CaptureFixt
         "# Backlog\n\n## Done\n\n- logout (reviewed)\n",
         "~~~~\n```\n- logout\n```\n~~~~\n",
         "````\n- logout\n```\n````\n",
+        "```\n<!--\n```\n## Done\n-->\n```\n- logout\n",
+        "<!-- reviewed -->- logout\n",
+        "<!--\n- logout\n",
+        " ## Done\n- logout\n",
+        "~~~\n\t~~~\n- logout\n~~~\n",
     ],
 )
 def test_backlog_entry_hidden_or_closed_does_not_count(
