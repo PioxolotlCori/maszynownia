@@ -5,6 +5,10 @@ The class is the `**Klasa**: Z1|Z2|Z3` line of `proposal.md`; the author is the 
 changes accepted by the owner before ADR 0014 stay valid without the new lines. A provider is one of PROVIDERS (aliases
 resolved); gateways and tools are refused, and on both sides the model's family must belong to the declared provider,
 so neither an alias, a gateway nor a tool name hides that the reviewer and the author share a provider.
+
+A substitute review (ADR 0015: `niezaleznosc: zastepcza` after a failed attempt at another provider) may share the
+author's provider, but needs another model than the author's and the change listed in BACKLOG until another provider
+reviews it later.
 """
 
 from __future__ import annotations
@@ -13,13 +17,28 @@ import re
 
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import AcceptanceError, change_dir
-from maszynownia.trace.verdict import verdict_fields, verdict_file, verdict_problems
+from maszynownia.trace.verdict import (
+    INDEPENDENCE,
+    SUBSTITUTE,
+    unfenced,
+    verdict_fields,
+    verdict_file,
+    verdict_problems,
+)
 
 CLASSES = ("Z1", "Z2", "Z3")
 OWNER_ONLY = "Z3"
 PROPOSAL = "proposal.md"
 STATE = "stan.md"
-_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
+_BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
+_H2 = re.compile(r"^ {0,3}##(?:[ \t]|$)")
+_DOT = r"(?:(?<=[0-9])\.[0-9]+)*"  # dots only between digits
+_MODEL_NAME = re.compile(rf"^[a-z][a-z0-9]*{_DOT}(?:-[a-z0-9]+{_DOT})*$")
+# Words that name no model line: brands before the line's name (`claude-opus-*`) and release tags.
+_NOT_A_LINE = frozenset(
+    ("claude", "gemini", "gpt", "grok", "llama", "qwen", "deepseek", "mistral", "latest", "preview")
+)
 _CLASS_LINE = re.compile(r"^\*\*Klasa\*\*:(.*)$", re.IGNORECASE)
 _AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
 _TOKEN = re.compile(r"^[a-z0-9-]+$")
@@ -149,13 +168,7 @@ def _lines(repo: Repo, path: str, pattern: re.Pattern[str]) -> list[str]:
     """Values of every line starting like `pattern` outside fenced code (duplicates are visible, trailing text too)."""
     if path not in repo.files:
         return []
-    found, fenced = [], False
-    for line in repo.read(path).splitlines():
-        if _FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and (match := pattern.match(line)):
-            found.append(match[1])
-    return found
+    return [match[1] for line in unfenced(repo.read(path)) if (match := pattern.match(line))]
 
 
 def change_class(repo: Repo, change: str) -> str | None:
@@ -179,11 +192,66 @@ def _reviewer_problems(fields: dict[str, str], writer: tuple[str, str] | None) -
         return problems
     writers, author_problems = _side_problems(f"{STATE} author", *writer)
     problems += author_problems
-    if shared := sorted(reviewers & writers):
+    shared = sorted(reviewers & writers)
+    if shared and fields.get(INDEPENDENCE) != SUBSTITUTE:
         problems.append(f"the reviewer's provider {shared[0]!r} is the author's: needs another provider (ADR 0014)")
+    elif shared and (problem := _substitute_model_problem(fields.get("model", ""), writer[1])):
+        problems.append(problem)
     if author(fields.get("autorka", "")) != writer:
         problems.append(f"the verdict reviews author {fields.get('autorka', '')!r}, {STATE} names {'/'.join(writer)!r}")
     return problems
+
+
+def backlog(repo: Repo) -> set[str]:
+    """Open entries of BACKLOG: `- <id>` lines before the first `## ` heading, outside code and HTML comments.
+
+    A reviewed entry is removed from the file, so nothing below a later section (e.g. a "done" list) counts.
+    """
+    if BACKLOG not in repo.files:
+        return set()
+    found: set[str] = set()
+    for line in unfenced(repo.read(BACKLOG), comments=True):
+        if _H2.match(line):
+            break
+        if match := _BACKLOG_LINE.match(line):
+            found.add(match[1])
+    return found
+
+
+def _family(name: str) -> str | None:
+    """The provider of a model from its first word only (`claude-...`, `opus-...`, `o3-...`), never a later segment."""
+    word = re.match(r"[a-z]+", name)
+    with_digits = re.match(r"[a-z]+\d+", name)
+    for key in (with_digits[0] if with_digits else None, word[0] if word else None):
+        if key in _FAMILIES:
+            return _FAMILIES[key]
+    return None
+
+
+def _line_words(model: str) -> set[str]:
+    """The words naming the model's line (`opus`, `sonnet`, `neon`): letters only, two or more, no brand or tag."""
+    return set(re.findall(r"[a-z]{2,}", _bare(model))) - _NOT_A_LINE
+
+
+def _substitute_model_problem(reviewer: str, writer: str) -> str | None:
+    """A substitute reviewer names one bare model of a known family from another line than the author's model.
+
+    Another version of the same line (`opus-4` for an `opus-5` author) is not another model; a name without a line
+    word (`claude`, `gpt-5`) cannot be told apart, so it is refused.
+    """
+    name = _bare(reviewer)
+    if not _MODEL_NAME.match(name) or _family(name) is None:
+        return f"a {SUBSTITUTE} review names one bare model of a known family, not {reviewer!r} (ADR 0015)"
+    mine, theirs = _line_words(name), _line_words(writer)
+    if not mine or not theirs or mine & theirs:
+        return f"a {SUBSTITUTE} review needs a model of another line than the author's {writer!r} (ADR 0015)"
+    return None
+
+
+def _backlog_problems(repo: Repo, change: str, fields: dict[str, str]) -> list[str]:
+    if fields.get(INDEPENDENCE) != SUBSTITUTE or change in backlog(repo):
+        return []
+    return [f"a {SUBSTITUTE} review needs the line `- {change}` in {BACKLOG} until another provider reviews it"]
 
 
 def verdict_provenance(repo: Repo, change: str, stage: str) -> list[str]:
@@ -201,7 +269,8 @@ def verdict_provenance(repo: Repo, change: str, stage: str) -> list[str]:
     if path not in repo.files:
         return [*problems, f"{verdict_file(stage)} is gone"]
     try:
-        return problems + _reviewer_problems(verdict_fields(repo, path), writer)
+        fields = verdict_fields(repo, path)
+        return problems + _reviewer_problems(fields, writer) + _backlog_problems(repo, change, fields)
     except AcceptanceError as exc:
         return [*problems, str(exc)]
 

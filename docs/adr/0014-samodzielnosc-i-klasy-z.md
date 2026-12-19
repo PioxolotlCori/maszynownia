@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0015
 date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt
 ---
 
 # ADR 0014: Samodzielność i klasy Z1-Z3
+
+Zmieniony przez [ADR 0015](0015-recenzja-zastepcza.md): gdy innego dostawcy nie ma, recenzja zastępcza dostawcy
+autorki (innym modelem, po nieudanej próbie) z zaległą recenzją innego dostawcy.
 
 Zastępuje [ADR 0007](0007-klasy-ryzyka.md) (klasy K1-K3 i delegacja `agent_scala_k3`). Zmienia
 [ADR 0006](0006-akceptacja.md) (kto przyjmuje specyfikację i plan), [ADR 0009](0009-klasy-decyzji.md) (znika D2)

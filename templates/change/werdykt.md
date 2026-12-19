@@ -13,6 +13,12 @@ z sekcji „Sumy” (sha256 w hex), a powtórzone pole albo wiersz sumy odrzuca.
 - autorka: dostawca/model-autorki
 - decyzja: PRZYJMUJĘ albo ZASTRZEŻENIA
 
+Tylko przy recenzji zastępczej (ADR 0015: innego dostawcy nie było, recenzuje dostawca autorki innym modelem w świeżej
+sesji; zmiana musi mieć linię `- <id>` w `.masz/zalegle-recenzje.md`) dopisz w nagłówku:
+
+- niezaleznosc: zastepcza
+- proba: RRRR-MM-DD narzędzie: błąd próby innego dostawcy
+
 ## Sumy
 
 Etap `spec`: `proposal.md` i każda delta `specs/<zdolność>/spec.md`; etap `plan`: `design.md` (jeśli jest)

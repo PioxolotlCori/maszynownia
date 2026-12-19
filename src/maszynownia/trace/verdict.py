@@ -15,11 +15,21 @@ from maszynownia.trace.acceptance import AcceptanceError, change_dir, current_su
 
 ACCEPTED = "PRZYJMUJ\u0118"  # Polish "I accept": the reviewer's decision word in the verdict file
 FIELDS = ("dostawca", "model", "data", "autorka", "decyzja")
+# Optional (ADR 0015): `niezaleznosc: zastepcza` marks a substitute review by the author's provider after a failed
+# attempt at another provider, recorded in `proba: <YYYY-MM-DD> <tool>: <error>`.
+INDEPENDENCE = "niezaleznosc"
+ATTEMPT = "proba"
+OTHER_PROVIDER = "inny-dostawca"
+SUBSTITUTE = "zastepcza"
+OPTIONAL = (INDEPENDENCE, ATTEMPT)
 SUMS_SECTION = "Sumy"
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
 _SECTION = re.compile(r"^## +(.+?) *$")
-_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+_MAX_INDENT = 3  # a fence line may be indented up to three spaces (CommonMark)
+_COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
+_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+_ATTEMPT = re.compile(r"^\d{4}-\d{2}-\d{2} +[^\s:]+: +\S")  # <YYYY-MM-DD> <tool>: <error>
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -37,6 +47,35 @@ def names_verdict(dowod: str) -> bool:
     return dowod.strip().lower().startswith("werdykt-")  # any letter case, like is_verdict
 
 
+def _closes(line: str, fence: str) -> bool:
+    return re.match(rf"^ {{0,{_MAX_INDENT}}}{re.escape(fence[0])}{{{len(fence)},}}[ \t]*$", line) is not None
+
+
+def unfenced(text: str, *, comments: bool = False) -> list[str]:
+    """Lines outside fenced code blocks (and, with `comments`, outside HTML comment blocks), in one pass.
+
+    Fences close as in CommonMark: the same character, at least as long, no info string; a backtick run followed by
+    more backticks (an inline code span) opens nothing. A line starting with `<!--` opens an HTML block that ends
+    with the line holding `-->` (or at the end of the text; a `<!--` after the last `-->` keeps it open); its lines
+    are dropped whole, text after `-->` included.
+    """
+    kept: list[str] = []
+    fence: str | None = None
+    comment = False
+    for line in text.splitlines():
+        if comment:
+            comment = "-->" not in line or line.rfind("<!--") > line.rfind("-->")
+        elif fence is not None:
+            fence = None if _closes(line, fence) else fence
+        elif comments and _COMMENT_OPEN.match(line):
+            comment = line.rfind("<!--") > line.rfind("-->")  # still open after the last close on the line
+        elif (opening := _OPEN.match(line)) and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence = opening[1]
+        else:
+            kept.append(line)
+    return kept
+
+
 def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
     """Lines before the first `## ` heading (the header) and the lines of each `## ` section; fenced code is skipped.
 
@@ -45,13 +84,8 @@ def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
     header: list[str] = []
     sections: dict[str, list[str]] = {}
     current = header
-    in_fence = False
-    for line in text.splitlines():
-        if _FENCE.match(line):
-            in_fence = not in_fence
-        elif in_fence:
-            continue
-        elif heading := _SECTION.match(line):
+    for line in unfenced(text):
+        if heading := _SECTION.match(line):
             if heading[1] in sections:
                 raise AcceptanceError(f"duplicate section {heading[1]!r}")
             current = sections[heading[1]] = []
@@ -71,7 +105,7 @@ def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
 
 def _fields(header: list[str]) -> dict[str, str]:
     """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision."""
-    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS]
+    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS + OPTIONAL]
     return _unique(pairs, "field")
 
 
@@ -90,6 +124,12 @@ def _field_problems(fields: dict[str, str]) -> list[str]:
         problems.append("`autorka` is not <provider>/<model>")
     if fields.get("decyzja") and fields["decyzja"] != ACCEPTED:
         problems.append(f"decision is {fields['decyzja']!r}, not {ACCEPTED}")
+    independence = fields.get(INDEPENDENCE, OTHER_PROVIDER)
+    if independence not in (OTHER_PROVIDER, SUBSTITUTE):
+        problems.append(f"`{INDEPENDENCE}` is {independence!r}, not {OTHER_PROVIDER} or {SUBSTITUTE}")
+    attempt = fields.get(ATTEMPT, "")
+    if independence == SUBSTITUTE and not (_DATE.match(attempt[:10]) and _ATTEMPT.match(attempt)):
+        problems.append(f"a {SUBSTITUTE} review needs `- {ATTEMPT}: <YYYY-MM-DD> <tool>: <error>` (ADR 0015)")
     return problems
 
 
