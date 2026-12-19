@@ -48,7 +48,12 @@ JUNIT_MODES = ("required", "optional")
 _KEYS = {
     "layout": {"docs_allow", "scratch_words"},
     "trace": {"code", "tests", "junit", "test_def"},
+    "repo": {"default_branch"},
 }
+
+# A branch name usable as `origin/<name>`: no spaces, no leading `-` or `/`, no `..` or `//`, nothing after the end
+# (git check-ref-format, simplified).
+_BRANCH = re.compile(r"(?!-)(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![./])\Z")
 
 # Tables that existed once and are gone on purpose: the error says why instead of a bare "unknown table".
 _REMOVED = {
@@ -78,9 +83,21 @@ class TraceConfig:
 
 
 @dataclass(frozen=True)
+class RepoConfig:
+    """Repository facts the commands need: the default branch is the base of `masz check --base` without a value."""
+
+    default_branch: str = "main"
+
+    @property
+    def default_base(self) -> str:
+        return f"origin/{self.default_branch}"
+
+
+@dataclass(frozen=True)
 class Config:
     layout: LayoutConfig = field(default_factory=LayoutConfig)
     trace: TraceConfig = field(default_factory=TraceConfig)
+    repo: RepoConfig = field(default_factory=RepoConfig)
 
 
 def _strings(table: dict[str, object], name: str, key: str) -> tuple[str, ...] | None:
@@ -134,6 +151,14 @@ def _trace(raw: dict[str, object]) -> TraceConfig:
     )
 
 
+def _repo(raw: dict[str, object]) -> RepoConfig:
+    table = _table(raw, "repo")
+    branch = table.get("default_branch", RepoConfig.default_branch)
+    if not isinstance(branch, str) or not _BRANCH.match(branch):
+        raise ConfigError('[repo] default_branch must be a branch name, e.g. "main"')
+    return RepoConfig(default_branch=branch)
+
+
 def load_config(root: Path) -> Config:
     """Load the repo config; a missing file means defaults, a broken one raises ConfigError."""
     path = root / CONFIG_PATH
@@ -149,4 +174,4 @@ def load_config(root: Path) -> Config:
     unknown = sorted(set(raw) - set(_KEYS))
     if unknown:
         raise ConfigError(f"unknown tables: {', '.join(unknown)}")
-    return Config(layout=_layout(raw), trace=_trace(raw))
+    return Config(layout=_layout(raw), trace=_trace(raw), repo=_repo(raw))

@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 # Weryfikatorka zgodności
 
-Nie ufasz raportowi wykonawczyni: sprawdzasz pliki. `<cel>` to baza PR (np. `origin/master`).
+Nie ufasz raportowi wykonawczyni: sprawdzasz pliki. `<cel>` to baza PR (np. `origin/main`, gałąź z `[repo] default_branch`).
 
 Tylko czytasz: pracujesz w turze z pustym zakresem (ADR 0008 maszynowni), więc każda zmiana w drzewie repo
 odrzuca turę i unieważnia Twój werdykt. Nie edytujesz, nie tworzysz, nie usuwasz ani nie przenosisz plików w repo

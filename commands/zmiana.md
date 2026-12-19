@@ -12,7 +12,7 @@ propozycji i delty pisze agentka `analityczka` w świeżym kontekście, w turze 
 główna sesja przekazuje jej brief i odpowiedzi, a jej pytania zadaje człowiekowi.
 
 `masz` to polecenie z pluginu (Claude Code dodaje `bin/` pluginu do PATH powłoki agenta); bez niego
-`uvx --from git+https://github.com/PioxolotlHermes/maszynownia@<sha> masz` z tym samym sha co w CI repo albo
+`uvx --from git+https://github.com/PioxolotlCori/maszynownia@<sha> masz` z tym samym sha co w CI repo albo
 przypięta kopia przez `uv run --project <kopia>` z `UV_PROJECT_ENVIRONMENT=.masz/tmp/venv` (README maszynowni).
 
 Klasy zmian Z1-Z3 i decyzji D1/D3 wg ADR 0014 i 0009 maszynowni. Decyzje D1 (klasa z wyzwalaczy, identyfikator
@@ -74,7 +74,7 @@ znanych błędów lokalnych w README repo, zmiana reguł procesu.
      `anthropic/<model>`), etap propozycji, klasa, zajęte ID i prefiks, następny krok; commit.
    - Tryb zastępczy bez agentek pluginu (`--add-dir` zamiast `--plugin-dir`): pliki propozycji pisze główna sesja
      sama i zapisuje to w `stan.md`.
-5. Sprawdź: `masz check --base origin/master --local` (U1 musi być zielone; `--local` pomija U4 bez raportu JUnit,
+5. Sprawdź: `masz check --base --local` (U1 musi być zielone; `--local` pomija U4 bez raportu JUnit,
    nigdy w CI) oraz `openspec validate <id> --strict`, jeśli OpenSpec CLI jest dostępne.
 6. Zakończ przyjęciem specyfikacji wg klasy (ADR 0006 i 0014 maszynowni); bez niego nie ma planu ani budowy.
    Podsumowanie: wymagania jako `ID + zdanie + liczba scenariuszy`, założenia, poza zakresem, pytania otwarte D3.

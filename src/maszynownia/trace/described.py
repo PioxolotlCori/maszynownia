@@ -92,7 +92,9 @@ def check_description(repo: Repo, config: TraceConfig, base: str | None) -> Rule
             findings.append(Finding("U8", change_dir(change), message, Status.UNMEASURED))
             continue
         try:
-            code = sorted(path for path in repo.changed_since(base) if matches(path, config.code))
+            # test files are not code here even when `[trace] code` covers them (Rust unit tests in src/**)
+            changed = repo.changed_since(base)
+            code = sorted(path for path in changed if matches(path, config.code) and not matches(path, config.tests))
         except GitError as exc:
             findings.append(Finding("U8", change_dir(change), f"cannot read base {base!r}: {exc}", Status.UNMEASURED))
             continue

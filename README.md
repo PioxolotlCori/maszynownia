@@ -30,8 +30,11 @@ Trzy foldery ([ADR 0001](docs/adr/0001-uklad-katalogow.md)):
 Walidator bez instalacji, przypięty do commita:
 
 ```sh
-uvx --from git+https://github.com/PioxolotlHermes/maszynownia@<sha> masz check --base origin/master
+uvx --from git+https://github.com/PioxolotlCori/maszynownia@<sha> masz check --base
 ```
+
+`--base` bez wartości porównuje z `origin/<gałąź>` z `[repo] default_branch` w `.masz/config.toml` (domyślnie
+`main`); w CI podaj konkretną bazę (poprzedni commit albo gałąź docelową PR).
 
 Z przypiętej kopii repo maszynowni (np. podmoduł albo klon na sha z CI) przez `uv run --project`. Środowisko
 wirtualne trzymaj poza kopią, w ignorowanym `.masz/tmp/venv` repo docelowego: bez `UV_PROJECT_ENVIRONMENT` uv
@@ -39,7 +42,7 @@ tworzy `.venv` wewnątrz kopii i brudzi ją (albo dzieli między repo). `--proje
 `masz` sprawdza repo, z którego go wywołano:
 
 ```sh
-UV_PROJECT_ENVIRONMENT="$PWD/.masz/tmp/venv" uv run --quiet --project <kopia> masz check --base origin/master
+UV_PROJECT_ENVIRONMENT="$PWD/.masz/tmp/venv" uv run --quiet --project <kopia> masz check --base
 ```
 
 Repo docelowe wymienia w swoim README znane błędy lokalne (np. test, który lokalnie oblewa przez brak narzędzia):
@@ -48,7 +51,7 @@ komenda `zamknij` dopuszcza tylko je, każdy inny czerwony wynik zatrzymuje zamk
 Plugin Claude Code z repozytorium git albo z lokalnego klonu (marketplace jest w `.claude-plugin/marketplace.json`):
 
 ```sh
-claude plugin marketplace add PioxolotlHermes/maszynownia     # albo: claude plugin marketplace add ./maszynownia
+claude plugin marketplace add PioxolotlCori/maszynownia     # albo: claude plugin marketplace add ./maszynownia
 claude plugin install maszynownia@maszynownia
 ```
 
@@ -127,7 +130,7 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   `akceptacja.yaml` ani werdyktu poleceniem powłoki lub git), H2 (agent nie zmieni zaakceptowanego pliku, a sesja
   etapu nie napisze werdyktu narzędziem edycji); nazwy chronione bez względu na wielkość liter, także w zakresie tur, H3 (brak `git commit`
   w otwartej turze); logika w `masz hook pre-tool-use`.
-- Paczki językowe: [packs/python](packs/python/wzorce.md).
+- Paczki językowe: [packs/python](packs/python/wzorce.md), [packs/rust](packs/rust/wzorce.md) (nextest z raportem JUnit).
 
 ## Klasy zmian i decyzji
 
@@ -165,12 +168,12 @@ uv sync
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest -q && uv run masz check
 ```
 
-Repo stosuje własne reguły: CI uruchamia `masz check --base <poprzedni commit albo master> --junit
+Repo stosuje własne reguły: CI uruchamia `masz check --base <poprzedni commit albo main> --junit
 .masz/tmp/junit.xml` na raporcie z kroku testów. Zmiana zachowania samego narzędzia to zwykły PR z testem czerwonym
 przed kodem.
 
 ### Znane błędy lokalne
 
-Brak. Lokalnie bez raportu JUnit: `uv run masz check --base origin/master --local` (pomija U4, nigdy w CI).
+Brak. Lokalnie bez raportu JUnit: `uv run masz check --base --local` (pomija U4, nigdy w CI).
 
 Licencja: [MIT](LICENSE).
