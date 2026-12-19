@@ -268,9 +268,10 @@ def _indivisible(paths: set[str], whole: set[str]) -> bool:
 
 
 def _rules(trace: TraceConfig, gates: GatesConfig, configs: list[Globbed | object | None], tree: Tree) -> Globs:
-    """Current globs plus those of every compared commit (defaults where a commit has no readable config)."""
+    """Current globs plus those of every compared commit (defaults where its config is unreadable; a commit without
+    a config adds nothing, at least one has one)."""
     default = Config().trace
-    found = [c if isinstance(c, tuple) else (default.code, (), default.tests) for c in configs]
+    found = [c if isinstance(c, tuple) else (default.code, (), default.tests) for c in configs if c is not _ABSENT]
     code = trace.code + tuple(g for c in found for g in c[0])
     gate = gates.paths + tuple(g for c in found for g in c[1])
     return Globs(code, gate, (trace.tests, *(c[2] for c in found)), tree.links, tree.targets)
