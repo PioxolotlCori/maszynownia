@@ -37,7 +37,8 @@ def findings(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> list
 def change(repo: Path) -> Path:
     """A change with proposal, delta, design and tasks, committed (nothing accepted yet)."""
     write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    write_file(repo, CHANGE + "proposal.md", "# Logout\n")
+    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z2\n")
+    write_file(repo, CHANGE + "stan.md", "# Stan\n\nAutorka: `anthropic/claude-opus-5-5`\n")
     write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
     write_file(repo, CHANGE + "design.md", "# Design\n")
     write_file(repo, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n")
@@ -205,7 +206,8 @@ def verdict(root: Path, stage: str, decision: str = ACCEPTED, skip: str = "") ->
         if name != skip
     )
     fields = (
-        f"- dostawca: other\n- model: other-1\n- data: 2026-12-19\n- autorka: author/model-1\n- decyzja: {decision}\n"
+        "- dostawca: google\n- model: gemini-4\n- data: 2026-12-19\n"
+        f"- autorka: anthropic/claude-opus-5-5\n- decyzja: {decision}\n"
     )
     table = "| Plik | sha256 |\n| --- | --- |\n" + rows
     write_file(root, CHANGE + f"werdykt-{stage}.md", f"# Werdykt\n\n{fields}\n## Sumy\n\n{table}\n## Uwagi\n\nbrak\n")
@@ -327,7 +329,7 @@ def test_verdict_with_duplicate_field_or_row_is_refused(change: Path, capsys: py
 def test_verdict_edge_formats(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: an unreadable verdict crashes, an empty author side passes, or uppercase checksums read as missing."""
     verdict(change, "spec")
-    rewrite(change, "spec", "- autorka: author/model-1", "- autorka: author/")
+    rewrite(change, "spec", "- autorka: anthropic/claude-opus-5-5", "- autorka: anthropic/")
     code, out = accept(change, capsys, "spec", "werdykt-spec.md")
     assert code == 1
     assert "`autorka` is not <provider>/<model>" in out

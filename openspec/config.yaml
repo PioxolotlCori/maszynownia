@@ -13,6 +13,7 @@ context: |
 
 rules:
   proposal:
+    - Sekcja „Klasa zmiany” zaczyna się linią `**Klasa**: Z1`, `**Klasa**: Z2` albo `**Klasa**: Z3` (czyta ją masz, N4)
     - Podaj klasę zmiany Z1-Z3 z uzasadnieniem (wyzwalacze z ADR 0014 maszynowni); przy pliku bramki oceń, czy zaostrza, zmienia czy luzuje
     - Podaj, co jest poza zakresem i dlaczego
     - Pytanie bez odpowiedzi rozstrzygnij sama i zapisz w sekcji „Założenia” z powodem (D1); do tabeli „Pytania otwarte” (pytanie, rekomendacja, co blokuje) tylko pytania D3

@@ -45,10 +45,48 @@ DEFAULT_TEST_DEF = (
 
 JUNIT_MODES = ("required", "optional")
 
+# Gate files (U9, ADR 0002 and 0014): the rules that check the agent. A PR that changes them must not change code too,
+# so a loosened gate is reviewed on its own (loosening = Z3). Debt files are not gates: paying debt goes with code and
+# their growth is caught elsewhere (U0 for .masz/baseline.json, the standard's own check for its baseline); neither are
+# retrospectives (.masz/retro/), written in the same PR as the code they close. Cargo.toml and pyproject.toml count
+# only through their lint tables (LINT_TABLES in trace/separation.py). `[gates] paths` adds globs; the defaults
+# cannot be removed.
+DEFAULT_GATES = (
+    ".woodpecker.yaml",
+    ".woodpecker.yml",
+    ".woodpecker/**",
+    ".github/workflows/**",
+    ".gitlab-ci.yml",
+    "**/clippy.toml",
+    "**/.clippy.toml",
+    "**/deny.toml",
+    "**/rustfmt.toml",
+    "**/.rustfmt.toml",
+    "**/.cargo/config.toml",
+    "**/.cargo/config",
+    "**/.config/nextest.toml",
+    "**/ruff*.toml",
+    "**/.ruff*.toml",
+    "**/mypy.ini",
+    "**/.mypy.ini",
+    "**/eslint.config.*",
+    "**/eslint.standard.*",
+    "**/.eslintrc*",
+    "**/.markdownlint*",
+    "**/.gitleaks.toml",
+    "**/.gitleaksignore",
+    "**/security-ignore.toml",
+    "**/standard.toml",
+    ".masz/config.toml",
+    "**/tests/docs.rs",
+    "hooks/**",
+)
+
 _KEYS = {
     "layout": {"docs_allow", "scratch_words"},
     "trace": {"code", "tests", "junit", "test_def"},
     "repo": {"default_branch"},
+    "gates": {"paths"},
 }
 
 # A branch name usable as `origin/<name>`: no spaces, no leading `-` or `/`, no `..` or `//`, nothing after the end
@@ -94,10 +132,18 @@ class RepoConfig:
 
 
 @dataclass(frozen=True)
+class GatesConfig:
+    """Globs of the gate files (U9): the defaults plus `[gates] paths`."""
+
+    paths: tuple[str, ...] = DEFAULT_GATES
+
+
+@dataclass(frozen=True)
 class Config:
     layout: LayoutConfig = field(default_factory=LayoutConfig)
     trace: TraceConfig = field(default_factory=TraceConfig)
     repo: RepoConfig = field(default_factory=RepoConfig)
+    gates: GatesConfig = field(default_factory=GatesConfig)
 
 
 def _strings(table: dict[str, object], name: str, key: str) -> tuple[str, ...] | None:
@@ -159,14 +205,28 @@ def _repo(raw: dict[str, object]) -> RepoConfig:
     return RepoConfig(default_branch=branch)
 
 
+def _gates(raw: dict[str, object]) -> GatesConfig:
+    table = _table(raw, "gates")
+    return GatesConfig(paths=DEFAULT_GATES + (_strings(table, "gates", "paths") or ()))
+
+
 def load_config(root: Path) -> Config:
     """Load the repo config; a missing file means defaults, a broken one raises ConfigError."""
     path = root / CONFIG_PATH
     if not path.is_file():
         return Config()
     try:
-        raw = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError as exc:
+        raise ConfigError(str(exc)) from exc
+    return parse_config(text)
+
+
+def parse_config(text: str) -> Config:
+    """The config from the text of `.masz/config.toml` (ConfigError when broken)."""
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
         raise ConfigError(str(exc)) from exc
     removed = sorted(set(raw) & set(_REMOVED))
     if removed:
@@ -174,4 +234,4 @@ def load_config(root: Path) -> Config:
     unknown = sorted(set(raw) - set(_KEYS))
     if unknown:
         raise ConfigError(f"unknown tables: {', '.join(unknown)}")
-    return Config(layout=_layout(raw), trace=_trace(raw), repo=_repo(raw))
+    return Config(layout=_layout(raw), trace=_trace(raw), repo=_repo(raw), gates=_gates(raw))

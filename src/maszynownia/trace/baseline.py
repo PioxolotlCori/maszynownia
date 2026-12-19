@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import replace
 
-from maszynownia.common import Finding, GitError, Repo, RuleResult, Status
+from maszynownia.common import CONFIG_PATH, Finding, GitError, Repo, RuleResult, Status
 
 BASELINE_PATH = ".masz/baseline.json"
 BASELINE_RULES = ("U2", "U3")
@@ -53,10 +53,12 @@ def _growth(repo: Repo, current: set[Key], base: str | None) -> list[Finding]:
     try:
         old_text = repo.read_at(base, BASELINE_PATH)
         old = parse_baseline(old_text) if old_text is not None else None
+        adopting = old is None and repo.read_at(base, CONFIG_PATH) is None
     except (GitError, BaselineError) as exc:
         return [Finding("U0", BASELINE_PATH, f"cannot read the baseline at {base!r}: {exc}", Status.UNMEASURED)]
-    if old is None:
-        return []  # adoption: the first baseline records the debt found when the repo comes under the rules
+    if adopting:
+        return []  # adoption: the repo comes under the rules in this diff, the first baseline records its debt
+    old = old or set()  # already under the rules without a baseline: every entry is new debt
     return [
         Finding("U0", BASELINE_PATH, f"baseline grew: new entry {code} {path} {key}; fix it instead")
         for code, path, key in sorted(current - old)

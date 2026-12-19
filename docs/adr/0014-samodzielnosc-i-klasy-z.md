@@ -4,7 +4,7 @@ date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (dostawca werdyktu, krok N4); recenzja innego dostawcy
+enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (N4 - dostawca werdyktu inny niż autorki, werdykt nie przyjmuje Z3); U9 (N8 - bramki i kod w osobnych PR); recenzja innego dostawcy
 ---
 
 # ADR 0014: Samodzielność i klasy Z1-Z3
@@ -118,9 +118,12 @@ jakości przy Z2 i Z3):
   `## Sumy`; powtórzone pole albo wiersz sumy i plik nieczytelny jako UTF-8 = odmowa. Przy Z3 dowodem zostaje wiadomość właściciela (ADR 0006).
 - Specyfikację i plan przyjmuje recenzentka osobno, w tej samej kolejności co dotąd (plan powstaje na przyjętej
   specyfikacji, `masz akceptuj --etap plan` wymaga przyjętej i niezmienionej specyfikacji).
-- Osobny krok (N4): U5 w `masz check` odrzuci przy Z1/Z2 werdykt modelu tego samego dostawcy co autorka
-  (`dostawca` werdyktu wobec `autorka`) i przy Z3 dowód inny niż wiadomość właściciela. Do tego kroku zgodność
-  dostawców pilnują komendy i przegląd.
+- N4 (U5 i `masz akceptuj`, [ADR 0002](0002-reguly-masz-check.md)): przyjęcie na werdykcie wymaga linii
+  `**Klasa**: Z1|Z2|Z3` w `proposal.md` i `Autorka: <dostawca>/<model>` w `stan.md`; dostawca to nazwa z zamkniętej
+  listy w ADR 0002 (nieznana nazwa, narzędzie albo brama = błąd, nigdy „inny dostawca”); werdykt dostawcy autorki
+  (także pod aliasem albo z modelem rodziny autorki, po obu stronach), werdykt przy Z3 i werdykt z inną autorką (pełne
+  `<dostawca>/<model>`) niż w `stan.md` są odrzucane, a U5 sprawdza w CI cały werdykt jeszcze raz. Wiadomość właściciela przyjmuje każdą
+  klasę (zmiany przyjęte przed tym ADR zostają ważne bez nowych linii).
 
 ### Klasy decyzji
 
@@ -143,9 +146,12 @@ jakości przy Z2 i Z3):
 - Złe, bo właściciel widzi specyfikacje Z1/Z2 dopiero w podsumowaniu dnia albo w repo, nie przed budową. Ochroną są
   inny dostawca jako przyjmujący, sumy plików (U5), haki H1 i H2 oraz specyfikacja w repo.
 - Złe, bo „luzuje czy zaostrza” ocenia recenzja, nie reguła: mechanicznie da się wykryć tylko dotknięcie pliku
-  bramki (N8, N9 częściowo).
-- Złe, bo do kroku N4 dostawcę werdyktu sprawdza przegląd, nie `masz check`; werdykt napisany przez orkiestratorkę
-  bez recenzji przejdzie CI tak samo jak dziś zmyślona akceptacja (ADR 0006).
+  bramki (N8, N9 częściowo). U9 nie analizuje dowiązań symbolicznych: każde zmienione dowiązanie i każdy cel
+  dowiązania jest bramką (prosto i bez obejść, czasem fałszywy alarm), a PR wejścia pod reguły (bez
+  `.masz/config.toml` w punkcie rozwidlenia) jest z U9 zwolniony, bo migracja na szablon zmienia bramki i kod naraz.
+- Złe, bo `masz check` porównuje dostawców z plików, a nie z samego przebiegu recenzji: werdykt napisany przez
+  orkiestratorkę bez recenzji, z cudzym dostawcą w polu, przejdzie CI tak samo jak zmyślona akceptacja (ADR 0006);
+  łapie to przegląd śladu (rozmowa, logi narzędzia recenzentki).
 
 ### Confirmation
 
@@ -154,8 +160,8 @@ klasie, werdykt planu), `buduj` (kontrole recenzji: klasa wobec diffu, CI/wdroż
 `zamknij` (scalenie wg klasy, próba na sucho i zgoda przy Z3); `masz akceptuj` z dowodem `werdykt-<etap>.md`
 (testy w `tests/test_acceptance.py`: werdykt przyjęty, `ZASTRZEŻENIA`, nieaktualne albo brakujące sumy, brak pliku,
 werdykt pisany w sesji etapu); `docs/reference/proces.json` (`risk_classes` = tabela klas tego ADR, test
-w `tests/test_contract.py`); test L0 odrzucający `[klasy]` w `tests/test_check.py`; N4 (U5) i testy negatywne
-N1-N10 w osobnym kroku.
+w `tests/test_contract.py`); test L0 odrzucający `[klasy]` w `tests/test_check.py`; N4 (U5 i `masz akceptuj`:
+linia `**Klasa**:` w `proposal.md`, `Autorka:` w `stan.md`) i U9 (N8) z tabelą prób N1-N10 w `tests/test_negative.py`.
 
 ## Pros and Cons of the Options
 

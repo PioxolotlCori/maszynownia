@@ -7,7 +7,10 @@ zmienia. Plik nie jest objęty akceptacją, więc hak H2 go przepuszcza.
 
 Klasa zmiany: Z? (z `proposal.md`, ADR 0014 maszynowni).
 
-Autorka: `<dostawca>/<model>` (recenzentka przyjmująca specyfikację i plan musi być innego dostawcy).
+Autorka: `<dostawca>/<model>`
+
+Tę linię czyta `masz` (N4, ADR 0014): recenzentka, której werdykt przyjmuje specyfikację i plan, musi być innego
+dostawcy niż tu podany. Jedna linia, bez nawiasów `<>`.
 
 | Etap | Stan | Kiedy | Kto |
 | --- | --- | --- | --- |

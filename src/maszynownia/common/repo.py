@@ -14,22 +14,23 @@ class GitError(Exception):
 
 
 def git(root: Path, *args: str) -> str:
-    """Run `git -C root args...` and return stdout (raises GitError on failure)."""
+    """Run `git -C root args...` and return stdout (raises GitError on failure).
+
+    git prints paths and file contents as UTF-8 bytes, so they are decoded as UTF-8 here, never with the locale
+    (cp1250 on Windows mangled Polish letters). Bytes that are not UTF-8 survive as surrogates (`surrogateescape`):
+    a path stays usable for the file system and content stays detectable as broken (`Repo.read_at(..., raw=True)`).
+    """
     executable = shutil.which("git")
     if executable is None:
         raise GitError("git not found on PATH")
     try:
-        done = subprocess.run(
-            [executable, "-C", str(root), *args],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        done = subprocess.run([executable, "-C", str(root), *args], capture_output=True, check=False)
     except OSError as exc:
         raise GitError(str(exc)) from exc
     if done.returncode != 0:
-        raise GitError(done.stderr.strip() or f"git {args[0]} exited with {done.returncode}")
-    return done.stdout
+        message = done.stderr.decode("utf-8", errors="replace").strip()  # diagnostics only
+        raise GitError(message or f"git {args[0]} exited with {done.returncode}")
+    return done.stdout.decode("utf-8", errors="surrogateescape")
 
 
 @dataclass
@@ -68,12 +69,17 @@ class Repo:
         untracked = git(self.root, "ls-files", "-z", "--others", "--exclude-standard")
         return {name for name in (diff + "\0" + untracked).split("\0") if name}
 
-    def read_at(self, revision: str, path: str) -> str | None:
-        """Content of `path` in `revision`, None when the file is not there (GitError for an unknown revision)."""
+    def read_at(self, revision: str, path: str, *, raw: bool = False) -> str | None:
+        """Content of `path` in `revision`, None when the file is not there (GitError for an unknown revision).
+
+        Decoded like `read` (bytes that are not UTF-8 become U+FFFD), so both sides of a comparison agree; with
+        `raw=True` such bytes stay surrogates, for callers that must treat the file as unreadable.
+        """
         git(self.root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
         if path not in self.files_at(revision, path):
             return None
-        return git(self.root, "show", f"{revision}:{path}")
+        text = git(self.root, "show", f"{revision}:{path}")
+        return text if raw else text.encode("utf-8", errors="surrogateescape").decode("utf-8", errors="replace")
 
     def is_ignored(self, path: str) -> bool:
         """True when `.gitignore` rules ignore `path` (whether or not it is tracked)."""

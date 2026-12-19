@@ -73,7 +73,7 @@ def check(args: argparse.Namespace) -> int:
         base = config.repo.default_base if args.base == DEFAULT_BASE else args.base
         results = _default_base_readable(repo, base) if args.base == DEFAULT_BASE else []
         results += run_layout_rules(repo, config.layout, base)
-        results += run_trace_rules(repo, config.trace, base, args.junit)
+        results += run_trace_rules(repo, config.trace, base, args.junit, config.gates)
     report(results, args.json)
     return 0 if all(result.passed for result in results) else 1
 

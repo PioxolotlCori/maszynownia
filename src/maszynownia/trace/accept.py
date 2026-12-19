@@ -25,8 +25,9 @@ from maszynownia.trace.acceptance import (
 from maszynownia.trace.described import description_problems, is_description
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
+from maszynownia.trace.provenance import verdict_entry_problems
 from maszynownia.trace.specs import load_specs
-from maszynownia.trace.verdict import names_verdict, verdict_problems
+from maszynownia.trace.verdict import names_verdict
 
 # Set by whoever launches a stage session (zmiana, plan, buduj, zamknij, opisz): it never records an acceptance.
 STAGE_SESSION_ENV = "MASZ_SESJA_ETAPU"
@@ -108,7 +109,7 @@ def accept(repo: Repo, change: str, stage: str, kto: str, dowod: str) -> str:
         raise AcceptanceError("--kto must not be empty")
     entries = _load(repo, change)
     if names_verdict(dowod):
-        if bad := verdict_problems(repo, change, stage, dowod):
+        if bad := verdict_entry_problems(repo, change, stage, dowod):
             raise AcceptanceError("--dowod: " + "; ".join(bad))
     elif missing := evidence_problems(dowod):
         raise AcceptanceError(

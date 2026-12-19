@@ -4,10 +4,12 @@ from maszynownia.common.config import (
     CONFIG_PATH,
     Config,
     ConfigError,
+    GatesConfig,
     LayoutConfig,
     RepoConfig,
     TraceConfig,
     load_config,
+    parse_config,
 )
 from maszynownia.common.findings import Finding, RuleResult, Status
 from maszynownia.common.globs import matches
@@ -18,6 +20,7 @@ __all__ = [
     "Config",
     "ConfigError",
     "Finding",
+    "GatesConfig",
     "GitError",
     "LayoutConfig",
     "Repo",
@@ -29,4 +32,5 @@ __all__ = [
     "load_config",
     "matches",
     "open_repo",
+    "parse_config",
 ]

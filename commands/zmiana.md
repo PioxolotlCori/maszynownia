@@ -58,7 +58,8 @@ znanych błędów lokalnych w README repo, zmiana reguł procesu.
    tury. Potem `masz tura zamknij -m "docs(<id>): proposal and delta"`; pytania z jej raportu, na które człowiek
    może odpowiedzieć teraz, zadaj mu (krok 2) i uruchom ją ponownie w nowej turze. Pliki mają mieć:
    - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, założenia z briefu
-     (jeśli były), „Założenia” (odpowiedzi D1 na pytania bez odpowiedzi, każda z powodem), „Klasa zmiany” (klasa,
+     (jeśli były), „Założenia” (odpowiedzi D1 na pytania bez odpowiedzi, każda z powodem), „Klasa zmiany” (pierwsza linia sekcji
+     dokładnie `**Klasa**: Z2` albo `**Klasa**: Z3` - czyta ją `masz` (N4: werdykt nie przyjmuje Z3); dalej klasa,
      spełnione wyzwalacze, przy pliku bramki ocena „zaostrza, zmienia czy luzuje”, co podniosłoby klasę), poza
      zakresem (z powodem), „Pytania otwarte” (tylko D3) jako tabela `| Pytanie | Rekomendacja | Co blokuje |`.
    - `specs/<zdolność>/spec.md`: wyłącznie delta (`## ADDED|MODIFIED|REMOVED Requirements`). Każde wymaganie ma pod
