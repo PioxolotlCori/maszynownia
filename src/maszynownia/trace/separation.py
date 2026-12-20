@@ -7,6 +7,10 @@ settings together; they count as gate files only when their lint tables change, 
 changes. The code and gate globs are those of the current config and of the config where the branch forked, so a PR
 cannot narrow them for itself. Test files (`[trace] tests` of both configs) are not code, as in U8.
 
+A new Cargo manifest (absent at the fork and at `--base`) whose only lint table is `[lints]` with the single key
+`workspace = true` is not a gate change: inheriting the workspace lints only tightens, so a new crate can come with
+its code. Any other lints, `[workspace.lints]`, an existing manifest or a symlink stay gates.
+
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
 into counts as a gate, so a symlink changes with code only in a PR of its own. The first PR that adds
 `.masz/config.toml` (none at the fork) is exempt: entering the rules moves gates and code together."""
@@ -229,16 +233,40 @@ def _strict(text: str | None) -> str | None:
     return text
 
 
-def _manifest_change(repo: Repo, fork: str, path: str, tables: tuple[tuple[str, ...], ...]) -> tuple[bool, bool]:
+_INHERITED = {"workspace": True}  # `[lints] workspace = true`: the member takes the workspace lints as they are
+
+
+def _inherits_only(path: str, text: str | None) -> bool:
+    """A Cargo manifest whose lint tables are exactly `[lints] workspace = true` and no `[workspace.lints]`."""
+    if PurePosixPath(path).name != "Cargo.toml" or text is None:
+        return False
+    doc = _parse(text)
+    if not isinstance(doc, dict):
+        return False
+    lints = _table(doc, ("lints",))
+    exact = isinstance(lints, dict) and lints.keys() == _INHERITED.keys() and lints["workspace"] is True
+    return exact and _table(doc, ("workspace", "lints")) is None
+
+
+def _manifest_change(
+    repo: Repo, commits: tuple[str, ...], path: str, tables: tuple[tuple[str, ...], ...]
+) -> tuple[bool, bool]:
+    """(lint tables changed, anything else changed) since the fork (`commits[0]`); a new manifest that only inherits
+    the workspace lints (absent in every compared commit) changes no gate."""
     full = repo.root / path
     try:
         current = full.read_text(encoding="utf-8") if full.is_file() else None
-        return _split_change(_strict(repo.read_at(fork, path, raw=True)), current, tables)
+        before = _strict(repo.read_at(commits[0], path, raw=True))
+        lints, rest = _split_change(before, current, tables)
+        new = all(repo.read_at(commit, path) is None for commit in commits)
+        return (False, rest) if new and _inherits_only(path, current) else (lints, rest)
     except UnicodeError:
         return True, True
 
 
-def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str], set[str]]:
+def classify(
+    repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs
+) -> tuple[list[str], list[str], set[str]]:
     """(gate files, code files, whole gates) among the changed paths. One path can be both: a manifest whose lint
     tables and the rest changed (divisible), or a whole gate (glob, symlink) that is also code (indivisible)."""
     gate, code, whole = [], [], set()
@@ -250,7 +278,7 @@ def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tup
         elif tables is None:
             lints, rest = False, True
         else:
-            lints, rest = _manifest_change(repo, fork, path, tables)
+            lints, rest = _manifest_change(repo, commits, path, tables)
         if lints:
             gate.append(path)
         if rest and matches(path, rules.code) and not rules.test(path):
@@ -290,7 +318,7 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         configs = [_config_at(repo, commit, tree.committed[commit]) for commit in commits]
         if all(config is _ABSENT for config in configs):  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
-        gate, code, whole = classify(repo, changed, fork, _rules(trace, gates, configs, tree))
+        gate, code, whole = classify(repo, changed, tuple(commits), _rules(trace, gates, configs, tree))
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
