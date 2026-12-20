@@ -158,7 +158,7 @@ sprzeczność bez decyzji, czerwony test spoza listy znanych błędów lokalnych
 etapu, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D3] pytanie`.
 
 Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
-Z1 i Z2 po zielonym CI i przeglądzie bez P1/P2; Z3 po zielonym CI i recenzji bezpieczeństwa innego dostawcy bez
+Z1 i Z2 po zielonym CI i przeglądzie bez P1/P2; Z3 po zielonym CI i recenzji bezpieczeństwa innego dostawcy (nigdy zastępczej) bez
 P1/P2, z polem `Z3: co i dlaczego` w opisie PR (przy migracji danych z wynikiem próby na sucho, przy poluzowaniu
 kontroli z powodem, ryzykiem i wyzwalaczem powrotu); właściciel jest o tym informowany, nie pytany. Zmiana
 z produkcją klienta dopiero po jawnej zgodzie właściciela na pytanie D3; dowód zgody (kto, kiedy, ID wiadomości,

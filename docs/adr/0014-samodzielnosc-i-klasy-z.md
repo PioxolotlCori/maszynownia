@@ -13,9 +13,9 @@ Zmieniony przez [ADR 0015](0015-recenzja-zastepcza.md): gdy innego dostawcy nie 
 autorki (innym modelem, po nieudanej próbie) z zaległą recenzją innego dostawcy.
 
 Zmieniony przez [ADR 0017](0017-z3-przyjmuje-agentka.md) (2026-12-20): Z3 zostaje najwyższą klasą z tymi samymi
-wyzwalaczami, ale specyfikację, plan i scalenie Z3 przyjmuje agentka: werdykt recenzentki innego dostawcy (albo
-zastępczej) z recenzją bezpieczeństwa (pole `bezpieczenstwo` i sekcja `## Bezpieczeństwo`), PR po zielonym CI
-i recenzji bezpieczeństwa bez P1 i P2. Właściciel tylko przy produkcji klienta i przy krokach, których agentka nie
+wyzwalaczami, ale specyfikację, plan i scalenie Z3 przyjmuje agentka: werdykt recenzentki innego dostawcy (nigdy
+zastępczej z ADR 0015: bez innego dostawcy zmiana Z3 czeka) z recenzją bezpieczeństwa (pole `bezpieczenstwo`
+i sekcja `## Bezpieczeństwo`), PR po zielonym CI i recenzji bezpieczeństwa innego dostawcy bez P1 i P2. Właściciel tylko przy produkcji klienta i przy krokach, których agentka nie
 może zrobić (wartość sekretu, jego konto, polecenie administratora). Tabela „Co klasa zmienia w procesie” i N4 niżej
 są już w wersji po ADR 0017.
 
@@ -145,8 +145,9 @@ jakości przy Z2 i Z3):
   krok, którego agentka nie może zrobić (wartość sekretu, konto właściciela, polecenie administratora),
   sprzeczność bez zapisanej decyzji, czerwony test spoza listy znanych błędów lokalnych w README repo i zmiana reguł
   procesu z retrospektywy.
-- Delegacja `[klasy] agent_scala_k3` znika: poza Z3 agent i tak scala sam, a Z3 z definicji nie jest do
-  delegowania. `masz check` L0 odrzuca tabelę `[klasy]` w `.masz/config.toml` z komunikatem o tym ADR.
+- Delegacja `[klasy] agent_scala_k3` znika: po ADR 0017 agent scala sam każdą klasę, także Z3, a to, co zostaje
+  u właściciela (produkcja klienta i kroki wymagające jego hasła, konta albo uprawnień administratora), z definicji
+  nie jest do delegowania. `masz check` L0 odrzuca tabelę `[klasy]` w `.masz/config.toml` z komunikatem o tym ADR.
 - Przejście: zmiany otwarte przed tym ADR z klasą K1/K2/K3 dostają klasę Z według tabeli wyżej przy następnym etapie;
   akceptacje zapisane przez właściciela zostają ważne.
 

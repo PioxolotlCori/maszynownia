@@ -60,8 +60,8 @@ odpowiedzi = czekasz, nigdy nie zakładasz zgody.
      katalogu zmiany: recenzja całego diffu przez innego dostawcę niż autorka (orkiestratorka), wynik w opisie PR.
      Po scaleniu zamelduj to w kanale rozmowy (D1, melduj po fakcie).
    - Z3 (`D1`, ADR 0017 maszynowni): scalasz sama po zielonym CI na ostatnim commicie, gdy recenzja bezpieczeństwa
-     całego diffu przez innego dostawcę niż autorka (orkiestratorka; gdy go nie ma, zastępcza wg ADR 0015 z wpisem
-     `- pr-<numer>` w `.masz/zalegle-recenzje.md`) nie ma P1 ani P2, a wynik jest w opisie PR. Po scaleniu zamelduj to w kanale
+     całego diffu przez innego dostawcę niż autorka (orkiestratorka; recenzji zastępczej przy Z3 nie ma, bez innego
+     dostawcy PR czeka) nie ma P1 ani P2, a wynik jest w opisie PR. Po scaleniu zamelduj to w kanale
      rozmowy (informacja, nie pytanie; pole `Z3: co i dlaczego`). Do tego:
      - migracja danych: najpierw próba na sucho na kopii danych (polecenie, liczba zmienionych rekordów, czas,
        droga wstecz) i jej wynik w opisie PR; bez niej nie scalasz;

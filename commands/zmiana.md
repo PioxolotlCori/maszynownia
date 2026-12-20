@@ -86,12 +86,13 @@ pytaniem do człowieka.
      model, data, autorka, sumy sha256 propozycji i delt, `PRZYJMUJĘ` albo `ZASTRZEŻENIA` z listą). Przy
      zastrzeżeniach poprawiasz pliki w nowej turze i prosisz o nowy werdykt. Po `PRZYJMUJĘ` orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod werdykt-spec.md`.
-     Gdy innego dostawcy nie ma (błąd narzędzia, limit), recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
+     Gdy innego dostawcy nie ma (błąd narzędzia, limit), przy Z2 recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
      dostawca autorki innym modelem w świeżej sesji, pola `niezaleznosc` i `proba` w werdykcie, linia w
      `.masz/zalegle-recenzje.md`.
    - Z3 dodatkowo (ADR 0017): recenzentka robi też recenzję bezpieczeństwa, a werdykt ma w nagłówku
-     `- bezpieczenstwo: PRZYJMUJĘ` i sekcję `## Bezpieczeństwo` z punktem listy na każdy wyzwalacz Z3 (co sprawdziła);
-     bez nich `masz akceptuj` odmawia. Właściciela nie pytasz.
+     `- bezpieczenstwo: PRZYJMUJĘ` i sekcję `## Bezpieczeństwo` z co najmniej jednym punktem listy z treścią (co
+     sprawdziła; kompletność względem wyzwalaczy ocenia recenzja); bez nich `masz akceptuj` odmawia. Recenzji
+     zastępczej przy Z3 nie ma: bez innego dostawcy zmiana czeka. Właściciela nie pytasz.
    - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie
      specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.

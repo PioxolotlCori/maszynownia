@@ -4,13 +4,13 @@ date: 2026-12-20
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz akceptuj i U5 (werdykt przy Z3 tylko z polem bezpieczenstwo i sekcją Bezpieczeństwo; N4 bez zmian); komendy zmiana, plan, buduj, zamknij (krok właściciela, pole Z3 „co i dlaczego” w opisie PR, zgoda właściciela przy produkcji klienta); recenzja bezpieczeństwa innego dostawcy
+enforced-by: masz akceptuj i U5 (werdykt przy Z3 tylko od innego dostawcy, bez recenzji zastępczej, z polem bezpieczenstwo i sekcją Bezpieczeństwo); komendy zmiana, plan, buduj, zamknij (krok właściciela, pole Z3 „co i dlaczego” w opisie PR, zgoda właściciela przy produkcji klienta); recenzja bezpieczeństwa innego dostawcy
 ---
 
 # ADR 0017: Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić
 
 Zmienia [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (kto przyjmuje specyfikację i plan Z3 i kto zgadza się na
-scalenie), [ADR 0015](0015-recenzja-zastepcza.md) (recenzja zastępcza przy Z3), [ADR 0006](0006-akceptacja.md),
+scalenie), [ADR 0015](0015-recenzja-zastepcza.md) (Z3 nie zostaje u właściciela; recenzja zastępcza dalej nie przyjmuje Z3), [ADR 0006](0006-akceptacja.md),
 [ADR 0009](0009-klasy-decyzji.md) (co jest pytaniem D3) i [ADR 0011](0011-zgoda-i-scalanie.md) (zgoda właściciela
 już tylko przy produkcji klienta).
 
@@ -59,12 +59,12 @@ Wybrana opcja: A.
 
 - **Specyfikację i plan Z3** przyjmuje recenzentka innego dostawcy niż autorka, osobno specyfikację i osobno plan,
   tak samo jak przy Z2, i robi przy tym recenzję bezpieczeństwa (lista z ADR 0014, „Co sprawdza każda recenzja”).
-  Gdy innego dostawcy nie ma, recenzja zastępcza według ADR 0015 (pola `niezaleznosc` i `proba`, wpis w
-  `.masz/zalegle-recenzje.md`, później recenzja innego dostawcy).
+  **Recenzji zastępczej (ADR 0015) przy Z3 nie ma.** Gdy innego dostawcy nie ma, zmiana Z3 czeka, aż wróci; nie
+  idzie z tego powodu do właściciela.
 - **PR Z3 scala agentka**, gdy są wszystkie warunki:
   - zielone CI na ostatnim commicie PR,
-  - recenzja bezpieczeństwa całego diffu przez innego dostawcę niż autorka (albo zastępcza według ADR 0015,
-    z wpisem `- pr-<numer>` w zaległych recenzjach),
+  - recenzja bezpieczeństwa całego diffu przez innego dostawcę niż autorka (bez recenzji zastępczej; gdy innego
+    dostawcy nie ma, PR czeka),
   - werdykt recenzji bez P1 i P2,
   - przy migracji danych: próba na sucho na kopii danych (polecenie, liczba zmienionych rekordów, czas, droga
     wstecz), wynik w opisie PR,
@@ -96,12 +96,15 @@ lokalnych, zmiana reguł procesu z retrospektywy). Wyzwalacz Z3 sam w sobie nie 
 - `masz akceptuj` i U5 przyjmują werdykt (`werdykt-spec.md`, `werdykt-plan.md`) także przy `**Klasa**: Z3`, ale
   tylko z recenzją bezpieczeństwa w tym samym pliku:
   - w nagłówku (przed pierwszą sekcją `##`) pole `- bezpieczenstwo: PRZYJMUJĘ`,
-  - sekcja `## Bezpieczeństwo` z co najmniej jednym punktem listy poza blokiem kodu: co recenzentka sprawdziła
-    dla każdego wyzwalacza Z3 (np. `- uprawnienia: rola sprawdzana w API, nie da się obejść`).
+  - sekcja `## Bezpieczeństwo` z co najmniej jednym punktem listy z treścią (litera albo cyfra po zdjęciu znacznika
+    listy, pola `[ ]`/`[x]` i komentarzy), poza blokiem kodu i komentarzem HTML; linia pozioma (`- - -`) nie jest
+    punktem. Przykład: `- uprawnienia: rola sprawdzana w API, nie da się obejść`. Czy punkty obejmują każdy
+    wyzwalacz Z3, sprawdza recenzja, nie `masz`.
 - Inna wartość pola `bezpieczenstwo` niż `PRZYJMUJĘ` (np. `ZASTRZEŻENIA`) odrzuca werdykt każdej klasy. Przy Z1 i Z2
   pole i sekcja są opcjonalne.
-- N4 bez zmian: dostawca werdyktu inny niż autorki (albo recenzja zastępcza z ADR 0015), autorka w werdykcie zgodna
-  z `stan.md`, sumy plików, decyzja `PRZYJMUJĘ`.
+- N4 przy Z3: dostawca werdyktu inny niż autorki; werdykt z `- niezaleznosc: zastepcza` (ADR 0015) nie przyjmuje Z3
+  nigdy, nawet z recenzją bezpieczeństwa. Autorka w werdykcie zgodna z `stan.md`, sumy plików i decyzja `PRZYJMUJĘ`
+  jak dotąd. Przy Z1 i Z2 N4 bez zmian.
 - Wiadomość właściciela dalej przyjmuje każdą klasę (produkcja klienta, zmiany przyjęte przed tym ADR).
 - `masz` nie rozpozna z plików, że zmiana dotyczy produkcji klienta: tego pilnuje klasa w `proposal.md`
   z wyzwalaczami, komendy `zmiana`, `plan` i `zamknij` oraz każda recenzja (wyzwalacz widoczny w diffie, a brak
@@ -117,16 +120,23 @@ lokalnych, zmiana reguł procesu z retrospektywy). Wyzwalacz Z3 sam w sobie nie 
   (U9), pole `Z3: co i dlaczego` w opisie PR i podsumowanie dnia, w którym właściciel widzi każdą taką zmianę.
 - Złe, bo werdykt przy Z3 pisze orkiestratorka z odpowiedzi recenzentki, więc zmyślony werdykt z sekcją
   bezpieczeństwa przejdzie `masz check` tak samo jak zmyślona akceptacja (ADR 0006); łapie to przegląd śladu.
-- Złe, bo przy recenzji zastępczej Z3 przechodzi bez innego dostawcy, dopóki zaległa recenzja się nie odbędzie.
+- Złe, bo przy awarii innego dostawcy zmiany Z3 stoją (świadomie: zmian, które luzują kontrolę nad agentką, nie
+  przyjmuje model jej własnego dostawcy). Ochrona przed długim przestojem: drugi inny dostawca albo model otwarty
+  na własnym sprzęcie (wyzwalacz powrotu z ADR 0015).
+- Propozycja na później: znacznik w `proposal.md` (np. `**Produkcja klienta**: tak`), dzięki któremu `masz`
+  wymagałby przy takiej zmianie dowodu właściciela zamiast werdyktu. Dziś produkcji klienta pilnuje recenzja, nie CI.
 - Wyzwalacz powrotu do zgody właściciela przy Z3: scalona zmiana Z3, która zepsuła coś, czego nie dało się tanio
   cofnąć, albo poluzowanie kontroli, którego recenzja nie zauważyła.
 
 ### Confirmation
 
-`tests/test_z3_review.py`: werdykt Z3 z recenzją bezpieczeństwa przyjęty i U5 zielone; bez pola, bez sekcji,
-z sekcją bez punktów listy albo w bloku kodu, z `ZASTRZEŻENIA` = odmowa; recenzja bezpieczeństwa dostawcy autorki
-nie zdejmuje N4; U5 oblewa, gdy sekcja zniknie albo klasa wzrośnie do Z3 po przyjęciu; wiadomość właściciela dalej
-przyjmuje Z3. `tests/test_substitute.py`: recenzja zastępcza przyjmuje Z3 tylko z recenzją bezpieczeństwa. Komendy
+`tests/test_z3_review.py`: werdykt Z3 z recenzją bezpieczeństwa przyjęty (także przy innej kolejności pól i sekcji)
+i U5 zielone; bez pola, bez sekcji, z sekcją bez punktów z treścią (komentarz, blok kodu, linia pozioma, puste pole
+zadania, sama interpunkcja albo znak niewidoczny), z wartością inną niż dokładnie `PRZYJMUJĘ` (wielkość liter, bez
+ogonka, forma NFD, pusta) albo z powtórzonym polem = odmowa; to samo dla etapu `plan`; recenzja bezpieczeństwa
+dostawcy autorki nie zdejmuje N4; U5 oblewa, gdy sekcja albo pole zniknie, pole zmieni się na `ZASTRZEŻENIA` albo
+klasa wzrośnie do Z3 po przyjęciu; wiadomość właściciela dalej przyjmuje Z3. `tests/test_substitute.py`: recenzja
+zastępcza nie przyjmuje Z3 nawet z recenzją bezpieczeństwa. Komendy
 `zmiana`, `plan`, `buduj`, `zamknij`, `docs/reference/proces.json` (klasy, role, decyzje).
 
 ## Pros and Cons of the Options
