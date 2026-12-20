@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from conftest import commit, write_file
-from process import accept_on_verdict, make_change, messages, verdict
+from process import CHANGE, accept_on_verdict, make_change, messages, verdict
 
 from maszynownia.trace.verdict import ACCEPTED
 
@@ -14,7 +14,7 @@ AUTHOR = "anthropic/claude-opus-5-5"
 ATTEMPT = "- proba: 2026-12-19 agy: quota exhausted"
 
 
-def substitute(root: Path, *extra: str, model: str = "claude-sonnet-5-5") -> None:
+def substitute(root: Path, *extra: str, model: str = "claude-sonnet-5-5", sections: str = "") -> None:
     verdict(
         root,
         "- dostawca: anthropic",
@@ -24,6 +24,7 @@ def substitute(root: Path, *extra: str, model: str = "claude-sonnet-5-5") -> Non
         f"- decyzja: {ACCEPTED}",
         "- niezaleznosc: zastepcza",
         *extra,
+        sections=sections,
     )
 
 
@@ -58,12 +59,13 @@ def test_same_provider_without_the_substitute_mark_is_still_n4(repo: Path, capsy
 def test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: a substitute review accepts a Z3 change, or the backlog line is dropped later and CI stays green."""
+    """Defect: a substitute review accepts a Z3 change (even with a security review), or the backlog line is dropped."""
     make_change(repo, klass="Z3", author=AUTHOR)
     write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
-    substitute(repo, ATTEMPT)
+    security = "## Bezpiecze\u0144stwo\n\n- sekrety: token only in an environment variable\n"
+    substitute(repo, ATTEMPT, f"- bezpieczenstwo: {ACCEPTED}", sections=security)
     code, out = accept_on_verdict(repo, capsys)
-    assert code == 1 and "only by the owner" in out
+    assert code == 1 and "never accepts it" in out and "ADR 0017" in out
     make_change(repo, author=AUTHOR)
     substitute(repo, ATTEMPT)
     assert accept_on_verdict(repo, capsys)[0] == 0
@@ -71,6 +73,20 @@ def test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog(
     write_file(repo, ".masz/zalegle-recenzje.md", "# Backlog\n")
     found = messages(repo, capsys, "--base", base).get("U5", [])
     assert any("zalegle-recenzje" in line for line in found)
+
+
+def test_u5_refuses_a_substitute_acceptance_once_the_change_is_z3(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a Z2 change accepted on a substitute review is raised to Z3 later and the acceptance still counts."""
+    make_change(repo, author=AUTHOR)
+    write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
+    substitute(repo, ATTEMPT)
+    assert accept_on_verdict(repo, capsys)[0] == 0
+    base = commit(repo)
+    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z3\n")
+    found = messages(repo, capsys, "--base", base).get("U5", [])
+    assert any("never accepts it" in line for line in found)
 
 
 def test_unknown_independence_value_is_refused(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:

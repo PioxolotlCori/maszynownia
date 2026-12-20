@@ -71,9 +71,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     akceptuj.add_argument("change", help="change ID (directory under openspec/changes/)")
     akceptuj.add_argument("--etap", choices=("spec", "plan"), required=True, help="what is accepted")
-    akceptuj.add_argument("--kto", help="who accepts: <provider>/<model> of the reviewer (Z1/Z2) or the owner (Z3)")
+    akceptuj.add_argument("--kto", help="who accepts: <provider>/<model> of the reviewer, or the owner")
     akceptuj.add_argument(
-        "--dowod", help="evidence: werdykt-<etap>.md (Z1/Z2) or the owner's message, quote and date (Z3)"
+        "--dowod", help="evidence: werdykt-<etap>.md (at Z3 with a security review) or the owner's message, quote, date"
     )
     akceptuj.add_argument("--wycofaj", action="store_true", help="withdraw the acceptance instead")
     _root(akceptuj)

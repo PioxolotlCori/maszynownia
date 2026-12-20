@@ -11,6 +11,9 @@
 | N4 | verdict rechecked in CI | U5 | test_negative.py::test_n4_u5_rechecks_the_verdict_provenance |
 | N4 | verdict changed after acceptance | U5 | test_provenance.py::test_u5_rechecks_decision_sums_stage_and_presence |
 | N4 | provider alias, gateway, family | akceptuj | test_provenance.py::test_provider_aliases_and_model_family |
+| N4 | Z3 without a security review | akceptuj | test_z3_review.py::test_z3_verdict_without_security_review_is_refused |
+| N4 | security review dropped later | U5 | test_z3_review.py::test_u5_rechecks_the_security_review |
+| N4 | substitute on Z3 | akceptuj | test_substitute.py::test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog |
 | N5 | file outside the turn | tura | test_turn.py::test_file_outside_scope_rejects_the_turn |
 | N6 | scenario without a test | U2 | test_trace.py::test_u2_scenario_without_test |
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |
@@ -70,7 +73,7 @@ def test_n1_code_before_spec_acceptance(change: Path, capsys: pytest.CaptureFixt
 
 
 def test_n4_same_provider_verdict_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: N4 - the author's own provider (or a verdict on a Z3 change) accepts the spec."""
+    """Defect: N4 - the author's own provider (or a verdict without a security review on a Z3 change) accepts."""
     verdict(change, reviewer="Anthropic")
     code, out = accept_on_verdict(change, capsys)
     assert code == 1
@@ -79,7 +82,7 @@ def test_n4_same_provider_verdict_is_refused(change: Path, capsys: pytest.Captur
     verdict(change)
     code, out = accept_on_verdict(change, capsys)
     assert code == 1
-    assert "Z3 is accepted only by the owner" in out
+    assert "class Z3 needs a security review" in out
     write_file(change, CHANGE + "stan.md", "# Stan\n")
     write_file(change, CHANGE + "proposal.md", "# Logout\n")
     verdict(change)

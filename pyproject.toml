@@ -1,6 +1,6 @@
 [project]
 name = "maszynownia"
-version = "0.1.0"
+version = "0.2.0"
 description = "Portable SDLC kit: OpenSpec-compatible specs, agent roles, gates and the `masz` rules checker"
 readme = "README.md"
 license = "MIT"

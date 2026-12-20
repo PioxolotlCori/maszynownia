@@ -10,11 +10,11 @@ Zmiana i zakres: $ARGUMENTS
 Komendę prowadzi główna sesja; zadania robią agentki. `masz` jak w komendzie `zmiana` (z `bin/` pluginu albo
 przez `uvx`). Każde uruchomienie agentki to tura (ADR 0008 maszynowni): `masz tura start` przed, `masz tura
 zamknij` po. Agentka nie robi `git commit`; commit tury robi `masz` po sprawdzeniu zakresu (hak H3 odmawia
-`git commit` w otwartej turze). Do człowieka idą tylko pytania `[D3]` (ADR 0009 i 0014
-maszynowni); D1 robisz sama i meldujesz w `stan.md`.
+`git commit` w otwartej turze). Do człowieka idą tylko pytania `[D3]` (ADR 0009, 0014
+i 0017 maszynowni); D1 robisz sama i meldujesz w `stan.md`.
 
 1. `masz stan`: jeśli zmiana nie ma etapu `plan accepted` albo ma problemy z sumami, przerwij. Akceptacja planu to
-   krok między komendami (zapis orkiestratorki po werdykcie recenzentki przy Z2 albo odpowiedzi właściciela przy Z3), więc etap
+   krok między komendami (zapis orkiestratorki po werdykcie recenzentki, przy Z3 z recenzją bezpieczeństwa, albo po odpowiedzi właściciela przy produkcji klienta), więc etap
    ustawia dopiero ta komenda: w `stan.md` zapisz akceptację planu (kto, kiedy - z `masz stan`) i budowę „w toku,
    0/N zadań”; odczytaj klasę zmiany. Sprawdź tabelę „Pytania do człowieka” w `stan.md`: otwarte D3, które blokują
    budowę, = przerwij.
@@ -55,10 +55,11 @@ maszynowni); D1 robisz sama i meldujesz w `stan.md`.
    zostanie zamknięta: `zamknij` idzie w tym samym PR, przed scaleniem.
 5. Jeśli okaże się, że specyfikacja albo plan są błędne albo zadanie potrzebuje pliku lub decyzji spoza planu:
    zatrzymaj się. Orkiestratorka wycofuje przyjęcie poza sesją etapu (`masz akceptuj <id> --etap spec|plan
-   --wycofaj`), a poprawione pliki przyjmuje od nowa recenzentka innego dostawcy (Z2, nowy werdykt) albo właściciel
-   na pytanie `[D3]` (Z3; brak odpowiedzi = budowa czeka). Nigdy nie obchodź haka H2 ani zakresu tury.
+   --wycofaj`), a poprawione pliki przyjmuje od nowa recenzentka innego dostawcy (nowy werdykt, przy Z3 z recenzją
+   bezpieczeństwa) albo właściciel na pytanie `[D3]` (produkcja klienta; brak odpowiedzi = budowa czeka). Nigdy nie obchodź haka H2 ani zakresu tury.
 6. Recenzja znalazła P1 w commicie z etapu specyfikacji albo planu (nie z budowy, np. zmiana konfiguracji bramki
    albo poprawka narzędzia dorzucona przy pisaniu delty): zatrzymaj się. Nie zmieniaj zaakceptowanych plików
    i nie poprawiaj tego w PR zmiany. Poprawkę wynieś do osobnego PR z własną klasą wg ADR 0014 (np. poluzowanie
-   bramki = Z3: scalasz po zgodzie `[D3]`, ADR 0011 maszynowni; zaostrzenie = Z1), a w `stan.md` opisz znalezisko, numer PR poprawki
+   bramki = Z3: scalasz po recenzji bezpieczeństwa innego dostawcy, z powodem, ryzykiem i wyzwalaczem powrotu
+   w opisie PR, ADR 0017 maszynowni; zaostrzenie = Z1), a w `stan.md` opisz znalezisko, numer PR poprawki
    i to, na co budowa czeka. Budowa rusza dalej po scaleniu poprawki.

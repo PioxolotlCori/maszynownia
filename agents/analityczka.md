@@ -18,7 +18,7 @@ które główna sesja zadaje człowiekowi, i założenia, które główna sesja 
    scenariusze `PREFIKS-NNN.n` z `**GIVEN**`/`**WHEN**`/`**THEN**`, przypadki brzegowe jako osobne scenariusze).
 3. Pytanie bez odpowiedzi w briefie: rekomendację zapisujesz w sekcji „Założenia” z powodem (D1, ADR 0014
    maszynowni); recenzentka widzi ją przy przyjęciu. Do tabeli „Pytania otwarte” (z polem „co blokuje”) trafia tylko
-   pytanie `D3`: żadna odpowiedź nie jest bezpieczna bez człowieka (wyzwalacz Z3). Nie podajesz założenia jako faktu.
+   pytanie `D3`: żadna odpowiedź nie jest bezpieczna bez człowieka (produkcja klienta albo krok, którego agentka nie może zrobić: wartość sekretu, konto właściciela, polecenie administratora; ADR 0017). Nie podajesz założenia jako faktu.
 4. Sprawdź: `masz check --base <cel> --local` (U1 zielone) i `openspec validate <id> --strict`, jeśli OpenSpec CLI
    jest dostępne.
 5. Pracujesz w turze (ADR 0008 maszynowni): zmieniasz tylko pliki w katalogu zmiany. Nie robisz `git commit`,

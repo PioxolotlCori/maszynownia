@@ -1,16 +1,23 @@
 ---
-status: amended by ADR-0015
+status: amended by ADR-0015, ADR-0017
 date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy; wiadomość właściciela przy Z3); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (N4 - dostawca werdyktu inny niż autorki, werdykt nie przyjmuje Z3); U9 (N8 - bramki i kod w osobnych PR); recenzja innego dostawcy
+enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt-<etap>.md - decyzja i sumy, przy Z3 z recenzją bezpieczeństwa; wiadomość właściciela przy produkcji klienta); haki H1 i H2 oraz zakres tur (werdykt poza sesją etapu); masz check L0 (brak [klasy]); U5 (N4 - dostawca werdyktu inny niż autorki, werdykt Z3 tylko z recenzją bezpieczeństwa); U9 (N8 - bramki i kod w osobnych PR); recenzja innego dostawcy
 ---
 
 # ADR 0014: Samodzielność i klasy Z1-Z3
 
 Zmieniony przez [ADR 0015](0015-recenzja-zastepcza.md): gdy innego dostawcy nie ma, recenzja zastępcza dostawcy
 autorki (innym modelem, po nieudanej próbie) z zaległą recenzją innego dostawcy.
+
+Zmieniony przez [ADR 0017](0017-z3-przyjmuje-agentka.md) (2026-12-20): Z3 zostaje najwyższą klasą z tymi samymi
+wyzwalaczami, ale specyfikację, plan i scalenie Z3 przyjmuje agentka: werdykt recenzentki innego dostawcy (nigdy
+zastępczej z ADR 0015: bez innego dostawcy zmiana Z3 czeka) z recenzją bezpieczeństwa (pole `bezpieczenstwo`
+i sekcja `## Bezpieczeństwo`), PR po zielonym CI i recenzji bezpieczeństwa innego dostawcy bez P1 i P2. Właściciel tylko przy produkcji klienta i przy krokach, których agentka nie
+może zrobić (wartość sekretu, jego konto, polecenie administratora). Tabela „Co klasa zmienia w procesie” i N4 niżej
+są już w wersji po ADR 0017.
 
 Zastępuje [ADR 0007](0007-klasy-ryzyka.md) (klasy K1-K3 i delegacja `agent_scala_k3`). Zmienia
 [ADR 0006](0006-akceptacja.md) (kto przyjmuje specyfikację i plan), [ADR 0009](0009-klasy-decyzji.md) (znika D2)
@@ -75,13 +82,13 @@ Klasę wyznacza najwyższy spełniony wyzwalacz; w razie wątpliwości wyższa.
 | Z1 | nikt (bez komendy `zmiana`; zwykły PR; U5 nie wymaga przyjęcia, gdy diff nie dotyka katalogu zmiany) | zielone CI, recenzja całego diffu przez innego dostawcę | agentka po zielonym CI i recenzji bez P1 i P2 |
 | Z2 ze zmianą zachowania | recenzentka innego dostawcy, osobno specyfikację i plan, każde w osobnej sesji, która nie jest autorką | weryfikatorka zgodności po każdym zadaniu, recenzentka jakości na całym diffie | agentka po zielonym CI, werdykcie `ZGODNE` i bez P1 i P2 |
 | Z2 bez zmiany zachowania | nikt (brak delty; ścieżka krótka niżej) | zielone CI, recenzja całego diffu przez innego dostawcę | agentka po zielonym CI i recenzji bez P1 i P2 |
-| Z3 | właściciel, odpowiedzią `[D3]` w kanale rozmowy (dowód: ID wiadomości, cytat, data, jak w ADR 0006) | jak Z2 oraz recenzja bezpieczeństwa | agentka po zielonym CI i jawnym „tak” właściciela do tego PR, z dowodem w PR ([ADR 0011](0011-zgoda-i-scalanie.md)); migracja danych dopiero po próbie na sucho, której wynik jest w opisie PR |
+| Z3 | recenzentka innego dostawcy jak przy Z2, z recenzją bezpieczeństwa w werdykcie ([ADR 0017](0017-z3-przyjmuje-agentka.md)); produkcja klienta: właściciel, odpowiedzią `[D3]` (dowód jak w ADR 0006) | jak Z2 oraz recenzja bezpieczeństwa innego dostawcy | agentka po zielonym CI i recenzji bezpieczeństwa bez P1 i P2, z polem `Z3: co i dlaczego` w opisie PR; migracja danych dopiero po próbie na sucho, której wynik jest w opisie PR; poluzowanie kontroli z powodem, ryzykiem i wyzwalaczem powrotu; produkcja klienta po jawnym „tak” właściciela z dowodem w PR ([ADR 0011](0011-zgoda-i-scalanie.md)) |
 
 - **Ścieżka krótka** (Z2 bez zmiany zachowania, np. podbita zależność, zmiana CI albo wdrożenia bez luzowania; Z3 bez
   zmiany zachowania, np. tylko poluzowanie bramki albo nowy token): mały PR od gałęzi docelowej bez komend
   `zmiana`/`plan`/`buduj`, opis PR z klasą, wyzwalaczami i oceną „zaostrza, zmienia czy luzuje”, recenzja całego
-  diffu przez innego dostawcę z kontrolami niżej; Z2 scala agentka po zielonym CI i recenzji bez P1/P2, Z3 po
-  pytaniu `[D3]` i zgodzie. Nigdy jako commit na gałęzi zmiany Z2 ze zmianą zachowania.
+  diffu przez innego dostawcę z kontrolami niżej; Z2 scala agentka po zielonym CI i recenzji bez P1/P2, Z3 tak samo
+  z recenzją bezpieczeństwa i warunkami z ADR 0017 (zgoda `[D3]` tylko przy produkcji klienta). Nigdy jako commit na gałęzi zmiany Z2 ze zmianą zachowania.
 - Opis PR podaje klasę, spełnione wyzwalacze i podstawę scalenia (werdykty i recenzja albo komentarz ze zgodą).
 
 ### Co sprawdza każda recenzja
@@ -118,13 +125,15 @@ jakości przy Z2 i Z3):
   <dostawca/model> --dowod werdykt-<etap>.md`. `masz akceptuj` przyjmuje taki dowód tylko wtedy, gdy plik
   `werdykt-<etap>.md` tego etapu istnieje w katalogu zmiany, ma wszystkie pola, decyzję `PRZYJMUJĘ` i sumy równe
   bieżącym sumom plików, które obejmuje akceptacja. Pola czyta tylko przed pierwszą sekcją `##`, sumy tylko z sekcji
-  `## Sumy`; powtórzone pole albo wiersz sumy i plik nieczytelny jako UTF-8 = odmowa. Przy Z3 dowodem zostaje wiadomość właściciela (ADR 0006).
+  `## Sumy`; powtórzone pole albo wiersz sumy i plik nieczytelny jako UTF-8 = odmowa. Przy Z3 werdykt musi mieć
+  recenzję bezpieczeństwa (ADR 0017); wiadomość właściciela (ADR 0006) zostaje dowodem przy produkcji klienta.
 - Specyfikację i plan przyjmuje recenzentka osobno, w tej samej kolejności co dotąd (plan powstaje na przyjętej
   specyfikacji, `masz akceptuj --etap plan` wymaga przyjętej i niezmienionej specyfikacji).
 - N4 (U5 i `masz akceptuj`, [ADR 0002](0002-reguly-masz-check.md)): przyjęcie na werdykcie wymaga linii
   `**Klasa**: Z1|Z2|Z3` w `proposal.md` i `Autorka: <dostawca>/<model>` w `stan.md`; dostawca to nazwa z zamkniętej
   listy w ADR 0002 (nieznana nazwa, narzędzie albo brama = błąd, nigdy „inny dostawca”); werdykt dostawcy autorki
-  (także pod aliasem albo z modelem rodziny autorki, po obu stronach), werdykt przy Z3 i werdykt z inną autorką (pełne
+  (także pod aliasem albo z modelem rodziny autorki, po obu stronach), werdykt przy Z3 bez recenzji bezpieczeństwa
+  (ADR 0017) i werdykt z inną autorką (pełne
   `<dostawca>/<model>`) niż w `stan.md` są odrzucane, a U5 sprawdza w CI cały werdykt jeszcze raz. Wiadomość właściciela przyjmuje każdą
   klasę (zmiany przyjęte przed tym ADR zostają ważne bez nowych linii).
 
@@ -132,10 +141,13 @@ jakości przy Z2 i Z3):
 
 - D1 i D3 zostają ([ADR 0009](0009-klasy-decyzji.md)); **D2 znika**. Pytanie bez odpowiedzi, które dotąd było D2
   z defaultem, agent rozstrzyga sam (D1): zapisuje założenie i powód w `proposal.md` („Założenia”) albo w
-  `design.md`, a recenzentka widzi je przy przyjęciu. D3 to wyłącznie: wyzwalacze Z3, sprzeczność bez zapisanej
-  decyzji, czerwony test spoza listy znanych błędów lokalnych w README repo i zmiana reguł procesu z retrospektywy.
-- Delegacja `[klasy] agent_scala_k3` znika: poza Z3 agent i tak scala sam, a Z3 z definicji nie jest do
-  delegowania. `masz check` L0 odrzuca tabelę `[klasy]` w `.masz/config.toml` z komunikatem o tym ADR.
+  `design.md`, a recenzentka widzi je przy przyjęciu. D3 to wyłącznie (po ADR 0017): produkcja klienta,
+  krok, którego agentka nie może zrobić (wartość sekretu, konto właściciela, polecenie administratora),
+  sprzeczność bez zapisanej decyzji, czerwony test spoza listy znanych błędów lokalnych w README repo i zmiana reguł
+  procesu z retrospektywy.
+- Delegacja `[klasy] agent_scala_k3` znika: po ADR 0017 agent scala sam każdą klasę, także Z3, a to, co zostaje
+  u właściciela (produkcja klienta i kroki wymagające jego hasła, konta albo uprawnień administratora), z definicji
+  nie jest do delegowania. `masz check` L0 odrzuca tabelę `[klasy]` w `.masz/config.toml` z komunikatem o tym ADR.
 - Przejście: zmiany otwarte przed tym ADR z klasą K1/K2/K3 dostają klasę Z według tabeli wyżej przy następnym etapie;
   akceptacje zapisane przez właściciela zostają ważne.
 

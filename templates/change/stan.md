@@ -15,9 +15,9 @@ dostawcy niż tu podany. Jedna linia, bez nawiasów `<>`.
 | Etap | Stan | Kiedy | Kto |
 | --- | --- | --- | --- |
 | Propozycja i delta (`zmiana`) | w toku | RRRR-MM-DD | agent |
-| Przyjęcie specyfikacji (Z1 stanu zastanego i Z2: `werdykt-spec.md`, Z3: D3; zapis `masz akceptuj --etap spec` poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel |
+| Przyjęcie specyfikacji (`werdykt-spec.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis `masz akceptuj --etap spec` poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
 | Plan: `design.md`, `tasks.md` (`plan`) | nie zaczęty | - | - |
-| Przyjęcie planu (Z2: `werdykt-plan.md`, Z3: D3; zapis poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel |
+| Przyjęcie planu (`werdykt-plan.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
 | Budowa (`buduj`) | 0/N zadań | - | - |
 | Zamknięcie: archiwum, ADR, PR (`zamknij`) | - | - | - |
 

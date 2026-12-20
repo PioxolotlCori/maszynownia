@@ -1,5 +1,5 @@
 ---
-description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka w turze) oraz stan.md; kończy przyjęciem specyfikacji (Z2 - werdykt recenzentki innego dostawcy, Z3 - pytanie D3)
+description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka w turze) oraz stan.md; kończy przyjęciem specyfikacji (werdykt recenzentki innego dostawcy, przy Z3 z recenzją bezpieczeństwa; produkcja klienta - pytanie D3)
 argument-hint: <opis zmiany albo ścieżka do briefu>
 ---
 
@@ -17,16 +17,18 @@ przypięta kopia przez `uv run --project <kopia>` z `UV_PROJECT_ENVIRONMENT=.mas
 
 Klasy zmian Z1-Z3 i decyzji D1/D3 wg ADR 0014 i 0009 maszynowni. Decyzje D1 (klasa z wyzwalaczy, identyfikator
 zmiany, prefiks, odpowiedź na pytanie bez odpowiedzi) podejmujesz sama i zapisujesz w `proposal.md` albo `stan.md`.
-Do człowieka idą tylko pytania `[D3]`: wyzwalacz Z3, sprzeczność bez zapisanej decyzji, czerwony test spoza listy
-znanych błędów lokalnych w README repo, zmiana reguł procesu.
+Do człowieka idą tylko pytania `[D3]` (ADR 0017): produkcja klienta, krok, którego agentka nie może zrobić (wartość
+sekretu, konto właściciela, polecenie administratora; pytanie tylko o ten krok), sprzeczność bez zapisanej decyzji,
+czerwony test spoza listy znanych błędów lokalnych w README repo, zmiana reguł procesu. Sam wyzwalacz Z3 nie jest
+pytaniem do człowieka.
 
 1. Przeczytaj `openspec/config.yaml`, `.masz/config.toml`, specyfikacje dotkniętych zdolności w `openspec/specs/` i ADR
    w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory (a z nich prefiksy).
    - Pierwsza zmiana w repo (brak `openspec/changes/archive/` i innych otwartych zmian): jeśli `standard.toml` repo
      ma lint markdown z regułą „pierwszy nagłówek to H1” (R11), a jego `[markdown] skip` nie obejmuje delt, delta
-     nie przejdzie bramki. Zgłoś to człowiekowi jako osobną zmianę bramek, pytanie `[D3]` o zgodę na jej scalenie (Z3:
-     wąsko luzuje lint, fragment `${CLAUDE_PLUGIN_ROOT}/templates/standard.toml-snippet`) do scalenia przed PR tej
-     zmiany. Nie dopisuj
+     nie przejdzie bramki. Zrób osobną zmianę bramek ścieżką krótką (Z3: wąsko luzuje lint, fragment
+     `${CLAUDE_PLUGIN_ROOT}/templates/standard.toml-snippet`; powód, ryzyko i wyzwalacz powrotu w opisie PR, recenzja
+     bezpieczeństwa innego dostawcy, ADR 0017) do scalenia przed PR tej zmiany. Nie dopisuj
      wyłączenia w PR zmiany zachowania.
 2. Ustalenie zakresu. Jeśli argument to brief albo zlecenie (tekst lub plik), najpierw wypisz z niego odpowiedzi na
    pytania wywiadu: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko (wyzwalacze klasy), jak sprawdzimy.
@@ -35,7 +37,7 @@ znanych błędów lokalnych w README repo, zmiana reguł procesu.
    - O resztę w trybie interaktywnym pytaj po jednym pytaniu, z rekomendowaną odpowiedzią. Pytanie bez odpowiedzi
      (człowiek niedostępny, brief milczy) rozstrzygasz sama (D1): rekomendacja trafia do sekcji „Założenia”
      w `proposal.md` z powodem, a recenzentka widzi ją przy przyjęciu. `[D3]` tylko wtedy, gdy żadna odpowiedź
-     nie jest bezpieczna bez człowieka (wyzwalacz Z3); takie pytanie idzie do tabeli „Pytania otwarte” z polem
+     nie jest bezpieczna bez człowieka (produkcja klienta albo krok, którego agentka nie może zrobić); takie pytanie idzie do tabeli „Pytania otwarte” z polem
      „co blokuje” (ID wymagania).
    - Zakończ podsumowaniem w 6 liniach: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko, jak sprawdzimy.
      Idź dalej od razu (D1); potwierdzeniem jest przyjęcie specyfikacji w kroku 6.
@@ -59,7 +61,7 @@ znanych błędów lokalnych w README repo, zmiana reguł procesu.
    może odpowiedzieć teraz, zadaj mu (krok 2) i uruchom ją ponownie w nowej turze. Pliki mają mieć:
    - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, założenia z briefu
      (jeśli były), „Założenia” (odpowiedzi D1 na pytania bez odpowiedzi, każda z powodem), „Klasa zmiany” (pierwsza linia sekcji
-     dokładnie `**Klasa**: Z2` albo `**Klasa**: Z3` - czyta ją `masz` (N4: werdykt nie przyjmuje Z3); dalej klasa,
+     dokładnie `**Klasa**: Z2` albo `**Klasa**: Z3` - czyta ją `masz` (N4: przy Z3 werdykt musi mieć recenzję bezpieczeństwa); dalej klasa,
      spełnione wyzwalacze, przy pliku bramki ocena „zaostrza, zmienia czy luzuje”, co podniosłoby klasę), poza
      zakresem (z powodem), „Pytania otwarte” (tylko D3) jako tabela `| Pytanie | Rekomendacja | Co blokuje |`.
    - `specs/<zdolność>/spec.md`: wyłącznie delta (`## ADDED|MODIFIED|REMOVED Requirements`). Każde wymaganie ma pod
@@ -79,15 +81,20 @@ znanych błędów lokalnych w README repo, zmiana reguł procesu.
    nigdy w CI) oraz `openspec validate <id> --strict`, jeśli OpenSpec CLI jest dostępne.
 6. Zakończ przyjęciem specyfikacji wg klasy (ADR 0006 i 0014 maszynowni); bez niego nie ma planu ani budowy.
    Podsumowanie: wymagania jako `ID + zdanie + liczba scenariuszy`, założenia, poza zakresem, pytania otwarte D3.
-   - Z2: sesja kończy się prośbą do orkiestratorki o werdykt recenzentki innego dostawcy niż autorka (osobna sesja,
+   - Z2 i Z3: sesja kończy się prośbą do orkiestratorki o werdykt recenzentki innego dostawcy niż autorka (osobna sesja,
      tylko do odczytu, model podany wprost). Werdykt leży w `openspec/changes/<id>/werdykt-spec.md` (dostawca,
      model, data, autorka, sumy sha256 propozycji i delt, `PRZYJMUJĘ` albo `ZASTRZEŻENIA` z listą). Przy
      zastrzeżeniach poprawiasz pliki w nowej turze i prosisz o nowy werdykt. Po `PRZYJMUJĘ` orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod werdykt-spec.md`.
-     Gdy innego dostawcy nie ma (błąd narzędzia, limit), recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
+     Gdy innego dostawcy nie ma (błąd narzędzia, limit), przy Z2 recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
      dostawca autorki innym modelem w świeżej sesji, pola `niezaleznosc` i `proba` w werdykcie, linia w
      `.masz/zalegle-recenzje.md`.
-   - Z3: pytanie `[D3]` o przyjęcie specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
+   - Z3 dodatkowo (ADR 0017): recenzentka robi też recenzję bezpieczeństwa, a werdykt ma w nagłówku
+     `- bezpieczenstwo: PRZYJMUJĘ` i sekcję `## Bezpieczeństwo` z co najmniej jednym punktem listy z treścią (co
+     sprawdziła; kompletność względem wyzwalaczy ocenia recenzja); bez nich `masz akceptuj` odmawia. Recenzji
+     zastępczej przy Z3 nie ma: bez innego dostawcy zmiana czeka. Właściciela nie pytasz.
+   - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie
+     specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.
    Zapis zawsze poza sesją etapu: hak H1 odmówi, a `masz akceptuj` odmawia przy ustawionej zmiennej
    `MASZ_SESJA_ETAPU`. Odpowiedzi na pytania otwarte ani scalenie PR nie są przyjęciem specyfikacji.

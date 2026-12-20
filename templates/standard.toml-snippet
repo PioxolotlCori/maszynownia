@@ -1,8 +1,9 @@
 # Snippet for the target repo's standard.toml (ADR 0004 of maszynownia). Needed when the repo runs rule R11
 # "the first heading is an H1": an OpenSpec delta (openspec/changes/<id>/specs/<capability>/spec.md) starts with
 # `## ADDED Requirements` and OpenSpec does not accept an H1 there. The skip is narrow: delta files only, not
-# openspec/specs/ (main specs keep their H1). Loosening a gate is a Z3 change (ADR 0014, owner consent): it goes in
-# its own PR, never inside the PR of a behaviour change. Merge it into an existing [markdown] table.
+# openspec/specs/ (main specs keep their H1). Loosening a gate is a Z3 change (ADR 0014 and 0017: other-provider
+# security review, reason, risk and a trigger to revert in the PR description): it goes in its own PR, never
+# inside the PR of a behaviour change. Merge it into an existing [markdown] table.
 
 [markdown]
 skip = ["openspec/changes/**/specs/**/spec.md"]

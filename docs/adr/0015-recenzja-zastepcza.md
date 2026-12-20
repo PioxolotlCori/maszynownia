@@ -1,15 +1,21 @@
 ---
-status: accepted
+status: amended by ADR-0017
 date: 2026-12-19
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz akceptuj i U5 (pola niezaleznosc i proba w werdykcie, inny model niż autorki, wpis w .masz/zalegle-recenzje.md; Z3 bez zmian); komendy zmiana, plan, buduj, zamknij (kolejność recenzentek, zaległe recenzje)
+enforced-by: masz akceptuj i U5 (pola niezaleznosc i proba w werdykcie, inny model niż autorki, wpis w .masz/zalegle-recenzje.md; Z3 nigdy, ADR 0017); komendy zmiana, plan, buduj, zamknij (kolejność recenzentek, zaległe recenzje)
 ---
 
 # ADR 0015: Recenzja zastępcza, gdy innego dostawcy nie ma
 
 Zmienia [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (recenzentka innego dostawcy przy Z1/Z2 i N4 w U5).
+
+Zmieniony przez [ADR 0017](0017-z3-przyjmuje-agentka.md) (2026-12-20): Z3 nie zostaje już u właściciela; przyjmuje
+ją werdykt innego dostawcy z recenzją bezpieczeństwa. Werdykt zastępczy dalej nie przyjmuje Z3 nigdy: bez innego
+dostawcy zmiana Z3 czeka (nie idzie do właściciela). Zdania niżej „Z3 zostaje u właściciela” i „Z3 u właściciela”
+już nie obowiązują.
+
 Decyzja właściciela repo w rozmowie 2026-12-19: recenzentka innego dostawcy jest wsparciem, nie wymogiem
 („a co jak Gemini nie będzie? Jako support spoko, ale nie wymagane”); z przedstawionych opcji wybrana A.
 

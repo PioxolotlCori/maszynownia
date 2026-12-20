@@ -1,4 +1,4 @@
-"""N4 (ADR 0014): a verdict accepts only Z1/Z2, from another provider than the author, and U5 re-checks all of it."""
+"""N4 (ADR 0014, 0017): a verdict by another provider than the author (Z3: with a security review), rechecked in U5."""
 
 from __future__ import annotations
 
@@ -100,9 +100,9 @@ def test_class_and_author_lines_are_read_strictly(change: Path, capsys: pytest.C
 def test_u5_rejects_a_verdict_once_the_change_is_z3(
     change: Path, accepted: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: N4 - the class is raised to Z3 after a verdict accepted it, and the verdict still counts."""
+    """Defect: N4 - the class is raised to Z3 after a verdict with no security review, and the verdict still counts."""
     write_file(change, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z3\n")
-    assert any("Z3 is accepted only by the owner" in line for line in u5(change, capsys, accepted))
+    assert any("class Z3 needs a security review" in line for line in u5(change, capsys, accepted))
 
 
 def test_stan_reports_verdict_problems_like_u5(change: Path, accepted: str, capsys: pytest.CaptureFixture[str]) -> None:

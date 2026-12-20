@@ -1,13 +1,17 @@
 ---
-status: amended by ADR-0014
+status: amended by ADR-0014, ADR-0017
 date: 2026-12-16
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: komenda zamknij (krok scalenia, dowód zgody w PR przy Z3); masz check L0 (odrzuca tabelę [klasy], ADR 0014); przegląd
+enforced-by: komenda zamknij (krok scalenia, dowód zgody w PR przy produkcji klienta); masz check L0 (odrzuca tabelę [klasy], ADR 0014); przegląd
 ---
 
 # ADR 0011: Zgoda człowieka oddzielona od scalenia
+
+Zmieniony przez [ADR 0017](0017-z3-przyjmuje-agentka.md) (2026-12-20): zgoda właściciela (pytanie `[D3]` i dowód
+w PR niżej) dotyczy już tylko PR-ów z wyzwalaczem „produkcja klienta i jej zapas”. Pozostałe PR-y Z3 agentka scala po
+zielonym CI i recenzji bezpieczeństwa innego dostawcy bez P1 i P2, z polem `Z3: co i dlaczego` w opisie PR.
 
 Zmieniony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): zgoda właściciela (D3) dotyczy tylko PR
 klasy Z3; delegacji `agent_scala_k3` nie ma, bo poza Z3 agentka scala sama, a Z3 nie jest do delegowania. Pytanie

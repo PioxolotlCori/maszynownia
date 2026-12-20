@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0014
+status: amended by ADR-0014, ADR-0017
 date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,10 @@ enforced-by: masz check U5; masz akceptuj (dowód, odmowa w sesji etapu); haki H
 ---
 
 # ADR 0006: Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2
+
+Zmieniony przez [ADR 0017](0017-z3-przyjmuje-agentka.md) (2026-12-20): werdykt recenzentki przyjmuje także Z3, gdy ma
+recenzję bezpieczeństwa; wiadomość właściciela jako dowód zostaje przy produkcji klienta (i jest dalej przyjmowana
+przy każdej klasie).
 
 Zmieniony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): specyfikację i plan zmian Z1/Z2 przyjmuje
 recenzentka innego dostawcy niż autorka, a dowodem jest jej werdykt w katalogu zmiany (`werdykt-spec.md`,

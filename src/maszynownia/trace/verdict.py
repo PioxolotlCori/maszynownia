@@ -1,14 +1,17 @@
-"""`werdykt-<stage>.md`: an other-provider reviewer's verdict on the spec or plan of a change (ADR 0014).
+"""`werdykt-<stage>.md`: an other-provider reviewer's verdict on the spec or plan of a change (ADR 0014, 0017).
 
 The orchestrator writes the file outside the stage session from the reviewer's structured answer (the reviewer only
 reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>.md` accepts the stage only when the
 verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
 reviewer's provider differs from the author's (N4) is checked by trace/provenance.py, in `masz akceptuj` and U5.
+At class Z3 the verdict also carries a security review (ADR 0017): the field SECURITY with the decision ACCEPTED and
+a SECURITY_SECTION section with at least one list item with text (`security_problems`).
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import AcceptanceError, change_dir, current_sums
@@ -21,7 +24,10 @@ INDEPENDENCE = "niezaleznosc"
 ATTEMPT = "proba"
 OTHER_PROVIDER = "inny-dostawca"
 SUBSTITUTE = "zastepcza"
-OPTIONAL = (INDEPENDENCE, ATTEMPT)
+# Required at Z3, optional below (ADR 0017): the security review's decision, and the section with what it checked.
+SECURITY = "bezpieczenstwo"
+SECURITY_SECTION = "Bezpiecze\u0144stwo"  # Polish "Security"
+OPTIONAL = (INDEPENDENCE, ATTEMPT, SECURITY)
 SUMS_SECTION = "Sumy"
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
@@ -31,6 +37,12 @@ _COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 _OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _ATTEMPT = re.compile(r"^\d{4}-\d{2}-\d{2} +[^\s:]+: +\S")  # <YYYY-MM-DD> <tool>: <error>
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+# A list item of the security section and what makes it empty: a thematic break (`- - -`), a task box, a comment.
+_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+(.*)$")
+_BREAK = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
+_TASK_BOX = re.compile(r"^\[[ xX]\](?:[ \t]+|$)")
+_MARKER = re.compile(r"^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)")  # a nested list marker at the start of an item's text
+_INLINE_COMMENT = re.compile(r"<!--.*?(?:-->|$)")  # closed on the line, or open to its end
 
 
 def verdict_file(stage: str) -> str:
@@ -76,15 +88,53 @@ def unfenced(text: str, *, comments: bool = False) -> list[str]:
     return kept
 
 
-def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    """Lines before the first `## ` heading (the header) and the lines of each `## ` section; fenced code is skipped.
+def _strip_comment(line: str, comment: bool) -> tuple[str, bool]:
+    """The part of a line outside HTML comments, and whether a comment is still open after it."""
+    kept = ""
+    while line:
+        if comment:
+            end = line.find("-->")
+            if end < 0:
+                return kept, True
+            line, comment = line[end + 3 :], False
+        else:
+            start = line.find("<!--")
+            if start < 0:
+                return kept + line, False
+            kept, line, comment = kept + line[:start], line[start + 4 :], True
+    return kept, comment
 
-    A section heading that appears twice raises AcceptanceError: a second `## Sumy` must not add or replace rows.
+
+def _uncommented(text: str) -> str:
+    """The text without HTML comments anywhere outside fenced code, also when `<!--` opens mid-line or spans lines.
+
+    A comment must not hide or add a field, a section or a list item; a line left empty by a comment stays empty.
+    """
+    kept: list[str] = []
+    fence: str | None = None
+    comment = False
+    for line in text.splitlines():
+        if fence is not None:
+            kept.append(line)
+            fence = None if _closes(line, fence) else fence
+            continue
+        visible, comment = _strip_comment(line, comment)
+        if (opening := _OPEN.match(visible)) and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence = opening[1]
+        kept.append(visible)
+    return "\n".join(kept)
+
+
+def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Lines before the first `## ` heading (the header) and the lines of each `## ` section.
+
+    HTML comments are removed first, then fenced code is skipped. A section heading that appears twice raises
+    AcceptanceError: a second `## Sumy` must not add or replace rows.
     """
     header: list[str] = []
     sections: dict[str, list[str]] = {}
     current = header
-    for line in unfenced(text):
+    for line in unfenced(_uncommented(text)):
         if heading := _SECTION.match(line):
             if heading[1] in sections:
                 raise AcceptanceError(f"duplicate section {heading[1]!r}")
@@ -103,9 +153,26 @@ def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
     return found
 
 
+def _fold(name: str) -> str:
+    """A field name without case and diacritics (the section name with Polish letters -> `bezpieczenstwo`)."""
+    decomposed = unicodedata.normalize("NFKD", name.replace("\u0142", "l").replace("\u0141", "L"))
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
+
+
 def _fields(header: list[str]) -> dict[str, str]:
-    """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision."""
-    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS + OPTIONAL]
+    """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision.
+
+    A field spelt like a known one but not exactly (case, diacritics) raises AcceptanceError instead of being ignored.
+    """
+    known = FIELDS + OPTIONAL
+    pairs = []
+    for line in header:
+        if (match := _FIELD.match(line)) is None:
+            continue
+        if match[1] in known:
+            pairs.append((match[1], match[2]))
+        elif _fold(match[1]) in known:
+            raise AcceptanceError(f"field {match[1]!r} must be spelt exactly {_fold(match[1])!r}")
     return _unique(pairs, "field")
 
 
@@ -130,6 +197,8 @@ def _field_problems(fields: dict[str, str]) -> list[str]:
     attempt = fields.get(ATTEMPT, "")
     if independence == SUBSTITUTE and not (_DATE.match(attempt[:10]) and _ATTEMPT.match(attempt)):
         problems.append(f"a {SUBSTITUTE} review needs `- {ATTEMPT}: <YYYY-MM-DD> <tool>: <error>` (ADR 0015)")
+    if SECURITY in fields and fields[SECURITY] != ACCEPTED:
+        problems.append(f"security review is {fields[SECURITY]!r}, not {ACCEPTED} (ADR 0017)")
     return problems
 
 
@@ -149,13 +218,46 @@ def _read(repo: Repo, path: str) -> str:
         raise AcceptanceError(f"{path} cannot be read as UTF-8: {exc}") from exc
 
 
-def verdict_fields(repo: Repo, path: str) -> dict[str, str]:
-    """Header fields of a verdict file (AcceptanceError when it cannot be read or repeats a field)."""
+Parsed = tuple[dict[str, str], dict[str, list[str]]]  # header fields and the lines of each `## ` section
+
+
+def parse_verdict(repo: Repo, path: str) -> Parsed:
+    """Header fields and sections of a verdict file, read once (AcceptanceError when unreadable or repeated)."""
     try:
-        header, _ = _sections(_read(repo, path))
-        return _fields(header)
+        header, sections = _sections(_read(repo, path))
+        return _fields(header), sections
     except AcceptanceError as exc:
         raise AcceptanceError(f"{path}: {exc}") from exc
+
+
+def _has_text(line: str) -> bool:
+    """A list item whose text, without inline comments, nested markers and task boxes, has a letter or a digit."""
+    item = _ITEM.match(line)
+    if item is None or _BREAK.match(line):
+        return False
+    text, previous = _INLINE_COMMENT.sub("", item[1]).strip(), None
+    while text != previous:  # nested markers and task boxes: `- - [x]`, `- 1.`
+        previous = text
+        text = _TASK_BOX.sub("", _MARKER.sub("", text).strip()).strip()
+    return any(char.isalnum() for char in text)
+
+
+def security_problems(parsed: Parsed) -> list[str]:
+    """What a verdict on a Z3 change lacks for its security review (ADR 0017); empty when it has one.
+
+    The header needs `- bezpieczenstwo:` with exactly the decision ACCEPTED, and the SECURITY_SECTION section at
+    least one list item with text outside fenced code and HTML comments. Whether the items cover every Z3 trigger is
+    judged by the review, not here.
+    """
+    fields, sections = parsed
+    problems = []
+    if SECURITY not in fields:
+        problems.append(f"class Z3 needs a security review: `- {SECURITY}: {ACCEPTED}` before the first section")
+    elif fields[SECURITY] != ACCEPTED:
+        problems.append(f"class Z3 needs the security review's decision {ACCEPTED}, not {fields[SECURITY]!r}")
+    if not any(_has_text(line) for line in sections.get(SECURITY_SECTION, [])):
+        problems.append(f"class Z3 needs a `## {SECURITY_SECTION}` section with at least one list item with text")
+    return [f"{problem} (ADR 0017)" for problem in problems]
 
 
 def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[str]:
