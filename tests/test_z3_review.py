@@ -257,7 +257,7 @@ def test_security_reservations_refuse_a_z2_verdict_too(repo: Path, capsys: pytes
 
 
 def test_misspelt_security_field_refuses_a_z2_verdict(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: reservations under a misspelt field name (`bezpieczeństwo`) are ignored and the change is accepted."""
+    """Defect: reservations under a misspelt field name (with Polish letters) are ignored and the change is accepted."""
     make_change(repo)
     z3_verdict(repo, "- bezpiecze\u0144stwo: ZASTRZE\u017bENIA")
     code, out = accept_on_verdict(repo, capsys)

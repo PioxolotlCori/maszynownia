@@ -154,7 +154,7 @@ def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
 
 
 def _fold(name: str) -> str:
-    """A field name without case and diacritics (`Bezpieczeństwo` -> `bezpieczenstwo`)."""
+    """A field name without case and diacritics (the section name with Polish letters -> `bezpieczenstwo`)."""
     decomposed = unicodedata.normalize("NFKD", name.replace("\u0142", "l").replace("\u0141", "L"))
     return "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
 
