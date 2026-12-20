@@ -7,6 +7,12 @@ settings together; they count as gate files only when their lint tables change, 
 changes. The code and gate globs are those of the current config and of the config where the branch forked, so a PR
 cannot narrow them for itself. Test files (`[trace] tests` of both configs) are not code, as in U8.
 
+A new member Cargo manifest (absent at the fork and at `--base`, no other manifest deleted in the diff, not the root
+one, no `workspace` key of its own or in `[package]`, no nested workspace above it, the root manifest has
+`[workspace.lints]`) whose only lint table is `[lints]` with the single key `workspace = true` is not a gate change:
+it inherits the approved policy of the root workspace, so a new crate can come with its code. Any other lints, every
+change of `[workspace.lints]` (an added `allow` too), an existing manifest and a symlink stay gates.
+
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
 into counts as a gate, so a symlink changes with code only in a PR of its own. The first PR that adds
 `.masz/config.toml` (none at the fork) is exempt: entering the rules moves gates and code together."""
@@ -17,7 +23,7 @@ import os
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from maszynownia.common import (
     CONFIG_PATH,
@@ -229,20 +235,96 @@ def _strict(text: str | None) -> str | None:
     return text
 
 
-def _manifest_change(repo: Repo, fork: str, path: str, tables: tuple[tuple[str, ...], ...]) -> tuple[bool, bool]:
+_INHERITED = {"workspace": True}  # `[lints] workspace = true`: the member takes the workspace lints as they are
+_CARGO = "Cargo.toml"
+
+
+def _inherits_only(path: str, doc: object) -> bool:
+    """A member manifest (not the root one) whose only lint table is exactly `[lints] workspace = true`, with no
+    `workspace` key of its own (no `[workspace]`, no `package.workspace` pointing at another workspace)."""
+    if PurePosixPath(path).name != _CARGO or path == _CARGO or not isinstance(doc, dict) or "workspace" in doc:
+        return False
+    package = doc.get("package")
+    if isinstance(package, dict) and "workspace" in package:
+        return False
+    lints = doc.get("lints")
+    return isinstance(lints, dict) and lints.keys() == _INHERITED.keys() and lints["workspace"] is True
+
+
+def _toml_file(repo: Repo, path: str) -> object:
+    """None when nothing is at `path`; the parsed table of a regular UTF-8 TOML file; `_UNREADABLE` for anything
+    else (a symlink, a directory, bytes that are not UTF-8, broken TOML), so callers fail closed."""
     full = repo.root / path
+    if full.is_symlink():
+        return _UNREADABLE
+    if not full.exists():
+        return None
+    if not full.is_file():
+        return _UNREADABLE
+    try:
+        return _parse(full.read_text(encoding="utf-8"))
+    except UnicodeError:
+        return _UNREADABLE
+
+
+def _inherits_root_policy(repo: Repo, path: str) -> bool:
+    """The root manifest is readable and has a `[workspace.lints]` table, and every manifest between it and `path`
+    is absent or readable without a `workspace` key (no nested workspace, nothing unreadable or linked)."""
+    root = _toml_file(repo, _CARGO)
+    if not isinstance(root, dict) or not isinstance(_table(root, ("workspace", "lints")), dict):
+        return False
+    for parent in PurePosixPath(path).parent.parents:  # directories strictly above the crate, up to the root
+        if str(parent) == ".":
+            continue
+        doc = _toml_file(repo, f"{parent}/{_CARGO}")
+        if doc is not None and (not isinstance(doc, dict) or "workspace" in doc):
+            return False
+    return True
+
+
+def _linked(repo: Repo, path: str) -> bool:
+    """The path or a directory on the way to it is a symlink on disk (tracked or not)."""
+    full = repo.root / path
+    return full.is_symlink() or any(parent.is_symlink() for parent in full.parents if repo.root in parent.parents)
+
+
+def _manifest_change(
+    repo: Repo, commits: tuple[str, ...], path: str, tables: tuple[tuple[str, ...], ...], *, moved: bool
+) -> tuple[bool, bool]:
+    """(lint tables changed, anything else changed) since the fork (`commits[0]`).
+
+    A new member manifest (absent in every compared commit, nothing moved in the diff) that only inherits the root
+    workspace's lint policy changes no gate. A symlink, or a file that is not UTF-8 in any version, is both."""
+    full = repo.root / path
+    if _linked(repo, path):
+        return True, True
     try:
         current = full.read_text(encoding="utf-8") if full.is_file() else None
-        return _split_change(_strict(repo.read_at(fork, path, raw=True)), current, tables)
+        versions = [_strict(repo.read_at(commit, path, raw=True)) for commit in commits]
     except UnicodeError:
         return True, True
+    lints, rest = _split_change(versions[0], current, tables)
+    new = not moved and all(version is None for version in versions)
+    if new and current is not None and _inherits_only(path, _parse(current)) and _inherits_root_policy(repo, path):
+        return False, rest
+    return lints, rest
 
 
-def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tuple[list[str], list[str], set[str]]:
+def _gone(full: Path) -> bool:
+    """A changed manifest that is no longer a regular file: deleted, or replaced by a directory or a symlink."""
+    return full.is_symlink() or not full.is_file()
+
+
+def classify(
+    repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs
+) -> tuple[list[str], list[str], set[str]]:
     """(gate files, code files, whole gates) among the changed paths. One path can be both: a manifest whose lint
     tables and the rest changed (divisible), or a whole gate (glob, symlink) that is also code (indivisible)."""
     gate, code, whole = [], [], set()
-    for path in sorted(changed):
+    changed = sorted(changed)
+    # a manifest deleted in the same diff: the new one may be a moved crate whose lints changed on the way
+    moved = any(PurePosixPath(path).name == _CARGO and _gone(repo.root / path) for path in changed)
+    for path in changed:
         tables = LINT_TABLES.get(PurePosixPath(path).name)
         if rules.gate(path):
             lints, rest = True, True
@@ -250,7 +332,7 @@ def classify(repo: Repo, changed: Iterable[str], fork: str, rules: Globs) -> tup
         elif tables is None:
             lints, rest = False, True
         else:
-            lints, rest = _manifest_change(repo, fork, path, tables)
+            lints, rest = _manifest_change(repo, commits, path, tables, moved=moved)
         if lints:
             gate.append(path)
         if rest and matches(path, rules.code) and not rules.test(path):
@@ -290,7 +372,7 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         configs = [_config_at(repo, commit, tree.committed[commit]) for commit in commits]
         if all(config is _ABSENT for config in configs):  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
-        gate, code, whole = classify(repo, changed, fork, _rules(trace, gates, configs, tree))
+        gate, code, whole = classify(repo, changed, tuple(commits), _rules(trace, gates, configs, tree))
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
