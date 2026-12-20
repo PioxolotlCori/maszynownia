@@ -11,7 +11,7 @@
       "name": "maszynownia",
       "source": "./",
       "description": "Portable SDLC kit: OpenSpec-compatible specs, agent roles, gates and the masz rules checker",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "license": "MIT"
     }
   ]
