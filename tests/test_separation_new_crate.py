@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -10,6 +9,9 @@ from pathlib import Path
 import pytest
 from conftest import commit, git, write_file
 from process import messages
+
+from maszynownia.common import open_repo
+from maszynownia.trace.separation import LINT_TABLES, _manifest_change
 
 CONFIG = '[trace]\njunit = "optional"\ncode = ["**/src/**", "**/Cargo.toml"]\n'
 ROOT = '[workspace]\nmembers = ["crates/*"]\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
@@ -209,15 +211,20 @@ def test_new_crate_through_a_directory_symlink_is_a_gate(
     assert u9(repo, capsys, fork) != []
 
 
-def test_untracked_manifest_symlink_on_disk_is_a_gate(
-    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("linked", [MANIFEST, "crates/b"], ids=["manifest", "directory"])
+def test_manifest_or_directory_symlink_on_disk_is_a_gate(
+    repo: Path, fork: str, monkeypatch: pytest.MonkeyPatch, linked: str
 ) -> None:
-    """Defect: an untracked manifest that is a symlink on disk is read through the link and passes as inheriting."""
-    write_file(repo, "shared/member.toml", PACKAGE + INHERIT)
-    (repo / "crates/b").mkdir(parents=True)
-    try:
-        os.symlink(repo / "shared/member.toml", repo / MANIFEST)
-    except (OSError, NotImplementedError):
-        pytest.skip("this platform cannot create symlinks")
-    write_file(repo, "crates/b/src/lib.rs", "pub fn b() {}\n")
-    assert MANIFEST in u9(repo, capsys, fork)
+    """Defect: an untracked manifest reached through a symlink on disk is read through the link and passes as new.
+
+    The checkout may not be able to create symlinks, so the file system answer is simulated for that one path.
+    """
+    _new_crate(repo)
+    opened = open_repo(repo)
+    target = opened.root / linked
+    real = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda self: self == target or real(self))
+    tables = LINT_TABLES["Cargo.toml"]
+    assert _manifest_change(opened, (fork,), MANIFEST, tables, moved=False) == (True, True)
+    monkeypatch.setattr(Path, "is_symlink", real)
+    assert _manifest_change(opened, (fork,), MANIFEST, tables, moved=False) == (False, True)
