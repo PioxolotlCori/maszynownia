@@ -13,6 +13,7 @@
 | N4 | provider alias, gateway, family | akceptuj | test_provenance.py::test_provider_aliases_and_model_family |
 | N4 | Z3 without a security review | akceptuj | test_z3_review.py::test_z3_verdict_without_security_review_is_refused |
 | N4 | security review dropped later | U5 | test_z3_review.py::test_u5_rechecks_the_security_review |
+| N4 | substitute on Z3 | akceptuj | test_substitute.py::test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog |
 | N5 | file outside the turn | tura | test_turn.py::test_file_outside_scope_rejects_the_turn |
 | N6 | scenario without a test | U2 | test_trace.py::test_u2_scenario_without_test |
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |

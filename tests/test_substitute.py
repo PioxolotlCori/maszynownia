@@ -56,18 +56,16 @@ def test_same_provider_without_the_substitute_mark_is_still_n4(repo: Path, capsy
     assert code == 1 and "is the author's" in out
 
 
-def test_substitute_accepts_z3_only_with_security_review_and_u5_rechecks_the_backlog(
+def test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: a substitute review accepts Z3 without a security review, or the backlog line is dropped unnoticed."""
+    """Defect: a substitute review accepts a Z3 change (even with a security review), or the backlog line is dropped."""
     make_change(repo, klass="Z3", author=AUTHOR)
     write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
-    substitute(repo, ATTEMPT)
-    code, out = accept_on_verdict(repo, capsys)
-    assert code == 1 and "needs a security review" in out
     security = "## Bezpiecze\u0144stwo\n\n- sekrety: token only in an environment variable\n"
     substitute(repo, ATTEMPT, f"- bezpieczenstwo: {ACCEPTED}", sections=security)
-    assert accept_on_verdict(repo, capsys)[0] == 0
+    code, out = accept_on_verdict(repo, capsys)
+    assert code == 1 and "never accepts it" in out and "ADR 0017" in out
     make_change(repo, author=AUTHOR)
     substitute(repo, ATTEMPT)
     assert accept_on_verdict(repo, capsys)[0] == 0

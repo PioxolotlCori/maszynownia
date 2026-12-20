@@ -2,17 +2,22 @@
 
 from __future__ import annotations
 
+import unicodedata
 from pathlib import Path
 
 import pytest
 from conftest import commit, write_file
 from process import CHANGE, accept_on_verdict, make_change, messages, run, verdict
 
+from maszynownia.trace.acceptance import checksum
 from maszynownia.trace.verdict import ACCEPTED
 
 SECURITY = f"- bezpieczenstwo: {ACCEPTED}"
 AUTHOR = "anthropic/claude-opus-5-5"
-CHECKED = "## Bezpiecze\u0144stwo\n\n- uprawnienia: the role check in the API cannot be bypassed\n"
+HEADING = "## Bezpiecze\u0144stwo"
+CHECKED = f"{HEADING}\n\n- uprawnienia: the role check in the API cannot be bypassed\n"
+RESERVATIONS = "- bezpieczenstwo: ZASTRZE\u017bENIA"
+NO_ITEM = "at least one list item with text"
 
 
 @pytest.fixture
@@ -25,6 +30,21 @@ def z3_verdict(root: Path, *extra: str, sections: str = "", reviewer: str = "goo
     """A verdict by `reviewer` on the AUTHOR's spec, with `extra` header lines and `sections` after the sums."""
     header = (f"- dostawca: {reviewer}", f"- model: {model}", "- data: 2026-12-20", f"- autorka: {AUTHOR}")
     verdict(root, *header, f"- decyzja: {ACCEPTED}", *extra, sections=sections)
+
+
+def plan_verdict(root: Path, *extra: str, sections: str = CHECKED) -> None:
+    """werdykt-plan.md by another provider for the current tasks.md, with `extra` header lines."""
+    header = ("- dostawca: google", "- model: gemini-4", "- data: 2026-12-20", f"- autorka: {AUTHOR}")
+    row = f"| tasks.md | {checksum('tasks.md', (root / CHANGE / 'tasks.md').read_text(encoding='utf-8'))} |\n"
+    table = f"## Sumy\n\n| Plik | sha256 |\n| --- | --- |\n{row}"
+    text = "# W\n\n" + "\n".join((*header, f"- decyzja: {ACCEPTED}", *extra)) + "\n\n" + table + "\n" + sections
+    write_file(root, CHANGE + "werdykt-plan.md", text)
+
+
+def accept_plan(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, str]:
+    return run(
+        root, capsys, "akceptuj", "logout", "--etap", "plan", "--kto", "google/gemini-4", "--dowod", "werdykt-plan.md"
+    )
 
 
 def u5(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> list[str]:
@@ -43,14 +63,32 @@ def test_z3_verdict_with_security_review_is_accepted_and_u5_green(z3: Path, caps
     ("extra", "sections", "expected"),
     [
         ((), CHECKED, "bezpieczenstwo"),  # no security decision in the header
-        ((SECURITY,), "", "## Bezpiecze\u0144stwo"),  # no section with what was checked
-        ((SECURITY,), "## Bezpiecze\u0144stwo\n\nbrak\n", "## Bezpiecze\u0144stwo"),  # prose, no checked trigger
-        ((SECURITY,), "## Bezpiecze\u0144stwo\n\n```text\n- sekrety: ok\n```\n", "## Bezpiecze\u0144stwo"),  # fenced
-        ((SECURITY,), "## Uwagi\n\n- sekrety: ok\n", "## Bezpiecze\u0144stwo"),  # another section
-        (("- bezpieczenstwo: ZASTRZE\u017bENIA",), CHECKED, "security review is"),  # reservations
-        (("- bezpieczenstwo: tak",), CHECKED, "security review is"),  # not the decision word
+        ((SECURITY,), "", NO_ITEM),  # no section with what was checked
+        ((SECURITY,), f"{HEADING}\n\nbrak\n", NO_ITEM),  # prose, no list item
+        ((SECURITY,), f"{HEADING}\n\n```text\n- sekrety: ok\n```\n", NO_ITEM),  # fenced
+        ((SECURITY,), "## Uwagi\n\n- sekrety: ok\n", NO_ITEM),  # another section
+        ((RESERVATIONS,), CHECKED, "decision"),  # reservations
+        (("- bezpieczenstwo: tak",), CHECKED, "decision"),  # not the decision word
+        (("- bezpieczenstwo: przyjmuj\u0119",), CHECKED, "decision"),  # lower case
+        (("- bezpieczenstwo: PRZYJMUJE",), CHECKED, "decision"),  # without the diacritic
+        ((f"- bezpieczenstwo: {unicodedata.normalize('NFD', ACCEPTED)}",), CHECKED, "decision"),  # decomposed
+        (("- bezpieczenstwo:",), CHECKED, "decision"),  # empty value
+        ((SECURITY, RESERVATIONS), CHECKED, "duplicate field"),  # a second field overrides the first
     ],
-    ids=["no-field", "no-section", "prose", "fenced", "other-section", "reservations", "not-the-decision-word"],
+    ids=[
+        "no-field",
+        "no-section",
+        "prose",
+        "fenced",
+        "other-section",
+        "reservations",
+        "not-the-decision-word",
+        "lower-case",
+        "no-diacritic",
+        "nfd",
+        "empty",
+        "duplicate-field",
+    ],
 )
 def test_z3_verdict_without_security_review_is_refused(
     z3: Path, capsys: pytest.CaptureFixture[str], extra: tuple[str, ...], sections: str, expected: str
@@ -61,6 +99,82 @@ def test_z3_verdict_without_security_review_is_refused(
     assert code == 1
     assert expected in out
     assert not (z3 / CHANGE / "akceptacja.yaml").exists()
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        "<!--\n- sekrety: ok\n-->",
+        "- <!-- sekrety: ok -->",
+        "- <!-- sekrety: ok",
+        "- - -",
+        "* * *",
+        "- -",
+        "- [ ]",
+        "- [x]",
+        "- .",
+        "- \u200b",
+        "~~~\n- sekrety: ok\n~~~",
+        "    - sekrety: ok",
+    ],
+    ids=[
+        "comment-block",
+        "inline-comment",
+        "open-comment",
+        "break",
+        "star-break",
+        "dash",
+        "box",
+        "ticked-box",
+        "dot",
+        "zero-width",
+        "tilde-fence",
+        "indented-code",
+    ],
+)
+def test_hidden_or_empty_security_items_do_not_count(z3: Path, capsys: pytest.CaptureFixture[str], item: str) -> None:
+    """Defect: a list item in a comment or code, a thematic break or an item without text passes as a review."""
+    z3_verdict(z3, SECURITY, sections=f"{HEADING}\n\n{item}\n")
+    code, out = accept_on_verdict(z3, capsys)
+    assert code == 1
+    assert NO_ITEM in out
+
+
+@pytest.mark.parametrize("item", ["- [x] sekrety: token only in an environment variable", "1. uprawnienia: ok"])
+def test_ticked_or_numbered_items_with_text_count(z3: Path, capsys: pytest.CaptureFixture[str], item: str) -> None:
+    """Defect: the item check is so strict that a ticked or numbered item with text is refused."""
+    z3_verdict(z3, SECURITY, sections=f"{HEADING}\n\n{item}\n")
+    assert accept_on_verdict(z3, capsys)[0] == 0
+
+
+def test_field_and_section_order_does_not_matter(z3: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a valid Z3 verdict with the security field first and its section before the sums is refused."""
+    rows = "".join(
+        f"| {name} | {checksum(name, (z3 / CHANGE / name).read_text(encoding='utf-8'))} |\n"
+        for name in ("proposal.md", "specs/auth/spec.md")
+    )
+    header = (SECURITY, f"- autorka: {AUTHOR}", f"- decyzja: {ACCEPTED}", "- model: gemini-4", "- dostawca: google")
+    text = "# W\n\n" + "\n".join((*header, "- data: 2026-12-20")) + f"\n\n{CHECKED}\n## Sumy\n\n"
+    write_file(z3, CHANGE + "werdykt-spec.md", text + f"| Plik | sha256 |\n| --- | --- |\n{rows}")
+    assert accept_on_verdict(z3, capsys)[0] == 0
+
+
+def test_z3_plan_needs_the_security_review_too(z3: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the plan of a Z3 change is accepted on a verdict without a security review, or loses it unnoticed."""
+    z3_verdict(z3, SECURITY, sections=CHECKED)
+    assert accept_on_verdict(z3, capsys)[0] == 0
+    plan_verdict(z3, sections="")
+    code, out = accept_plan(z3, capsys)
+    assert code == 1 and NO_ITEM in out
+    plan_verdict(z3)
+    code, out = accept_plan(z3, capsys)
+    assert code == 1 and "needs a security review" in out
+    plan_verdict(z3, SECURITY)
+    assert accept_plan(z3, capsys)[0] == 0
+    base = commit(z3)
+    assert u5(z3, capsys, base) == []
+    plan_verdict(z3, RESERVATIONS)
+    assert any("werdykt-plan.md: security review is" in line for line in u5(z3, capsys, base))
 
 
 def test_z3_security_review_does_not_lift_n4(z3: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -96,10 +210,23 @@ def test_u5_rechecks_the_security_review(z3: Path, capsys: pytest.CaptureFixture
     assert any("needs a security review" in line for line in found)
 
 
+@pytest.mark.parametrize("field", [RESERVATIONS, None], ids=["reservations", "removed"])
+def test_u5_rechecks_the_security_field(z3: Path, capsys: pytest.CaptureFixture[str], field: str | None) -> None:
+    """Defect: the security decision is changed to reservations or removed after a Z3 acceptance, and CI stays green."""
+    z3_verdict(z3, SECURITY, sections=CHECKED)
+    assert accept_on_verdict(z3, capsys)[0] == 0
+    base = commit(z3)
+    path = z3 / CHANGE / "werdykt-spec.md"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace(SECURITY + "\n", "" if field is None else field + "\n"), encoding="utf-8")
+    expected = "needs a security review" if field is None else "decision"
+    assert any(expected in line for line in u5(z3, capsys, base))
+
+
 def test_security_reservations_refuse_a_z2_verdict_too(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: an optional security review with reservations is ignored below Z3 and the change is accepted."""
     make_change(repo)
-    z3_verdict(repo, "- bezpieczenstwo: ZASTRZE\u017bENIA")
+    z3_verdict(repo, RESERVATIONS)
     code, out = accept_on_verdict(repo, capsys)
     assert code == 1
     assert "security review is" in out

@@ -4,13 +4,13 @@ The class is the `**Klasa**: Z1|Z2|Z3` line of `proposal.md`; the author is the 
 `stan.md`. Both are needed only when the evidence is a verdict: an owner's answer accepts a change of any class (still
 required for customer production, which `masz` cannot tell from the files), and changes accepted by the owner before
 ADR 0014 stay valid without the new lines. A verdict on a Z3 change must also carry a security review (ADR 0017,
-`security_problems` in trace/verdict.py). A provider is one of PROVIDERS (aliases
-resolved); gateways and tools are refused, and on both sides the model's family must belong to the declared provider,
-so neither an alias, a gateway nor a tool name hides that the reviewer and the author share a provider.
+`security_problems` in trace/verdict.py). A provider is one of PROVIDERS (aliases resolved); gateways and tools are
+refused, and on both sides the model's family must belong to the declared provider, so neither an alias, a gateway
+nor a tool name hides that the reviewer and the author share a provider.
 
 A substitute review (ADR 0015: `niezaleznosc: zastepcza` after a failed attempt at another provider) may share the
 author's provider, but needs another model than the author's and the change listed in BACKLOG until another provider
-reviews it later.
+reviews it later. It never accepts a Z3 change: that one waits for another provider (ADR 0017).
 """
 
 from __future__ import annotations
@@ -22,9 +22,9 @@ from maszynownia.trace.acceptance import AcceptanceError, change_dir
 from maszynownia.trace.verdict import (
     INDEPENDENCE,
     SUBSTITUTE,
+    parse_verdict,
     security_problems,
     unfenced,
-    verdict_fields,
     verdict_file,
     verdict_problems,
 )
@@ -257,6 +257,16 @@ def _backlog_problems(repo: Repo, change: str, fields: dict[str, str]) -> list[s
     return [f"a {SUBSTITUTE} review needs the line `- {change}` in {BACKLOG} until another provider reviews it"]
 
 
+def _z3_independence(fields: dict[str, str]) -> list[str]:
+    """A substitute review never accepts Z3: the change waits for another provider (ADR 0017)."""
+    if fields.get(INDEPENDENCE) != SUBSTITUTE:
+        return []
+    return [
+        f"class Z3 needs another provider's security review; a {SUBSTITUTE} review never accepts it, the change "
+        "waits for another provider (ADR 0017)"
+    ]
+
+
 def verdict_provenance(repo: Repo, change: str, stage: str) -> list[str]:
     """Why this stage's verdict cannot accept the change: class, author, provider, Z3 without a security review."""
     problems = []
@@ -270,10 +280,10 @@ def verdict_provenance(repo: Repo, change: str, stage: str) -> list[str]:
     if path not in repo.files:
         return [*problems, f"{verdict_file(stage)} is gone"]
     try:
-        fields = verdict_fields(repo, path)
+        parsed = parse_verdict(repo, path)
         if klass == SECURITY_REVIEWED:
-            problems += security_problems(repo, path)
-        return problems + _reviewer_problems(fields, writer) + _backlog_problems(repo, change, fields)
+            problems += security_problems(parsed) + _z3_independence(parsed[0])
+        return problems + _reviewer_problems(parsed[0], writer) + _backlog_problems(repo, change, parsed[0])
     except AcceptanceError as exc:
         return [*problems, str(exc)]
 

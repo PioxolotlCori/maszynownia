@@ -50,8 +50,10 @@ _RECORDED_OUTSIDE = (
 def _h1(command: str) -> str | None:
     if _SELF_ACCEPT.search(command):
         return (
-            f"H1: an agent never accepts; {_RECORDED_OUTSIDE}. End your stage with a request for review and "
-            "acceptance (a [D3] question only for customer production or a step only the owner can take)."
+            f"H1: an agent never accepts; {_RECORDED_OUTSIDE}. End your stage with a request for an other-provider "
+            "review and acceptance. Ask the owner a [D3] question about the acceptance only for customer production; "
+            "a step that needs the owner's password, account or admin rights is a separate request for that step "
+            "alone, not for the acceptance."
         )
     if _STAGE_ENV_CLEAR.search(command):
         return f"H1: {STAGE_SESSION_ENV} marks this stage session; clearing it is refused."

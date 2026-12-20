@@ -5,7 +5,7 @@ reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>
 verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
 reviewer's provider differs from the author's (N4) is checked by trace/provenance.py, in `masz akceptuj` and U5.
 At class Z3 the verdict also carries a security review (ADR 0017): the field SECURITY with the decision ACCEPTED and
-a SECURITY_SECTION section listing what was checked (`security_problems`).
+a SECURITY_SECTION section with at least one list item with text (`security_problems`).
 """
 
 from __future__ import annotations
@@ -36,7 +36,11 @@ _COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 _OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _ATTEMPT = re.compile(r"^\d{4}-\d{2}-\d{2} +[^\s:]+: +\S")  # <YYYY-MM-DD> <tool>: <error>
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)]) +\S")  # a list item with text: one checked trigger
+# A list item of the security section and what makes it empty: a thematic break (`- - -`), a task box, a comment.
+_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+(.*)$")
+_BREAK = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
+_TASK_BOX = re.compile(r"^\[[ xX]\](?:[ \t]+|$)")
+_INLINE_COMMENT = re.compile(r"<!--.*?(?:-->|$)")  # closed on the line, or open to its end
 
 
 def verdict_file(stage: str) -> str:
@@ -157,32 +161,43 @@ def _read(repo: Repo, path: str) -> str:
         raise AcceptanceError(f"{path} cannot be read as UTF-8: {exc}") from exc
 
 
-def verdict_fields(repo: Repo, path: str) -> dict[str, str]:
-    """Header fields of a verdict file (AcceptanceError when it cannot be read or repeats a field)."""
-    try:
-        header, _ = _sections(_read(repo, path))
-        return _fields(header)
-    except AcceptanceError as exc:
-        raise AcceptanceError(f"{path}: {exc}") from exc
+Parsed = tuple[dict[str, str], dict[str, list[str]]]  # header fields and the lines of each `## ` section
 
 
-def security_problems(repo: Repo, path: str) -> list[str]:
-    """What a verdict on a Z3 change lacks for its security review (ADR 0017); empty when it has one.
-
-    The header needs `- bezpieczenstwo:` with the decision ACCEPTED (another value is refused by verdict_problems)
-    and the SECURITY_SECTION section at least one list item: what was checked for a Z3 trigger. AcceptanceError when
-    the file cannot be read or repeats a field or a section.
-    """
+def parse_verdict(repo: Repo, path: str) -> Parsed:
+    """Header fields and sections of a verdict file, read once (AcceptanceError when unreadable or repeated)."""
     try:
         header, sections = _sections(_read(repo, path))
-        fields = _fields(header)
+        return _fields(header), sections
     except AcceptanceError as exc:
         raise AcceptanceError(f"{path}: {exc}") from exc
+
+
+def _has_text(line: str) -> bool:
+    """A list item whose text, without the marker, a task box and inline comments, has a letter or a digit."""
+    item = _ITEM.match(line)
+    if item is None or _BREAK.match(line):
+        return False
+    text = _INLINE_COMMENT.sub("", _TASK_BOX.sub("", item[1].strip()))
+    return any(char.isalnum() for char in text)
+
+
+def security_problems(parsed: Parsed) -> list[str]:
+    """What a verdict on a Z3 change lacks for its security review (ADR 0017); empty when it has one.
+
+    The header needs `- bezpieczenstwo:` with exactly the decision ACCEPTED, and the SECURITY_SECTION section at
+    least one list item with text outside fenced code and HTML comments. Whether the items cover every Z3 trigger is
+    judged by the review, not here.
+    """
+    fields, sections = parsed
     problems = []
     if SECURITY not in fields:
         problems.append(f"class Z3 needs a security review: `- {SECURITY}: {ACCEPTED}` before the first section")
-    if not any(_ITEM.match(line) for line in sections.get(SECURITY_SECTION, [])):
-        problems.append(f"class Z3 needs a `## {SECURITY_SECTION}` section listing what was checked per trigger")
+    elif fields[SECURITY] != ACCEPTED:
+        problems.append(f"class Z3 needs the security review's decision {ACCEPTED}, not {fields[SECURITY]!r}")
+    lines = unfenced("\n".join(sections.get(SECURITY_SECTION, [])), comments=True)
+    if not any(_has_text(line) for line in lines):
+        problems.append(f"class Z3 needs a `## {SECURITY_SECTION}` section with at least one list item with text")
     return [f"{problem} (ADR 0017)" for problem in problems]
 
 
