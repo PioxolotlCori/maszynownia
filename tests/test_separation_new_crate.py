@@ -228,3 +228,58 @@ def test_manifest_or_directory_symlink_on_disk_is_a_gate(
     assert _manifest_change(opened, (fork,), MANIFEST, tables, moved=False) == (True, True)
     monkeypatch.setattr(Path, "is_symlink", real)
     assert _manifest_change(opened, (fork,), MANIFEST, tables, moved=False) == (False, True)
+
+
+def test_manifest_replaced_by_a_directory_counts_as_moved(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a manifest deleted and replaced by a directory of the same name hides a moved crate from the check."""
+    git(repo, "rm", "-q", "crates/a/Cargo.toml")
+    write_file(repo, "crates/a/Cargo.toml/keep", "x\n")
+    _new_crate(repo)
+    assert MANIFEST in u9(repo, capsys, fork)
+
+
+def test_ancestor_manifest_that_is_a_symlink_disables_the_exception(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: an ancestor manifest linked to another workspace is skipped and its looser lints are inherited."""
+    write_file(repo, "other/Cargo.toml", '[workspace]\nmembers = []\n\n[workspace.lints.rust]\nunsafe_code = "allow"\n')
+    commit(repo)
+    _link(repo, "nested/Cargo.toml", "../other/Cargo.toml")
+    linked = git(repo, "rev-parse", "HEAD").strip()
+    _new_crate(repo, "nested/b/Cargo.toml")
+    assert "nested/b/Cargo.toml" in u9(repo, capsys, linked)
+
+
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        ("Cargo.toml", "[workspace\n"),
+        ("Cargo.toml", '[workspace]\nmembers = ["crates/*"]\nlints = "strict"\n'),
+        ("Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n'),
+        ("crates/Cargo.toml", "[package\n"),
+    ],
+    ids=["root-broken", "root-lints-not-a-table", "root-without-lints", "ancestor-broken"],
+)
+def test_unreadable_root_or_ancestor_disables_the_exception(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str], path: str, text: str
+) -> None:
+    """Defect: a root or ancestor manifest that cannot be read is treated as harmless and the new crate passes."""
+    write_file(repo, path, text)
+    changed = commit(repo)
+    _new_crate(repo)
+    assert u9(repo, capsys, changed) == [MANIFEST]
+
+
+def test_root_or_ancestor_that_is_not_utf8_disables_the_exception(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a root or ancestor manifest with a broken UTF-8 byte is skipped and the new crate passes."""
+    for path in ("Cargo.toml", "crates/Cargo.toml"):
+        git(repo, "checkout", "-q", "-B", f"case-{path.count('/')}", fork)
+        (repo / path).write_bytes(b'[package]\nname = "x\xff"\n')
+        changed = commit(repo)
+        _new_crate(repo)
+        assert u9(repo, capsys, changed) == [MANIFEST], path
+        git(repo, "clean", "-qfd")

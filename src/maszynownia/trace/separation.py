@@ -23,7 +23,7 @@ import os
 import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from maszynownia.common import (
     CONFIG_PATH,
@@ -252,20 +252,32 @@ def _inherits_only(path: str, doc: object) -> bool:
 
 
 def _toml_file(repo: Repo, path: str) -> object:
+    """None when nothing is at `path`; the parsed table of a regular UTF-8 TOML file; `_UNREADABLE` for anything
+    else (a symlink, a directory, bytes that are not UTF-8, broken TOML), so callers fail closed."""
     full = repo.root / path
+    if full.is_symlink():
+        return _UNREADABLE
+    if not full.exists():
+        return None
+    if not full.is_file():
+        return _UNREADABLE
     try:
-        return _parse(full.read_text(encoding="utf-8")) if full.is_file() and not full.is_symlink() else None
+        return _parse(full.read_text(encoding="utf-8"))
     except UnicodeError:
         return _UNREADABLE
 
 
 def _inherits_root_policy(repo: Repo, path: str) -> bool:
-    """The root manifest has `[workspace.lints]` and no manifest between it and `path` opens another workspace."""
-    if _table(_toml_file(repo, _CARGO), ("workspace", "lints")) is None:
+    """The root manifest is readable and has a `[workspace.lints]` table, and every manifest between it and `path`
+    is absent or readable without a `workspace` key (no nested workspace, nothing unreadable or linked)."""
+    root = _toml_file(repo, _CARGO)
+    if not isinstance(root, dict) or not isinstance(_table(root, ("workspace", "lints")), dict):
         return False
-    parents = PurePosixPath(path).parent.parents  # directories strictly above the crate, up to the root
-    for parent in parents:
-        if str(parent) != "." and _table(_toml_file(repo, f"{parent}/{_CARGO}"), ("workspace",)) is not None:
+    for parent in PurePosixPath(path).parent.parents:  # directories strictly above the crate, up to the root
+        if str(parent) == ".":
+            continue
+        doc = _toml_file(repo, f"{parent}/{_CARGO}")
+        if doc is not None and (not isinstance(doc, dict) or "workspace" in doc):
             return False
     return True
 
@@ -298,6 +310,11 @@ def _manifest_change(
     return lints, rest
 
 
+def _gone(full: Path) -> bool:
+    """A changed manifest that is no longer a regular file: deleted, or replaced by a directory or a symlink."""
+    return full.is_symlink() or not full.is_file()
+
+
 def classify(
     repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs
 ) -> tuple[list[str], list[str], set[str]]:
@@ -306,7 +323,7 @@ def classify(
     gate, code, whole = [], [], set()
     changed = sorted(changed)
     # a manifest deleted in the same diff: the new one may be a moved crate whose lints changed on the way
-    moved = any(PurePosixPath(path).name == _CARGO and not (repo.root / path).exists() for path in changed)
+    moved = any(PurePosixPath(path).name == _CARGO and _gone(repo.root / path) for path in changed)
     for path in changed:
         tables = LINT_TABLES.get(PurePosixPath(path).name)
         if rules.gate(path):
