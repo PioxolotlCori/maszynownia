@@ -16,7 +16,6 @@ ją werdykt innego dostawcy z recenzją bezpieczeństwa. Werdykt zastępczy dale
 dostawcy zmiana Z3 czeka (nie idzie do właściciela). Zdania niżej „Z3 zostaje u właściciela” i „Z3 u właściciela”
 już nie obowiązują.
 
-
 Decyzja właściciela repo w rozmowie 2026-12-19: recenzentka innego dostawcy jest wsparciem, nie wymogiem
 („a co jak Gemini nie będzie? Jako support spoko, ale nie wymagane”); z przedstawionych opcji wybrana A.
 
