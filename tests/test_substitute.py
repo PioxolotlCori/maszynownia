@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from conftest import commit, write_file
-from process import accept_on_verdict, make_change, messages, verdict
+from process import CHANGE, accept_on_verdict, make_change, messages, verdict
 
 from maszynownia.trace.verdict import ACCEPTED
 
@@ -73,6 +73,20 @@ def test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog(
     write_file(repo, ".masz/zalegle-recenzje.md", "# Backlog\n")
     found = messages(repo, capsys, "--base", base).get("U5", [])
     assert any("zalegle-recenzje" in line for line in found)
+
+
+def test_u5_refuses_a_substitute_acceptance_once_the_change_is_z3(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a Z2 change accepted on a substitute review is raised to Z3 later and the acceptance still counts."""
+    make_change(repo, author=AUTHOR)
+    write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
+    substitute(repo, ATTEMPT)
+    assert accept_on_verdict(repo, capsys)[0] == 0
+    base = commit(repo)
+    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z3\n")
+    found = messages(repo, capsys, "--base", base).get("U5", [])
+    assert any("never accepts it" in line for line in found)
 
 
 def test_unknown_independence_value_is_refused(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:

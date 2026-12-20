@@ -100,6 +100,9 @@ lokalnych, zmiana reguł procesu z retrospektywy). Wyzwalacz Z3 sam w sobie nie 
     listy, pola `[ ]`/`[x]` i komentarzy), poza blokiem kodu i komentarzem HTML; linia pozioma (`- - -`) nie jest
     punktem. Przykład: `- uprawnienia: rola sprawdzana w API, nie da się obejść`. Czy punkty obejmują każdy
     wyzwalacz Z3, sprawdza recenzja, nie `masz`.
+- Komentarze HTML (także otwarte w środku linii i wieloliniowe) są usuwane z całego pliku werdyktu przed podziałem na
+  nagłówek i sekcje: zakomentowane pole, sekcja ani punkt się nie liczą. Pole pisane jak znane, ale nie dokładnie
+  (wielkość liter, ogonki, np. `bezpieczeństwo`), to błąd, nie pole pominięte.
 - Inna wartość pola `bezpieczenstwo` niż `PRZYJMUJĘ` (np. `ZASTRZEŻENIA`) odrzuca werdykt każdej klasy. Przy Z1 i Z2
   pole i sekcja są opcjonalne.
 - N4 przy Z3: dostawca werdyktu inny niż autorki; werdykt z `- niezaleznosc: zastepcza` (ADR 0015) nie przyjmuje Z3

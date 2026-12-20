@@ -74,6 +74,12 @@ def test_z3_verdict_with_security_review_is_accepted_and_u5_green(z3: Path, caps
         ((f"- bezpieczenstwo: {unicodedata.normalize('NFD', ACCEPTED)}",), CHECKED, "decision"),  # decomposed
         (("- bezpieczenstwo:",), CHECKED, "decision"),  # empty value
         ((SECURITY, RESERVATIONS), CHECKED, "duplicate field"),  # a second field overrides the first
+        ((SECURITY,), f"<!--\n{CHECKED}-->\n", NO_ITEM),  # the whole section in a comment
+        ((SECURITY,), "## bezpiecze\u0144stwo\n\n- sekrety: ok\n", NO_ITEM),  # heading in lower case
+        ((SECURITY,), "### Bezpiecze\u0144stwo\n\n- sekrety: ok\n", NO_ITEM),  # a third-level heading
+        ((f"<!-- {SECURITY} -->",), CHECKED, "needs a security review"),  # the field in a comment
+        (("<!--", SECURITY, "-->"), CHECKED, "needs a security review"),  # the field in a comment block
+        ((), f"{SECURITY}\n\n{CHECKED}", "needs a security review"),  # the field after `## Sumy`
     ],
     ids=[
         "no-field",
@@ -88,6 +94,12 @@ def test_z3_verdict_with_security_review_is_accepted_and_u5_green(z3: Path, caps
         "nfd",
         "empty",
         "duplicate-field",
+        "commented-section",
+        "lower-case-heading",
+        "h3-heading",
+        "commented-field",
+        "field-in-comment-block",
+        "field-after-sums",
     ],
 )
 def test_z3_verdict_without_security_review_is_refused(
@@ -116,6 +128,12 @@ def test_z3_verdict_without_security_review_is_refused(
         "- \u200b",
         "~~~\n- sekrety: ok\n~~~",
         "    - sekrety: ok",
+        "- <!--\n- sekrety: ok\n-->",
+        "brak <!--\n- sekrety: ok\n-->",
+        "- 1.",
+        "- - [x]",
+        "- [x]<!-- -->",
+        "- <!-- --> [x]",
     ],
     ids=[
         "comment-block",
@@ -130,6 +148,12 @@ def test_z3_verdict_without_security_review_is_refused(
         "zero-width",
         "tilde-fence",
         "indented-code",
+        "comment-after-marker",
+        "comment-after-prose",
+        "nested-number",
+        "nested-box",
+        "box-then-comment",
+        "comment-then-box",
     ],
 )
 def test_hidden_or_empty_security_items_do_not_count(z3: Path, capsys: pytest.CaptureFixture[str], item: str) -> None:
@@ -230,6 +254,15 @@ def test_security_reservations_refuse_a_z2_verdict_too(repo: Path, capsys: pytes
     code, out = accept_on_verdict(repo, capsys)
     assert code == 1
     assert "security review is" in out
+
+
+def test_misspelt_security_field_refuses_a_z2_verdict(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: reservations under a misspelt field name (`bezpieczeństwo`) are ignored and the change is accepted."""
+    make_change(repo)
+    z3_verdict(repo, "- bezpiecze\u0144stwo: ZASTRZE\u017bENIA")
+    code, out = accept_on_verdict(repo, capsys)
+    assert code == 1
+    assert "spelt exactly 'bezpieczenstwo'" in out
 
 
 def test_owner_answer_still_accepts_z3(z3: Path, capsys: pytest.CaptureFixture[str]) -> None:

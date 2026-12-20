@@ -11,6 +11,7 @@ a SECURITY_SECTION section with at least one list item with text (`security_prob
 from __future__ import annotations
 
 import re
+import unicodedata
 
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import AcceptanceError, change_dir, current_sums
@@ -40,6 +41,7 @@ _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d{1,9}[.)])[ \t]+(.*)$")
 _BREAK = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 _TASK_BOX = re.compile(r"^\[[ xX]\](?:[ \t]+|$)")
+_MARKER = re.compile(r"^(?:[-*+]|\d{1,9}[.)])(?:[ \t]+|$)")  # a nested list marker at the start of an item's text
 _INLINE_COMMENT = re.compile(r"<!--.*?(?:-->|$)")  # closed on the line, or open to its end
 
 
@@ -86,15 +88,53 @@ def unfenced(text: str, *, comments: bool = False) -> list[str]:
     return kept
 
 
-def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
-    """Lines before the first `## ` heading (the header) and the lines of each `## ` section; fenced code is skipped.
+def _strip_comment(line: str, comment: bool) -> tuple[str, bool]:
+    """The part of a line outside HTML comments, and whether a comment is still open after it."""
+    kept = ""
+    while line:
+        if comment:
+            end = line.find("-->")
+            if end < 0:
+                return kept, True
+            line, comment = line[end + 3 :], False
+        else:
+            start = line.find("<!--")
+            if start < 0:
+                return kept + line, False
+            kept, line, comment = kept + line[:start], line[start + 4 :], True
+    return kept, comment
 
-    A section heading that appears twice raises AcceptanceError: a second `## Sumy` must not add or replace rows.
+
+def _uncommented(text: str) -> str:
+    """The text without HTML comments anywhere outside fenced code, also when `<!--` opens mid-line or spans lines.
+
+    A comment must not hide or add a field, a section or a list item; a line left empty by a comment stays empty.
+    """
+    kept: list[str] = []
+    fence: str | None = None
+    comment = False
+    for line in text.splitlines():
+        if fence is not None:
+            kept.append(line)
+            fence = None if _closes(line, fence) else fence
+            continue
+        visible, comment = _strip_comment(line, comment)
+        if (opening := _OPEN.match(visible)) and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence = opening[1]
+        kept.append(visible)
+    return "\n".join(kept)
+
+
+def _sections(text: str) -> tuple[list[str], dict[str, list[str]]]:
+    """Lines before the first `## ` heading (the header) and the lines of each `## ` section.
+
+    HTML comments are removed first, then fenced code is skipped. A section heading that appears twice raises
+    AcceptanceError: a second `## Sumy` must not add or replace rows.
     """
     header: list[str] = []
     sections: dict[str, list[str]] = {}
     current = header
-    for line in unfenced(text):
+    for line in unfenced(_uncommented(text)):
         if heading := _SECTION.match(line):
             if heading[1] in sections:
                 raise AcceptanceError(f"duplicate section {heading[1]!r}")
@@ -113,9 +153,26 @@ def _unique(pairs: list[tuple[str, str]], what: str) -> dict[str, str]:
     return found
 
 
+def _fold(name: str) -> str:
+    """A field name without case and diacritics (`Bezpieczeństwo` -> `bezpieczenstwo`)."""
+    decomposed = unicodedata.normalize("NFKD", name.replace("\u0142", "l").replace("\u0141", "L"))
+    return "".join(char for char in decomposed if not unicodedata.combining(char)).lower()
+
+
 def _fields(header: list[str]) -> dict[str, str]:
-    """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision."""
-    pairs = [(m[1], m[2]) for line in header if (m := _FIELD.match(line)) and m[1] in FIELDS + OPTIONAL]
+    """Fields from the header only: a `- decyzja:` line in the notes never overrides the decision.
+
+    A field spelt like a known one but not exactly (case, diacritics) raises AcceptanceError instead of being ignored.
+    """
+    known = FIELDS + OPTIONAL
+    pairs = []
+    for line in header:
+        if (match := _FIELD.match(line)) is None:
+            continue
+        if match[1] in known:
+            pairs.append((match[1], match[2]))
+        elif _fold(match[1]) in known:
+            raise AcceptanceError(f"field {match[1]!r} must be spelt exactly {_fold(match[1])!r}")
     return _unique(pairs, "field")
 
 
@@ -174,11 +231,14 @@ def parse_verdict(repo: Repo, path: str) -> Parsed:
 
 
 def _has_text(line: str) -> bool:
-    """A list item whose text, without the marker, a task box and inline comments, has a letter or a digit."""
+    """A list item whose text, without inline comments, nested markers and task boxes, has a letter or a digit."""
     item = _ITEM.match(line)
     if item is None or _BREAK.match(line):
         return False
-    text = _INLINE_COMMENT.sub("", _TASK_BOX.sub("", item[1].strip()))
+    text, previous = _INLINE_COMMENT.sub("", item[1]).strip(), None
+    while text != previous:  # nested markers and task boxes: `- - [x]`, `- 1.`
+        previous = text
+        text = _TASK_BOX.sub("", _MARKER.sub("", text).strip()).strip()
     return any(char.isalnum() for char in text)
 
 
@@ -195,8 +255,7 @@ def security_problems(parsed: Parsed) -> list[str]:
         problems.append(f"class Z3 needs a security review: `- {SECURITY}: {ACCEPTED}` before the first section")
     elif fields[SECURITY] != ACCEPTED:
         problems.append(f"class Z3 needs the security review's decision {ACCEPTED}, not {fields[SECURITY]!r}")
-    lines = unfenced("\n".join(sections.get(SECURITY_SECTION, [])), comments=True)
-    if not any(_has_text(line) for line in lines):
+    if not any(_has_text(line) for line in sections.get(SECURITY_SECTION, [])):
         problems.append(f"class Z3 needs a `## {SECURITY_SECTION}` section with at least one list item with text")
     return [f"{problem} (ADR 0017)" for problem in problems]
 
