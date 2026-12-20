@@ -19,6 +19,12 @@ sesji; zmiana musi mieć linię `- <id>` w `.masz/zalegle-recenzje.md`) dopisz w
 - niezaleznosc: zastepcza
 - proba: RRRR-MM-DD narzędzie: błąd próby innego dostawcy
 
+Przy zmianie Z3 (ADR 0017 maszynowni) werdykt zawiera też recenzję bezpieczeństwa: w nagłówku pole niżej, a pod
+sumami sekcja „Bezpieczeństwo” z punktem listy na każdy wyzwalacz Z3 (co sprawdzono). Bez nich `masz akceptuj`
+odmawia; pole z inną wartością niż `PRZYJMUJĘ` odrzuca werdykt każdej klasy.
+
+- bezpieczenstwo: PRZYJMUJĘ albo ZASTRZEŻENIA
+
 ## Sumy
 
 Etap `spec`: `proposal.md` i każda delta `specs/<zdolność>/spec.md`; etap `plan`: `design.md` (jeśli jest)
@@ -27,6 +33,10 @@ i `tasks.md`.
 | Plik | sha256 |
 | --- | --- |
 | proposal.md | sha256-w-hex |
+
+## Bezpieczeństwo
+
+Tylko przy Z3: punkt listy na każdy wyzwalacz, np. `- uprawnienia: rola sprawdzana w API, nie da się obejść`.
 
 ## Uwagi
 

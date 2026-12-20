@@ -39,7 +39,10 @@ dodatkowo recenzja bezpieczeństwa. Dla każdego wyzwalacza Z2/Z3 z `proposal.md
 widać w diffie (sekrety, sieć, uprawnienia, dane osobowe, migracje, produkcja klienta, CI i wdrożenie, pliki
 bramek), sprawdź: sekret nie trafia do repo, logów ani komunikatów; nowe połączenie i ekspozycja są najwęższe,
 jakie działa; sprawdzenia uprawnień nie da się obejść; dane osobowe mają określony cel, miejsce i usuwanie;
-migracja ma drogę wstecz albo kopię.
+migracja ma drogę wstecz albo kopię. Przy Z3 (ADR 0017 maszynowni; Z3 scala agentka, nie właściciel): poluzowanie
+kontroli bez powodu, ryzyka i wyzwalacza powrotu w propozycji, opisie PR albo rejestrze odstępstw, albo szersze, niż
+opisano, to P1; migracja danych bez wyniku próby na sucho w opisie PR to P1; produkcja klienta bez zgody właściciela
+z dowodem w PR to P1.
 
 Każde znalezisko: priorytet (P1 - blokuje PR, P2 - poprawić w tej zmianie, P3 - do rozważenia), `plik:linia`, co
 jest nie tak, propozycja poprawki, oznaczenie [P] sprawdzone albo [H] hipoteza. Bez znalezisk: napisz „brak P1/P2”.

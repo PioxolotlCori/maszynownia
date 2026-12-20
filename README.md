@@ -89,11 +89,13 @@ jest zmienną powłoki agenta. Bez pluginu (`--add-dir <kopia>`) haki i agentki 
   lokalnie, nigdy w CI) działa jak `[trace] junit = "optional"`: bez `--junit` pomija U4 zamiast oblewać.
 - `masz akceptuj <zmiana> --etap spec|plan --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
   specyfikacji albo planu z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md),
-  [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)). Z1/Z2: `--kto <dostawca/model> --dowod werdykt-<etap>.md`;
-  plik werdyktu ([templates/change/werdykt.md](templates/change/werdykt.md)) pisze orkiestratorka z odpowiedzi
-  recenzentki innego dostawcy, a `masz akceptuj` wymaga decyzji `PRZYJMUJĘ` i sum zgodnych z bieżącymi plikami.
-  Z3: `--kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"` (wiadomość, cytat i data odpowiedzi
-  właściciela). Odmawia w sesji etapu (`MASZ_SESJA_ETAPU`).
+  [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
+  `--kto <dostawca/model> --dowod werdykt-<etap>.md`; plik werdyktu
+  ([templates/change/werdykt.md](templates/change/werdykt.md)) pisze orkiestratorka z odpowiedzi recenzentki innego
+  dostawcy, a `masz akceptuj` wymaga decyzji `PRZYJMUJĘ` i sum zgodnych z bieżącymi plikami; przy Z3 także recenzji
+  bezpieczeństwa (`- bezpieczenstwo: PRZYJMUJĘ` i sekcja `## Bezpieczeństwo`). Produkcja klienta: `--kto <imię>
+  --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"` (wiadomość, cytat i data odpowiedzi właściciela). Odmawia
+  w sesji etapu (`MASZ_SESJA_ETAPU`).
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
@@ -140,21 +142,27 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 Klasa zmiany ([ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)) wynika z wyzwalaczy w diffie i propozycji:
 Z1 - bez zmiany zachowania albo zaostrzenie kontroli; Z2 - zmiana zachowania, zależność, sieć, dane osobowe,
 migracja schematu, CI i wdrożenie, które niczego nie luzują; Z3 - sekrety, migracja danych, produkcja klienta,
-uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 przyjmuje recenzentka innego
-dostawcy niż autorka (werdykt `werdykt-spec.md` i `werdykt-plan.md` w katalogu zmiany), Z3 właściciel. Z2 i Z3
+uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 i Z3 przyjmuje recenzentka innego
+dostawcy niż autorka (werdykt `werdykt-spec.md` i `werdykt-plan.md` w katalogu zmiany), przy Z3 z recenzją
+bezpieczeństwa w werdykcie ([ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)); zmianę z produkcją klienta
+przyjmuje właściciel. Z2 i Z3
 bez zmiany zachowania (np. podbita zależność, zmiana CI) idą ścieżką krótką: mały PR z recenzją całego diffu przez
 innego dostawcę. Każda recenzja sprawdza klasę wobec diffu (wyzwalacz spoza propozycji = P1) i przy zmianie CI,
 wdrożenia albo bramek, czy nie luzuje reguł (luzowanie = Z3).
 
 Każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)): D1 - agent robi sam i melduje,
 także pytanie bez odpowiedzi rozstrzyga założeniem zapisanym w `proposal.md` albo `design.md`; D3 - tylko jawna
-odpowiedź człowieka, brak odpowiedzi = dalej czeka (przyjęcie specyfikacji i planu Z3, zgoda na scalenie PR Z3,
+odpowiedź człowieka, brak odpowiedzi = dalej czeka (produkcja klienta: przyjęcie specyfikacji i planu i zgoda na
+scalenie PR; krok, którego agentka nie może zrobić: wartość sekretu, konto właściciela, polecenie administratora;
 sprzeczność bez decyzji, czerwony test spoza listy znanych błędów lokalnych w README repo, zmiana reguł procesu). Zapis `masz akceptuj` z dowodem robi orkiestratorka poza sesją
 etapu, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D3] pytanie`.
 
-Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md)): Z1 i Z2 po zielonym CI i przeglądzie bez
-P1/P2, Z3 dopiero po jawnej zgodzie właściciela na pytanie D3 w kanale rozmowy. Dowód zgody (kto, kiedy, ID
-wiadomości, cytat) agentka zapisuje w PR w formacie z ADR 0011.
+Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
+Z1 i Z2 po zielonym CI i przeglądzie bez P1/P2; Z3 po zielonym CI i recenzji bezpieczeństwa innego dostawcy bez
+P1/P2, z polem `Z3: co i dlaczego` w opisie PR (przy migracji danych z wynikiem próby na sucho, przy poluzowaniu
+kontroli z powodem, ryzykiem i wyzwalaczem powrotu); właściciel jest o tym informowany, nie pytany. Zmiana
+z produkcją klienta dopiero po jawnej zgodzie właściciela na pytanie D3; dowód zgody (kto, kiedy, ID wiadomości,
+cytat) agentka zapisuje w PR w formacie z ADR 0011.
 
 ## Uczenie po zmianie
 

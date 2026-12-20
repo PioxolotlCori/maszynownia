@@ -10,7 +10,7 @@ Zakres: $ARGUMENTS
 Komendę prowadzi główna sesja; czytanie kodu robi agentka `inwentaryzatorka`, znaczniki w testach `wykonawczyni`,
 sprawdzenie `weryfikatorka-zgodnosci` i `recenzentka-jakosci`, każda w turze (ADR 0008 i ADR 0013 maszynowni).
 `masz` jak w komendzie `zmiana`. Komenda nie zmienia zachowania: żaden plik z `[trace] code` nie może się zmienić
-(U8). Do człowieka idą tylko pytania `[D3]` (ADR 0009 i 0014 maszynowni); kolejność partii, nazwę zdolności, prefiks
+(U8). Do człowieka idą tylko pytania `[D3]` (ADR 0009, 0014 i 0017 maszynowni); kolejność partii, nazwę zdolności, prefiks
 i odpowiedzi na pytania bez odpowiedzi ustalasz sama (D1) i zapisujesz w `stan.md` albo `proposal.md`.
 
 1. Przeczytaj `openspec/config.yaml`, `.masz/config.toml`, `.masz/zdolnosci.toml` (jeśli jest), istniejące
