@@ -20,6 +20,14 @@ variables:
   - &uv_image ghcr.io/astral-sh/uv:0.13.6-trixie@sha256:f09daa206efebee043d8e39ce5d71af377600e596fd22d504f7542a0886edc65
   - &osv_image ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
   - &gitleaks_image ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  # Package cache: a named volume on the agent (repo has trusted volumes, Piotrek's decision 2026-12-20). Keeps uv's
+  # downloads, git checkouts and the Python 3.15 of `uvx --python 3.15` between pipelines; uv locks the cache itself,
+  # so parallel steps share it. Copy mode: the cache and the venvs in /tmp are on different filesystems.
+  - &uv_cache cori-ci-maszynownia-uv:/cache/uv
+  - &uv_cache_env
+    UV_CACHE_DIR: /cache/uv/cache
+    UV_PYTHON_INSTALL_DIR: /cache/uv/python
+    UV_LINK_MODE: copy
   # Sourced at the top of the dependency scan: exit 0 on a push/PR that changed no lockfile.
   - &skip_unless_relevant |
     case "$CI_PIPELINE_EVENT" in
@@ -35,7 +43,9 @@ steps:
   - name: standard
     image: *uv_image   # full Debian: git + uv; older uv fetches a Python 3.15 build that breaks mypy's librt
     depends_on: []
+    volumes: [*uv_cache]
     environment:
+      <<: *uv_cache_env
       STANDARD_REF: aeb655edfc59372753c815cff92333be794facc8
       # own venv outside the shared workspace: a .venv left here breaks later steps
       UV_PROJECT_ENVIRONMENT: /tmp/standard-venv
@@ -68,7 +78,9 @@ steps:
   - name: test
     image: *uv_image
     depends_on: []
+    volumes: [*uv_cache]
     environment:
+      <<: *uv_cache_env
       UV_PYTHON: "3.13"   # the lowest supported version (requires-python)
       UV_PROJECT_ENVIRONMENT: /tmp/test-venv
       PYTHONDONTWRITEBYTECODE: "1"
@@ -82,7 +94,9 @@ steps:
   - name: masz
     image: *uv_image
     depends_on: [test]
+    volumes: [*uv_cache]
     environment:
+      <<: *uv_cache_env
       UV_PYTHON: "3.13"
       UV_PROJECT_ENVIRONMENT: /tmp/masz-venv
       PYTHONDONTWRITEBYTECODE: "1"
@@ -123,7 +137,9 @@ steps:
   - name: security-gate
     image: *uv_image
     depends_on: [security-deps, security-secrets]
+    volumes: [*uv_cache]
     environment:
+      <<: *uv_cache_env
       STANDARD_REF: aeb655edfc59372753c815cff92333be794facc8   # same sha as the `standard` step
       FULL_SCAN: osv,gitleaks
     commands:
