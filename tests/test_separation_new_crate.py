@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -31,11 +32,16 @@ def u9(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> list[str]:
     return [line.split(":", 1)[0] for line in messages(root, capsys, "--base", base).get("U9", [])]
 
 
+@pytest.mark.parametrize(
+    "lints",
+    [INHERIT, "\nlints = { workspace = true }\n", "\nlints.workspace = true\n"],
+    ids=["table", "inline-table", "dotted-key"],
+)
 def test_new_crate_inheriting_workspace_lints_comes_with_its_code(
-    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str], lints: str
 ) -> None:
     """Defect: a new crate cannot be added at all - without `[lints]` the workspace test fails, with it U9 does."""
-    write_file(repo, MANIFEST, PACKAGE + INHERIT)
+    write_file(repo, MANIFEST, PACKAGE + lints)
     write_file(repo, "crates/b/src/lib.rs", "pub fn b() {}\n")
     assert u9(repo, capsys, fork) == []
 
@@ -104,4 +110,114 @@ def test_new_manifest_behind_a_symlink_is_still_a_gate(
     write_file(repo, "shared/member.toml", PACKAGE + INHERIT)
     write_file(repo, "crates/b/src/lib.rs", "pub fn b() {}\n")
     _link(repo, MANIFEST, "../../shared/member.toml")
+    assert MANIFEST in u9(repo, capsys, fork)
+
+
+def _new_crate(repo: Path, manifest: str = MANIFEST, text: str = PACKAGE + INHERIT) -> None:
+    write_file(repo, manifest, text)
+    write_file(repo, str(Path(manifest).parent / "src/lib.rs"), "pub fn b() {}\n")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        PACKAGE.replace('version = "0.1.0"', 'version = "0.1.0"\nworkspace = "../other"') + INHERIT,
+        "workspace = { members = [] }\n" + PACKAGE + INHERIT,
+        PACKAGE + INHERIT + "\n[workspace]\n",
+        PACKAGE + "\n[lints\nworkspace = true\n",
+        PACKAGE + INHERIT + INHERIT,
+    ],
+    ids=["package-workspace", "top-level-workspace", "own-workspace", "broken-toml", "duplicate-lints"],
+)
+def test_new_crate_that_redirects_or_breaks_inheritance_is_a_gate(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    """Defect: a new manifest points its inheritance at another workspace, opens its own, or cannot be parsed."""
+    _new_crate(repo, text=text)
+    assert u9(repo, capsys, fork) == [MANIFEST]
+
+
+def test_new_crate_under_a_nested_workspace_is_a_gate(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a crate inherits the looser lints of a nested workspace, not the root policy, and passes with code."""
+    write_file(
+        repo, "nested/Cargo.toml", '[workspace]\nmembers = ["b"]\n\n[workspace.lints.rust]\nunsafe_code = "allow"\n'
+    )
+    fork_nested = commit(repo)
+    _new_crate(repo, "nested/b/Cargo.toml")
+    assert u9(repo, capsys, fork_nested) == ["nested/b/Cargo.toml"]
+
+
+def test_root_manifest_and_root_without_lint_policy_are_gates(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the root manifest itself, or a crate of a workspace without a lint policy, passes as inheriting."""
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "README.md", "x\n")
+    start = commit(repo)
+    _new_crate(repo, "Cargo.toml")
+    assert u9(repo, capsys, start) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n')
+    no_policy = commit(repo)
+    _new_crate(repo)
+    assert u9(repo, capsys, no_policy) == [MANIFEST]
+
+
+def test_moved_crate_that_gains_lints_is_a_gate(repo: Path, fork: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `git mv` of a crate adds `[lints]` on the way and the moved manifest passes as a new one."""
+    git(repo, "mv", "crates/a", "crates/c")
+    write_file(repo, "crates/c/Cargo.toml", '[package]\nname = "a"\nversion = "0.1.0"\n' + INHERIT)
+    write_file(repo, "crates/c/src/lib.rs", "pub fn c() {}\n")
+    assert u9(repo, capsys, fork) == ["crates/c/Cargo.toml"]
+
+
+def test_manifest_not_utf8_in_the_tree_or_at_the_base_is_a_gate(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a manifest with a broken UTF-8 byte (now or at the base) is decoded leniently and passes with code."""
+    _new_crate(repo)
+    (repo / MANIFEST).write_bytes(b'[package]\nname = "b\xff"\n\n[lints]\nworkspace = true\n')
+    assert u9(repo, capsys, fork) == [MANIFEST]
+    base = commit(repo)
+    git(repo, "checkout", "-q", "-b", "late", fork)
+    _new_crate(repo)
+    assert u9(repo, capsys, base) == [MANIFEST]
+
+
+def test_new_pyproject_with_lints_and_gated_cargo_stay_gates(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: the exception leaks to pyproject.toml or to a Cargo.toml that `[gates] paths` names as a gate."""
+    write_file(repo, ".masz/config.toml", CONFIG.replace('"**/Cargo.toml"]', '"**/Cargo.toml", "**/pyproject.toml"]'))
+    gated = commit(repo)
+    write_file(repo, "tool/pyproject.toml", '[project]\nname = "t"\n' + INHERIT + "\n[tool.ruff]\nline-length = 200\n")
+    write_file(repo, "tool/src/t.py", "x = 1\n")
+    assert u9(repo, capsys, gated) == ["tool/pyproject.toml"]
+    git(repo, "checkout", "-q", "--", ".")
+    git(repo, "clean", "-qfd")
+    write_file(repo, ".masz/config.toml", CONFIG + '\n[gates]\npaths = ["crates/b/Cargo.toml"]\n')
+    with_gate = commit(repo)
+    _new_crate(repo)
+    assert MANIFEST in u9(repo, capsys, with_gate)
+
+
+def test_new_crate_through_a_directory_symlink_is_a_gate(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a crate directory that is a symlink (tracked) passes as a new inheriting crate with its code."""
+    _new_crate(repo, "shared/b/Cargo.toml")
+    _link(repo, "crates/b", "../shared/b")
+    assert u9(repo, capsys, fork) != []
+
+
+def test_untracked_manifest_symlink_on_disk_is_a_gate(
+    repo: Path, fork: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: an untracked manifest that is a symlink on disk is read through the link and passes as inheriting."""
+    write_file(repo, "shared/member.toml", PACKAGE + INHERIT)
+    (repo / "crates/b").mkdir(parents=True)
+    try:
+        os.symlink(repo / "shared/member.toml", repo / MANIFEST)
+    except (OSError, NotImplementedError):
+        pytest.skip("this platform cannot create symlinks")
+    write_file(repo, "crates/b/src/lib.rs", "pub fn b() {}\n")
     assert MANIFEST in u9(repo, capsys, fork)
