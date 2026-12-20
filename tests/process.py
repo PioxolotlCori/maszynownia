@@ -54,8 +54,13 @@ def verdict(
     reviewer: str = "google",
     model: str = "gemini-4",
     author: str = "anthropic/claude-opus-5-5",
+    sections: str = "",
 ) -> None:
-    """Write werdykt-spec.md for the current spec files; `fields` replace the default header lines when given."""
+    """Write werdykt-spec.md for the current spec files.
+
+    `fields` replace the default header lines when given; `sections` is appended after the checksum table (e.g. the
+    security section of a Z3 verdict).
+    """
     rows = "".join(f"| {n} | {checksum(n, (root / CHANGE / n).read_text(encoding='utf-8'))} |\n" for n in SPEC_FILES)
     header = fields or (
         f"- dostawca: {reviewer}",
@@ -65,7 +70,8 @@ def verdict(
         f"- decyzja: {ACCEPTED}",
     )
     table = f"## Sumy\n\n| Plik | sha256 |\n| --- | --- |\n{rows}"
-    write_file(root, CHANGE + "werdykt-spec.md", "# W\n\n" + "\n".join(header) + "\n\n" + table)
+    text = "# W\n\n" + "\n".join(header) + "\n\n" + table + (f"\n{sections}" if sections else "")
+    write_file(root, CHANGE + "werdykt-spec.md", text)
 
 
 def accept_on_verdict(

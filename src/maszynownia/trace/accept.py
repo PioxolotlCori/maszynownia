@@ -1,7 +1,7 @@
 """`masz akceptuj`: records the acceptance of a change's spec or plan, with evidence (ADR 0006, 0014).
 
-Evidence is either an other-provider verdict file (`werdykt-<stage>.md`, classes Z1/Z2) or the owner's answer in the
-conversation (message, quote, date; class Z3).
+Evidence is either an other-provider verdict file (`werdykt-<stage>.md`, any class; at Z3 with a security review,
+ADR 0017) or the owner's answer in the conversation (message, quote, date; needed for customer production).
 """
 
 from __future__ import annotations
@@ -97,8 +97,7 @@ def _refuse_in_stage_session() -> None:
     if (stage := stage_session()) is not None:
         raise AcceptanceError(
             f"refused in a stage session ({STAGE_SESSION_ENV}={stage}): the orchestrator records the acceptance "
-            "outside the stage session, from an other-provider verdict (Z1/Z2) or the owner's answer (Z3) "
-            "(ADR 0006, 0014)"
+            "outside the stage session, from an other-provider verdict or the owner's answer (ADR 0006, 0014, 0017)"
         )
 
 
@@ -115,7 +114,7 @@ def accept(repo: Repo, change: str, stage: str, kto: str, dowod: str) -> str:
         raise AcceptanceError(
             "--dowod lacks "
             + ", ".join(missing)
-            + f' (e.g. "<message ID>: „<answer>”, 2026-12-17"; Z1/Z2: werdykt-{stage}.md)'
+            + f' (e.g. "<message ID>: „<answer>”, 2026-12-17"; or a verdict: werdykt-{stage}.md)'
         )
     sums = current_sums(repo, change, stage)
     problems = _spec_problems(repo, change, sums) if stage == "spec" else _plan_problems(repo, change, entries, sums)

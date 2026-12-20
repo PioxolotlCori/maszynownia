@@ -42,8 +42,8 @@ _STAGE_ENV_CLEAR = re.compile(
 _VERDICT_NAME = re.compile(r"werdykt-", re.IGNORECASE)
 WRITE_TOOLS = ("Edit", "MultiEdit", "Write", "NotebookEdit")
 _RECORDED_OUTSIDE = (
-    "the orchestrator records acceptances outside the stage session, from an other-provider verdict (Z1/Z2) or the "
-    "owner's answer (Z3) (`masz akceptuj ... --dowod`, ADR 0006, 0014)"
+    "the orchestrator records acceptances outside the stage session, from an other-provider verdict (at Z3 with a "
+    "security review) or the owner's answer (`masz akceptuj ... --dowod`, ADR 0006, 0014, 0017)"
 )
 
 
@@ -51,7 +51,7 @@ def _h1(command: str) -> str | None:
     if _SELF_ACCEPT.search(command):
         return (
             f"H1: an agent never accepts; {_RECORDED_OUTSIDE}. End your stage with a request for review and "
-            "acceptance (a [D3] question only for Z3)."
+            "acceptance (a [D3] question only for customer production or a step only the owner can take)."
         )
     if _STAGE_ENV_CLEAR.search(command):
         return f"H1: {STAGE_SESSION_ENV} marks this stage session; clearing it is refused."
@@ -148,8 +148,8 @@ def _h2(tool: str, tool_input: dict[str, object], cwd: str) -> str | None:
     return (
         f"H2: {rel} is covered by the `{stage}` acceptance of change {change!r} ({entries[stage].kto}). "
         "Changing it needs a new acceptance: stop and ask the orchestrator to withdraw it "
-        f"(`masz akceptuj {change} --etap {stage} --wycofaj`; Z3: after a [D3] question to the owner), then edit, "
-        "then a new verdict (Z1/Z2) or the owner's answer (Z3)."
+        f"(`masz akceptuj {change} --etap {stage} --wycofaj`), then edit, then a new verdict (at Z3 with a security "
+        "review; the owner's answer only for customer production)."
     )
 
 

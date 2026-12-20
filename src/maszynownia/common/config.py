@@ -96,8 +96,9 @@ _BRANCH = re.compile(r"(?!-)(?!/)(?!.*\.\.)(?!.*//)[A-Za-z0-9._/-]+(?<![./])\Z")
 
 # Tables that existed once and are gone on purpose: the error says why instead of a bare "unknown table".
 _REMOVED = {
-    "klasy": "[klasy] was removed by ADR 0014: outside Z3 the agent merges by itself, and Z3 is never delegable "
-    "(explicit owner consent, D3); delete the table",
+    "klasy": "[klasy] was removed by ADR 0014: the agent merges Z1-Z3 by itself after the reviews (ADR 0017), and "
+    "what still needs the owner (customer production, steps only the owner can take) is never delegable; delete the "
+    "table",
 }
 
 

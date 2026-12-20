@@ -1,9 +1,11 @@
-"""`werdykt-<stage>.md`: an other-provider reviewer's verdict on the spec or plan of a change (ADR 0014).
+"""`werdykt-<stage>.md`: an other-provider reviewer's verdict on the spec or plan of a change (ADR 0014, 0017).
 
 The orchestrator writes the file outside the stage session from the reviewer's structured answer (the reviewer only
 reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>.md` accepts the stage only when the
 verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
 reviewer's provider differs from the author's (N4) is checked by trace/provenance.py, in `masz akceptuj` and U5.
+At class Z3 the verdict also carries a security review (ADR 0017): the field SECURITY with the decision ACCEPTED and
+a SECURITY_SECTION section listing what was checked (`security_problems`).
 """
 
 from __future__ import annotations
@@ -21,7 +23,10 @@ INDEPENDENCE = "niezaleznosc"
 ATTEMPT = "proba"
 OTHER_PROVIDER = "inny-dostawca"
 SUBSTITUTE = "zastepcza"
-OPTIONAL = (INDEPENDENCE, ATTEMPT)
+# Required at Z3, optional below (ADR 0017): the security review's decision, and the section with what it checked.
+SECURITY = "bezpieczenstwo"
+SECURITY_SECTION = "Bezpiecze\u0144stwo"  # Polish "Security"
+OPTIONAL = (INDEPENDENCE, ATTEMPT, SECURITY)
 SUMS_SECTION = "Sumy"
 _FIELD = re.compile(r"^- (\w+): *(.*?) *$")
 _SUM_ROW = re.compile(r"^\| *`?([^|`]+?)`? *\| *`?([0-9a-fA-F]{64})`? *\|")
@@ -31,6 +36,7 @@ _COMMENT_OPEN = re.compile(r"^ {0,3}<!--")
 _OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _ATTEMPT = re.compile(r"^\d{4}-\d{2}-\d{2} +[^\s:]+: +\S")  # <YYYY-MM-DD> <tool>: <error>
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_ITEM = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)]) +\S")  # a list item with text: one checked trigger
 
 
 def verdict_file(stage: str) -> str:
@@ -130,6 +136,8 @@ def _field_problems(fields: dict[str, str]) -> list[str]:
     attempt = fields.get(ATTEMPT, "")
     if independence == SUBSTITUTE and not (_DATE.match(attempt[:10]) and _ATTEMPT.match(attempt)):
         problems.append(f"a {SUBSTITUTE} review needs `- {ATTEMPT}: <YYYY-MM-DD> <tool>: <error>` (ADR 0015)")
+    if SECURITY in fields and fields[SECURITY] != ACCEPTED:
+        problems.append(f"security review is {fields[SECURITY]!r}, not {ACCEPTED} (ADR 0017)")
     return problems
 
 
@@ -156,6 +164,26 @@ def verdict_fields(repo: Repo, path: str) -> dict[str, str]:
         return _fields(header)
     except AcceptanceError as exc:
         raise AcceptanceError(f"{path}: {exc}") from exc
+
+
+def security_problems(repo: Repo, path: str) -> list[str]:
+    """What a verdict on a Z3 change lacks for its security review (ADR 0017); empty when it has one.
+
+    The header needs `- bezpieczenstwo:` with the decision ACCEPTED (another value is refused by verdict_problems)
+    and the SECURITY_SECTION section at least one list item: what was checked for a Z3 trigger. AcceptanceError when
+    the file cannot be read or repeats a field or a section.
+    """
+    try:
+        header, sections = _sections(_read(repo, path))
+        fields = _fields(header)
+    except AcceptanceError as exc:
+        raise AcceptanceError(f"{path}: {exc}") from exc
+    problems = []
+    if SECURITY not in fields:
+        problems.append(f"class Z3 needs a security review: `- {SECURITY}: {ACCEPTED}` before the first section")
+    if not any(_ITEM.match(line) for line in sections.get(SECURITY_SECTION, [])):
+        problems.append(f"class Z3 needs a `## {SECURITY_SECTION}` section listing what was checked per trigger")
+    return [f"{problem} (ADR 0017)" for problem in problems]
 
 
 def verdict_problems(repo: Repo, change: str, stage: str, dowod: str) -> list[str]:
