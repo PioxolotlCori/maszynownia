@@ -404,3 +404,35 @@ def test_without_the_default_branch_ref_the_repair_is_refused_and_says_so(
     found = messages(repo, capsys, "--base", broken).get("U9", [])
     assert [line.split(":", 1)[0] for line in found] == ["Cargo.toml"]
     assert "origin/main" in " ".join(found)
+
+
+def test_a_parallel_pr_cut_before_the_lints_were_tightened_does_not_block_the_repair(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: the second parent of the merge that broke the file has the old, loose lints (the PR was cut before they
+    were tightened on main), and the repair with the tight lints of main is refused like the incident."""
+    start = HEAD + 'a = "1"\nz = "1"\n'
+    base_files(repo, start + LOOSE)
+    git(repo, "checkout", "-q", "-b", "parallel")
+    put(repo, start + 'serde = "1"\n' + LOOSE)
+    git(repo, "checkout", "-q", "master")
+    put(repo, HEAD + 'serde = "1"\na = "1"\nz = "1"\n' + STRICT)  # the same dependency, and the tightened lints
+    base = merge_in(repo, "parallel")  # both added `serde`, at different places: a key twice, the strict lints of main
+    git(repo, "checkout", "-q", "-b", "fix")
+    write_file(repo, "Cargo.toml", HEAD + 'serde = "1"\na = "1"\nz = "1"\n' + STRICT)
+    assert u9(repo, capsys, base) == []
+
+
+def test_a_pr_that_changed_the_lints_and_was_merged_just_before_the_break_does_not_block_the_repair(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a merged PR tightened the lints (it passed U9 and the review of the gate), the file broke in the next
+    commit, and the repair with the tightened lints is refused because the commit before changed them."""
+    base_files(repo, GOOD.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "-b", "tighten")
+    put(repo, GOOD)
+    git(repo, "checkout", "-q", "master")
+    merge_in(repo, "tighten")
+    base = put(repo, BROKEN)
+    write_file(repo, "Cargo.toml", GOOD)
+    assert u9(repo, capsys, base) == []
