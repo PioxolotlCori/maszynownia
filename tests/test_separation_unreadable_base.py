@@ -1,5 +1,5 @@
-"""U9: a manifest that does not parse at the fork and at the base can be repaired, but only with the lint tables it
-had before it broke; everything else about it stays as it was."""
+"""U9: a manifest that does not parse at the fork and at the base can be repaired only alone in its PR, and only with
+the lint tables of the first parent of the commit that broke it on the main line; the rest stays as it was."""
 
 from __future__ import annotations
 
@@ -11,33 +11,40 @@ from conftest import commit, git, write_file
 from process import messages, run
 
 from maszynownia.common import open_repo
-from maszynownia.trace.separation import _manifest_change
+from maszynownia.trace.separation import _repair
 
 CONFIG = '[trace]\njunit = "optional"\ncode = ["**/src/**", "**/Cargo.toml", "**/pyproject.toml"]\n'
-LINTS = '\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
-GOOD = '[workspace]\nmembers = ["crates/*"]\n\n[workspace.dependencies]\nserde = "1"\n' + LINTS
-# what two merged PRs left: the same key twice (not valid TOML)
-BROKEN = GOOD.replace('serde = "1"\n', 'serde = "1"\nserde = "1"\n')
+STRICT = '\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
+LOOSE = STRICT.replace("forbid", "allow")
+HEAD = '[workspace]\nmembers = ["crates/*"]\n\n[workspace.dependencies]\n'
+DEPS = 'a = "1"\nserde = "1"\nz = "1"\n'
+GOOD = HEAD + DEPS + STRICT
+BROKEN = HEAD + DEPS.replace('serde = "1"\n', 'serde = "1"\nserde = "1"\n') + STRICT  # a key twice: not valid TOML
 MEMBER = '[package]\nname = "a"\nversion = "0.1.0"\n'
 PYPROJECT_GOOD = '[project]\nname = "x"\n\n[tool.ruff]\nline-length = 120\n'
 PYPROJECT_BROKEN = PYPROJECT_GOOD.replace('name = "x"\n', 'name = "x"\nname = "x"\n')
 
 
-def build(repo: Path, good: str = GOOD, broken: str = BROKEN, name: str = "Cargo.toml") -> tuple[str, str]:
-    """A readable manifest, then the commit that breaks it: returns (readable commit, broken commit)."""
+def base_files(repo: Path, manifest: str | None = GOOD, name: str = "Cargo.toml") -> str:
     write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, name, good)
     write_file(repo, "crates/a/Cargo.toml", MEMBER)
     write_file(repo, "crates/a/src/lib.rs", "pub fn a() {}\n")
-    write_file(repo, "README.md", "# x\n")
-    before = commit(repo)
-    write_file(repo, name, broken)
-    return before, commit(repo)
+    write_file(repo, "README.md", "# x\\n")
+    if manifest is not None:
+        write_file(repo, name, manifest)
+    return commit(repo)
+
+
+def put(repo: Path, text: str, name: str = "Cargo.toml") -> str:
+    write_file(repo, name, text)
+    return commit(repo)
 
 
 @pytest.fixture
 def broken(repo: Path) -> str:
-    return build(repo)[1]
+    """readable manifest, then the commit that breaks it; returns the broken commit (the fork and the base)."""
+    base_files(repo)
+    return put(repo, BROKEN)
 
 
 def u9(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> list[str]:
@@ -50,67 +57,198 @@ def u9_message(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> str
 
 def notes(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> list[str]:
     _, out = run(root, capsys, "check", "--json", "--base", base)
-    rules = json.loads(out)["rules"]
-    return [note for rule in rules if rule["code"] == "U9" for note in rule["notes"]]
+    return [note for rule in json.loads(out)["rules"] if rule["code"] == "U9" for note in rule["notes"]]
 
 
-def test_the_incident_repair_passes_and_is_marked_as_a_repair(
-    repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
+def merge_in(repo: Path, branch: str, text: str | None = None) -> str:
+    """`git merge --no-ff` of `branch`; with `text` the result is written into Cargo.toml before the commit."""
+    git(repo, "merge", "-q", "--no-ff", "--no-commit", branch)
+    if text is not None:
+        write_file(repo, "Cargo.toml", text)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", f"merge {branch}")
+    return git(repo, "rev-parse", "HEAD")
+
+
+def test_the_incident_two_merged_prs_and_a_repair_alone_pass_with_a_note(
+    repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: a manifest broken on the default branch (a key repeated by a merge) cannot be repaired by any PR, and a
-    repair that passes is not visible to the reviewer."""
-    write_file(repo, "Cargo.toml", GOOD)
-    assert u9(repo, capsys, broken) == []
-    found = notes(repo, capsys, broken)
+    """Defect: a key repeated by merging two PRs breaks the manifest of the default branch, and no PR can repair it."""
+    start = HEAD + 'a = "1"\nz = "1"\n' + STRICT
+    base_files(repo, start)
+    git(repo, "checkout", "-q", "-b", "pr1")
+    put(repo, HEAD + 'a = "1"\nserde = "1"\nz = "1"\n' + STRICT)
+    git(repo, "checkout", "-q", "master")
+    git(repo, "checkout", "-q", "-b", "pr2")
+    put(repo, HEAD + 'a = "1"\nz = "1"\nserde = "1"\n' + STRICT)
+    git(repo, "checkout", "-q", "master")
+    merge_in(repo, "pr1")
+    base = merge_in(repo, "pr2")
+    git(repo, "checkout", "-q", "-b", "fix")
+    write_file(repo, "Cargo.toml", HEAD + 'a = "1"\nserde = "1"\nz = "1"\n' + STRICT)
+    assert u9(repo, capsys, base) == []
+    found = notes(repo, capsys, base)
     assert len(found) == 1 and "Cargo.toml" in found[0] and "Z3" in found[0]
 
 
-def test_repair_with_the_lints_of_the_parent_and_a_changed_dependency_passes(
+def test_a_repair_with_a_changed_dependency_alone_passes(
     repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: a repair may touch more than the break; the rest of a repaired manifest is an ordinary change."""
+    """Defect: the lint tables are equal but a dependency changed in the repair, and it is refused for that."""
     write_file(repo, "Cargo.toml", GOOD.replace('serde = "1"', 'serde = "2"'))
     assert u9(repo, capsys, broken) == []
 
 
-def test_repair_together_with_code_or_a_readme_passes_as_an_ordinary_change(
-    repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize(("name", "text"), [("crates/a/src/lib.rs", "pub fn b() {}\n"), ("README.md", "# changed\n")])
+def test_a_repair_with_any_other_file_is_refused(
+    repo: Path, broken: str, capsys: pytest.CaptureFixture[str], name: str, text: str
 ) -> None:
-    """Defect: a repair with other files in the PR is refused although no lint changed."""
+    """Defect: a repair carries code or a README along, and the PR is no longer a gate PR that is reviewed alone."""
     write_file(repo, "Cargo.toml", GOOD)
-    write_file(repo, "README.md", "# changed\n")
-    assert u9(repo, capsys, broken) == []
-    write_file(repo, "crates/a/src/lib.rs", "pub fn b() {}\n")
-    assert u9(repo, capsys, broken) == []
+    write_file(repo, name, text)
+    assert u9(repo, capsys, broken) == ["Cargo.toml"]
 
 
-def test_repair_with_other_lints_than_the_parent_is_refused_and_says_what_to_do(
+def test_repair_with_other_lints_than_before_the_break_is_refused_and_says_what_to_do(
     repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Defect: the repair is a way to loosen a lint that nobody can compare with anything."""
-    write_file(repo, "Cargo.toml", GOOD.replace('"forbid"', '"allow"'))
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
     assert u9(repo, capsys, broken) == ["Cargo.toml"]
-    assert "last readable version" in u9_message(repo, capsys, broken)
+    assert "commit before it broke" in u9_message(repo, capsys, broken)
     assert notes(repo, capsys, broken) == []
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, ""))
+    assert u9(repo, capsys, broken) == ["Cargo.toml"]
 
 
-def test_repair_that_drops_or_adds_a_lint_table_is_refused(
-    repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
+def test_loose_lints_that_came_in_through_a_merge_cannot_be_kept_by_the_repair(
+    repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: a whole lint table disappears (or a new one appears) in the repair."""
-    write_file(repo, "Cargo.toml", GOOD.replace(LINTS, ""))
-    assert u9(repo, capsys, broken) == ["Cargo.toml"]
-    write_file(repo, "Cargo.toml", GOOD + '\n[workspace.lints.clippy]\nunwrap_used = "allow"\n')
-    assert u9(repo, capsys, broken) == ["Cargo.toml"]
+    """Defect: a PR loosens the lints in an intermediate commit and breaks the file, is merged with --no-ff, and the
+    repair keeps the loose lints because some commit of that PR had them."""
+    base_files(repo)
+    git(repo, "checkout", "-q", "-b", "q")
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    put(repo, BROKEN.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "master")
+    base = merge_in(repo, "q")
+    git(repo, "checkout", "-q", "-b", "fix")
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, base) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", GOOD)
+    assert u9(repo, capsys, base) == []
 
 
-def test_repair_of_a_pyproject_follows_the_same_rule(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_tables_of_two_parents_are_not_mixed(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: each table of the repair equals some parent of the merge, but not all of them one parent."""
+    both = HEAD + DEPS + STRICT + '\n[lints.rust]\nunsafe_code = "forbid"\n'
+    base_files(repo, both)
+    git(repo, "checkout", "-q", "-b", "side")
+    put(repo, both.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "master")
+    base = merge_in(repo, "side", BROKEN + '\n[lints.rust]\nunsafe_code = "forbid"\n')
+    git(repo, "checkout", "-q", "-b", "fix")
+    write_file(repo, "Cargo.toml", both.replace(STRICT, LOOSE))  # workspace lints from the side, member lints as before
+    assert u9(repo, capsys, base) == ["Cargo.toml"]
+
+
+def test_an_old_branch_merged_into_a_main_that_is_already_broken_cannot_bring_its_lints(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: the lints that entered through the merge, while the file did not parse, are taken as approved."""
+    base_files(repo)
+    git(repo, "checkout", "-q", "-b", "old")
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "master")
+    put(repo, BROKEN)
+    base = merge_in(repo, "old", BROKEN.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "-b", "fix")
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, base) == ["Cargo.toml"]
+
+
+def test_an_old_fork_point_and_a_newer_break_must_agree(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the branch forked at an earlier incident and passes against that one while the base has broken again
+    after a repair with other lints."""
+    base_files(repo)
+    old = put(repo, BROKEN)
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    base = put(repo, BROKEN.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "-b", "fix", old)
+    for text in (GOOD, GOOD.replace(STRICT, LOOSE)):
+        write_file(repo, "Cargo.toml", text)
+        assert u9(repo, capsys, base) == ["Cargo.toml"]
+
+
+def test_the_fork_and_the_base_that_agree_pass(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the base moved on (another file changed) and a repair from the older fork point is refused."""
+    base_files(repo)
+    fork = put(repo, BROKEN)
+    git(repo, "checkout", "-q", "-b", "other")
+    write_file(repo, "README.md", "# new\n")
+    base = commit(repo)
+    git(repo, "checkout", "-q", "-b", "fix", fork)
+    write_file(repo, "Cargo.toml", GOOD)
+    assert u9(repo, capsys, base) == []
+
+
+@pytest.mark.parametrize("case", ["created-broken", "moved", "only-non-utf8-parent"])
+def test_a_break_without_a_readable_first_parent_is_refused(
+    repo: Path, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    """Defect: a manifest created broken, moved while broken, or whose parent is not UTF-8 has an 'ancestor'."""
+    if case == "created-broken":
+        base_files(repo, BROKEN)
+        base, name = git(repo, "rev-parse", "HEAD"), "Cargo.toml"
+    elif case == "moved":
+        base_files(repo, None)
+        write_file(repo, "old/Cargo.toml", GOOD)
+        commit(repo)
+        (repo / "old" / "Cargo.toml").unlink()
+        write_file(repo, "new/Cargo.toml", BROKEN)
+        base, name = commit(repo), "new/Cargo.toml"
+    else:
+        base_files(repo, None)
+        (repo / "Cargo.toml").write_bytes(b'serde = "\xff"\n')
+        commit(repo)
+        base, name = put(repo, BROKEN), "Cargo.toml"
+    write_file(repo, name, GOOD)
+    assert u9(repo, capsys, base) == [name]
+
+
+def test_an_empty_manifest_before_the_break_is_a_readable_ancestor(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: an empty valid manifest is taken for a missing file (or the other way round)."""
+    base_files(repo, "")
+    base = put(repo, "[package]\nname = 'a'\nname = 'a'\n")
+    write_file(repo, "Cargo.toml", "[package]\nname = 'a'\n")
+    assert u9(repo, capsys, base) == []
+    write_file(repo, "Cargo.toml", "[package]\nname = 'a'\n[lints.rust]\nunsafe_code = 'allow'\n")
+    assert u9(repo, capsys, base) == ["Cargo.toml"]
+
+
+def test_a_repair_of_a_pyproject_follows_the_same_rule(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the repair is checked only for `Cargo.toml`; `[tool.ruff]` and `[tool.mypy]` are lints too."""
-    _, base = build(repo, PYPROJECT_GOOD, PYPROJECT_BROKEN, "pyproject.toml")
+    base_files(repo, PYPROJECT_GOOD, "pyproject.toml")
+    base = put(repo, PYPROJECT_BROKEN, "pyproject.toml")
     write_file(repo, "pyproject.toml", PYPROJECT_GOOD)
     assert u9(repo, capsys, base) == []
     write_file(repo, "pyproject.toml", PYPROJECT_GOOD.replace("120", "500"))
     assert u9(repo, capsys, base) == ["pyproject.toml"]
+
+
+def test_several_manifests_broken_by_one_commit_are_repaired_together(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: two manifests broken by the same merge need two PRs, and the first cannot pass."""
+    base_files(repo)
+    write_file(repo, "crates/a/Cargo.toml", MEMBER + MEMBER.splitlines()[0] + "\n")
+    base = put(repo, BROKEN)
+    write_file(repo, "Cargo.toml", GOOD)
+    write_file(repo, "crates/a/Cargo.toml", MEMBER)
+    assert u9(repo, capsys, base) == []
+    assert len(notes(repo, capsys, base)) == 2
 
 
 def test_a_manifest_that_is_still_unreadable_after_the_change_is_refused(
@@ -121,73 +259,61 @@ def test_a_manifest_that_is_still_unreadable_after_the_change_is_refused(
     assert u9(repo, capsys, broken) == ["Cargo.toml"]
 
 
-def test_no_readable_ancestor_in_reach_is_refused(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a manifest that never parsed (no version to take the lints from) is repaired with any lints."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "Cargo.toml", BROKEN)
-    write_file(repo, "crates/a/src/lib.rs", "pub fn a() {}\n")
-    base = commit(repo)
-    write_file(repo, "Cargo.toml", GOOD)
-    assert u9(repo, capsys, base) == ["Cargo.toml"]
-
-
 def test_a_break_further_back_than_the_limit_is_not_searched(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the search of the history has no limit and costs a run through all of it."""
-    before, base = build(repo)
-    assert before
+    base_files(repo)
+    base = put(repo, BROKEN)
     for number in range(52):
-        write_file(repo, "Cargo.toml", BROKEN + f"# {number}\n")
-        base = commit(repo)
+        base = put(repo, BROKEN + f"# {number}\n")
     write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, base) == ["Cargo.toml"]
 
 
 def test_the_manifest_missing_at_the_fork_is_not_a_repair(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the fork has no manifest and the base a broken one; the branch brings a new one with its own lints."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "crates/a/src/lib.rs", "pub fn a() {}\n")
-    fork = commit(repo)
+    fork = base_files(repo, None)
     git(repo, "checkout", "-q", "-b", "main2")
-    write_file(repo, "Cargo.toml", BROKEN)
-    base = commit(repo)
+    base = put(repo, BROKEN)
     git(repo, "checkout", "-q", "-b", "branch", fork)
-    write_file(repo, "Cargo.toml", GOOD.replace('"forbid"', '"allow"'))
+    write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, base) == ["Cargo.toml"]
 
 
 def test_the_manifest_removed_at_the_base_is_not_a_repair(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the fork has the broken manifest, the base removed it, and the branch brings one back as a 'repair'."""
-    _, fork = build(repo)
+    base_files(repo)
+    fork = put(repo, BROKEN)
     git(repo, "checkout", "-q", "-b", "main2")
     (repo / "Cargo.toml").unlink()
     base = commit(repo)
     git(repo, "checkout", "-q", "-b", "branch", fork)
-    write_file(repo, "Cargo.toml", GOOD.replace('"forbid"', '"allow"'))
+    write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, base) == ["Cargo.toml"]
 
 
-def test_a_manifest_readable_at_the_fork_is_judged_as_before(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: the base broke the manifest after the branch forked; the branch loosens a lint and passes as a repair."""
-    good, broken_commit = build(repo)
-    git(repo, "checkout", "-q", "-b", "branch", good)
-    write_file(repo, "Cargo.toml", GOOD.replace('"forbid"', '"allow"'))
+def test_a_manifest_readable_at_the_base_or_at_the_fork_is_judged_as_before(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: only one of the two versions is broken and the branch passes as a repair."""
+    good = base_files(repo)
+    broken_commit = put(repo, BROKEN)
+    git(repo, "checkout", "-q", "-b", "fixed")
+    fixed = put(repo, GOOD)
+    git(repo, "checkout", "-q", "-b", "branch", broken_commit)  # fork broken, base readable
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, fixed) == ["Cargo.toml"]
+    git(repo, "checkout", "-q", "-f", "-b", "other", good)  # fork readable, base broken
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
     write_file(repo, "crates/a/src/lib.rs", "pub fn b() {}\n")
     assert u9(repo, capsys, broken_commit) == ["Cargo.toml"]
 
 
-def test_a_manifest_that_is_not_utf8_is_not_a_repair(
+def test_a_manifest_that_is_not_utf8_now_or_at_the_base_is_not_a_repair(
     repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: bytes outside UTF-8 in the new version hide what the manifest says."""
+    """Defect: bytes outside UTF-8 hide what the manifest says, in the new version or in the base."""
     (repo / "Cargo.toml").write_bytes(GOOD.encode() + b"# \xff\n")
     assert u9(repo, capsys, broken) == ["Cargo.toml"]
-
-
-def test_a_manifest_that_is_not_utf8_at_the_base_is_not_a_repair(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Defect: a base that is both invalid TOML and invalid UTF-8 counts as a plain unreadable manifest."""
-    build(repo)
     (repo / "Cargo.toml").write_bytes(b'serde = "\xff"\nserde = 1\n')
     base = commit(repo)
     write_file(repo, "Cargo.toml", GOOD)
@@ -199,37 +325,27 @@ def test_a_deleted_manifest_or_one_replaced_by_a_directory_is_not_a_repair(
 ) -> None:
     """Defect: removing the broken manifest (or turning it into a directory) passes as a repair."""
     (repo / "Cargo.toml").unlink()
-    write_file(repo, "crates/a/src/lib.rs", "pub fn b() {}\n")
     assert u9(repo, capsys, broken) == ["Cargo.toml"]
     write_file(repo, "Cargo.toml/inner.txt", "x\n")
     assert u9(repo, capsys, broken) == ["Cargo.toml"]
 
 
-def test_a_symlinked_manifest_is_not_a_repair(repo: Path, broken: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Defect: a symlink in place of the manifest hides what the file says. The checkout may not create symlinks, so the
-    file system answer is simulated for that one path."""
-    write_file(repo, "Cargo.toml", GOOD)
+def test_a_symlinked_manifest_or_directory_is_not_a_repair(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Defect: a symlink in place of the manifest, or on the way to it, hides what the file says. The checkout may not
+    create symlinks, so the file system answer is simulated for that path."""
+    base_files(repo)
+    write_file(repo, "crates/a/Cargo.toml", MEMBER + MEMBER.splitlines()[0] + "\n")
+    broken_commit = commit(repo)
+    write_file(repo, "crates/a/Cargo.toml", MEMBER)
     opened = open_repo(repo)
+    commits = (broken_commit, broken_commit)
+    path = "crates/a/Cargo.toml"
     real = Path.is_symlink
-    monkeypatch.setattr(Path, "is_symlink", lambda self: self == repo / "Cargo.toml" or real(self))
-    assert _manifest_change(opened, (broken,), "Cargo.toml", moved=False) == (True, True)
+    for linked in (repo / path, repo / "crates"):
+        monkeypatch.setattr(Path, "is_symlink", lambda self, linked=linked: self == linked or real(self))
+        assert not _repair(opened, commits, path, [])
     monkeypatch.setattr(Path, "is_symlink", real)
-    assert _manifest_change(opened, (broken,), "Cargo.toml", moved=False) == (False, True)
-
-
-def test_a_nested_manifest_behind_a_directory_symlink_is_not_a_repair(
-    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: a directory on the way to the manifest is a symlink, so the file is not the one the PR shows."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "crates/a/Cargo.toml", MEMBER + "\n[lints]\nworkspace = true\n")
-    commit(repo)
-    write_file(repo, "crates/a/Cargo.toml", MEMBER + "\n[lints]\nworkspace = true\n[lints]\nworkspace = true\n")
-    base = commit(repo)
-    write_file(repo, "crates/a/Cargo.toml", MEMBER + "\n[lints]\nworkspace = true\n")
-    real = Path.is_symlink
-    monkeypatch.setattr(Path, "is_symlink", lambda self: self == repo / "crates" / "a" or real(self))
-    assert u9(repo, capsys, base) == ["crates/a/Cargo.toml"]
+    assert _repair(opened, commits, path, [])
 
 
 def test_a_gate_manifest_by_glob_changed_with_a_repair_is_still_refused(
@@ -237,11 +353,10 @@ def test_a_gate_manifest_by_glob_changed_with_a_repair_is_still_refused(
 ) -> None:
     """Defect: a manifest named in `[gates] paths` changes in the same PR as the repair and is lost in it."""
     write_file(repo, ".masz/config.toml", CONFIG + '\n[gates]\npaths = ["crates/a/Cargo.toml"]\n')
-    commit(repo)
-    git(repo, "checkout", "-q", "-b", "branch", "HEAD")
+    base = commit(repo)
     write_file(repo, "Cargo.toml", GOOD)
     write_file(repo, "crates/a/Cargo.toml", MEMBER + "# a change\n")
-    assert u9(repo, capsys, "HEAD") == ["crates/a/Cargo.toml"]
+    assert u9(repo, capsys, base) == ["Cargo.toml", "crates/a/Cargo.toml"]
 
 
 def test_a_new_manifest_with_its_own_lints_alone_is_still_a_gate(

@@ -13,14 +13,15 @@ one, no `workspace` key of its own or in `[package]`, no nested workspace above 
 it inherits the approved policy of the root workspace, so a new crate can come with its code. Any other lints, every
 change of `[workspace.lints]` (an added `allow` too), an existing manifest and a symlink stay gates.
 
-A manifest that is invalid TOML at the fork and at `--base` (both versions exist and neither parses) and valid now has
-nothing at the fork to compare its lint tables with, so it would count as a lint change and a code change at once and
-no PR could repair it (a key repeated by merging two PRs broke the `Cargo.toml` of the kernel). Its history is read
-back from the fork to the commit that broke it (at most 50 commits touching the file): when every lint table of the
-repaired manifest equals that table in a parent of the breaking commit, the lints did not change, the rest of the
-manifest is an ordinary change (code) and the PR passes, with a note that it is a repair (class Z3 to review). Lints
-that differ, no readable ancestor in reach, a file missing at the fork or at `--base`, a symlink, bytes that are not
-UTF-8: as before, a gate together with code.
+A repair of a manifest that does not parse is the one case where a manifest passes alone although its lint tables
+cannot be compared with the fork: the PR changes nothing but such manifests (no other file, not even a README), each
+is invalid TOML at the fork and at `--base` (it exists in both, valid UTF-8), and valid now (a regular UTF-8 file, no
+symlink on the way). The commit that broke it is searched on the first-parent line (`git log --first-parent
+--topo-order`, at most 50 commits touching the file) from the fork and from `--base`: the first commit where it
+does not parse and its first parent has a readable version (a file created broken, moved or without a readable
+ancestor has none). Both searches must find one, their first parents must have the same lint tables, and the new
+manifest must have exactly them (all tables of one commit, never mixed). That PR is a gate PR of its own (class Z3:
+reviewed alone) and passes with a note; anything else stays as it was.
 
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
 into counts as a gate, so a symlink changes with code only in a PR of its own. The first PR that adds
@@ -31,7 +32,7 @@ from __future__ import annotations
 import os
 import tomllib
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from maszynownia.common import (
@@ -59,7 +60,7 @@ _UNREADABLE = object()
 _SYMLINK = "120000"
 _MASZ = CONFIG_PATH.split("/", 1)[0]
 _SHOWN = 3  # code paths named in the message
-_HISTORY = 50  # commits touching a broken manifest that are searched for the one that broke it
+_HISTORY = 50  # commits of the main line touching a broken manifest that are searched for the one that broke it
 
 
 def _table(doc: object, keys: tuple[str, ...]) -> object:
@@ -299,18 +300,12 @@ def _linked(repo: Repo, path: str) -> bool:
 
 
 def _manifest_change(
-    repo: Repo,
-    commits: tuple[str, ...],
-    path: str,
-    *,
-    moved: bool,
-    repairs: Repairs | None = None,
+    repo: Repo, commits: tuple[str, ...], path: str, tables: tuple[tuple[str, ...], ...], *, moved: bool
 ) -> tuple[bool, bool]:
     """(lint tables changed, anything else changed) since the fork (`commits[0]`).
 
     A new member manifest (absent in every compared commit, nothing moved in the diff) that only inherits the root
     workspace's lint policy changes no gate. A symlink, or a file that is not UTF-8 in any version, is both."""
-    tables = LINT_TABLES[PurePosixPath(path).name]
     full = repo.root / path
     if _linked(repo, path):
         return True, True
@@ -323,50 +318,77 @@ def _manifest_change(
     new = not moved and all(version is None for version in versions)
     if new and current is not None and _inherits_only(path, _parse(current)) and _inherits_root_policy(repo, path):
         return False, rest
-    if lints and rest and not moved and _is_repair(repo, commits, path, versions, current):
-        if repairs is not None:
-            repairs.done.append(path)
-        return False, True
-    if lints and rest and repairs is not None and all(v is not None and _parse(v) is _UNREADABLE for v in versions):
-        repairs.refused.append(path)
     return lints, rest
 
 
-@dataclass
-class Repairs:
-    """Manifests that were repaired (lint tables as before the break) and ones whose repair was refused."""
+def _state(repo: Repo, commit: str, path: str) -> object:
+    """The manifest in `commit`: None when absent, its table, `_UNREADABLE` when not valid TOML or not UTF-8."""
+    raw = repo.read_at(commit, path, raw=True)
+    if raw is None:
+        return None
+    try:
+        return _parse(_strict(raw))
+    except UnicodeError:
+        return _UNREADABLE
 
-    done: list[str] = field(default_factory=list)
-    refused: list[str] = field(default_factory=list)
+
+def _broken_toml(repo: Repo, commit: str, path: str) -> bool:
+    """The manifest exists in `commit`, is valid UTF-8 and is not valid TOML."""
+    raw = repo.read_at(commit, path, raw=True)
+    try:
+        return raw is not None and _parse(_strict(raw)) is _UNREADABLE
+    except UnicodeError:
+        return False
 
 
-def _lints_before_the_break(repo: Repo, fork: str, path: str, current: object) -> bool:
-    """Walks back from the fork to the commit that broke `path`; true when every lint table of `current` equals that
-    table in a readable parent of that commit."""
-    tables = LINT_TABLES[PurePosixPath(path).name]
-    log = git(repo.root, "log", "--full-history", f"-n{_HISTORY}", "--format=%H %P", fork, "--", path)
+def _before_the_break(repo: Repo, point: str, path: str) -> dict[str, object] | None:
+    """The first parent of the commit that broke `path`, on the first-parent line back from `point`: the first commit
+    where the manifest is unreadable and its first parent has a readable one. None when there is none in reach (created
+    broken, moved, no readable ancestor, or older than the limit)."""
+    log = git(repo.root, "log", "--first-parent", "--topo-order", f"-n{_HISTORY}", "--format=%H %P", point, "--", path)
     for line in log.splitlines():
         commit, *parents = line.split()
-        if _parse(_strict(repo.read_at(commit, path, raw=True))) is not _UNREADABLE:
-            return False  # a readable version before the break was found: the history is not what a repair expects
-        before = [_parse(_strict(repo.read_at(parent, path, raw=True))) for parent in parents]
-        readable = [doc for doc in before if isinstance(doc, dict) and doc]
-        if readable:
-            return all(any(_table(current, keys) == _table(doc, keys) for doc in readable) for keys in tables)
-    return False
+        if _state(repo, commit, path) is not _UNREADABLE or not parents:
+            return None
+        parent = _state(repo, parents[0], path)
+        if isinstance(parent, dict):
+            return parent
+        if parent is None:
+            return None
+    return None
 
 
-def _is_repair(
-    repo: Repo, commits: tuple[str, ...], path: str, versions: list[str | None], current: str | None
-) -> bool:
-    """The manifest exists and is invalid TOML in every compared commit, is valid TOML now, and has the lint tables it
-    had before the break."""
-    if current is None or any(version is None for version in versions):
+def _repair(repo: Repo, commits: tuple[str, ...], path: str, refused: list[str]) -> bool:
+    """`path` is invalid TOML at the fork and at the base, valid TOML now, and has exactly the lint tables of the parent
+    of the breaking commit, which both searches find. `refused` collects manifests that were repairs by shape only."""
+    full = repo.root / path
+    if _linked(repo, path) or not full.is_file():
         return False
-    if any(_parse(version) is not _UNREADABLE for version in versions):
+    try:
+        current = _parse(full.read_text(encoding="utf-8", newline=""))
+    except UnicodeError:
         return False
-    doc = _parse(current)
-    return isinstance(doc, dict) and _lints_before_the_break(repo, commits[0], path, doc)
+    if not isinstance(current, dict) or not all(_broken_toml(repo, commit, path) for commit in commits):
+        return False
+    refused.append(path)
+    found = [_before_the_break(repo, commit, path) for commit in commits]
+    before = found[0]
+    tables = LINT_TABLES[PurePosixPath(path).name]
+    return before is not None and all(
+        parent is not None
+        and all(_table(parent, keys) == _table(before, keys) == _table(current, keys) for keys in tables)
+        for parent in found
+    )
+
+
+def _only_repairs(
+    repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs, refused: list[str]
+) -> list[str]:
+    """The changed paths, when every one of them is a repaired manifest and nothing else changed; else empty."""
+    paths = sorted(changed)
+    if not paths or any(PurePosixPath(path).name not in LINT_TABLES or rules.gate(path) for path in paths):
+        return []
+    return paths if all(_repair(repo, commits, path, refused) for path in paths) else []
 
 
 def _gone(full: Path) -> bool:
@@ -375,7 +397,7 @@ def _gone(full: Path) -> bool:
 
 
 def classify(
-    repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs, repairs: Repairs | None = None
+    repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs
 ) -> tuple[list[str], list[str], set[str]]:
     """(gate files, code files, whole gates) among the changed paths. One path can be both: a manifest whose lint
     tables and the rest changed (divisible), or a whole gate (glob, symlink) that is also code (indivisible)."""
@@ -391,7 +413,7 @@ def classify(
         elif tables is None:
             lints, rest = False, True
         else:
-            lints, rest = _manifest_change(repo, commits, path, moved=moved, repairs=repairs)
+            lints, rest = _manifest_change(repo, commits, path, tables, moved=moved)
         if lints:
             gate.append(path)
         if rest and matches(path, rules.code) and not rules.test(path):
@@ -431,8 +453,10 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         configs = [_config_at(repo, commit, tree.committed[commit]) for commit in commits]
         if all(config is _ABSENT for config in configs):  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
-        repairs = Repairs()
-        gate, code, whole = classify(repo, changed, tuple(commits), _rules(trace, gates, configs, tree), repairs)
+        rules = _rules(trace, gates, configs, tree)
+        gate, code, whole = classify(repo, changed, tuple(commits), rules)
+        refused: list[str] = []
+        repaired = _only_repairs(repo, changed, tuple(commits), rules, refused) if gate and code else []
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
@@ -443,22 +467,24 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
             "(defaults used)"
         )
         findings.append(Finding("U9", CONFIG_PATH, message, Status.UNMEASURED))
-    notes = [
-        f"U9 {path}: repair of a manifest that did not parse at the fork and at the base; its lint tables are those it "
-        "had before the break, the rest is reviewed as code (a repair is a change of class Z3, ADR 0002)"
-        for path in repairs.done
-    ]
-    if not gate or not code or _indivisible({*gate, *code}, whole):
+    if repaired:
+        notes = [
+            f"U9 {path}: repair of a manifest that did not parse at the fork and at the base; its lint tables are "
+            "those of the commit before the break (a gate PR of its own, class Z3: review it alone, ADR 0002)"
+            for path in repaired
+        ]
         return RuleResult("U9", TITLE, findings, notes)
+    if not gate or not code or _indivisible({*gate, *code}, whole):
+        return RuleResult("U9", TITLE, findings)
     shown = ", ".join(code[:_SHOWN]) + (", ..." if len(code) > _SHOWN else "")
     message = (
         f"gate file changed together with code ({shown}): split the gate change into its own PR "
         "(ADR 0014: loosening a gate is Z3 and is reviewed on its own)"
     )
-    if repairs.refused:
+    if refused:
         message += (
-            "; a manifest that does not parse can be repaired together with code only with the lint tables of its "
-            f"last readable version ({', '.join(repairs.refused[:_SHOWN])}): take them from there and change lints "
-            "in a PR of their own"
+            "; a manifest that does not parse can be repaired only alone in the PR and only with the lint tables of "
+            f"the commit before it broke ({', '.join(refused[:_SHOWN])}): take them from there, change lints in a PR "
+            "of their own"
         )
-    return RuleResult("U9", TITLE, [*findings, *(Finding("U9", path, message) for path in gate)], notes)
+    return RuleResult("U9", TITLE, [*findings, *(Finding("U9", path, message) for path in gate)])

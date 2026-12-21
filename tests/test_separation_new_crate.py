@@ -11,7 +11,7 @@ from conftest import commit, git, write_file
 from process import messages
 
 from maszynownia.common import open_repo
-from maszynownia.trace.separation import _manifest_change
+from maszynownia.trace.separation import LINT_TABLES, _manifest_change
 
 CONFIG = '[trace]\njunit = "optional"\ncode = ["**/src/**", "**/Cargo.toml"]\n'
 ROOT = '[workspace]\nmembers = ["crates/*"]\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
@@ -224,9 +224,10 @@ def test_manifest_or_directory_symlink_on_disk_is_a_gate(
     target = opened.root / linked
     real = Path.is_symlink
     monkeypatch.setattr(Path, "is_symlink", lambda self: self == target or real(self))
-    assert _manifest_change(opened, (fork,), MANIFEST, moved=False) == (True, True)
+    tables = LINT_TABLES["Cargo.toml"]
+    assert _manifest_change(opened, (fork,), MANIFEST, tables, moved=False) == (True, True)
     monkeypatch.setattr(Path, "is_symlink", real)
-    assert _manifest_change(opened, (fork,), MANIFEST, moved=False) == (False, True)
+    assert _manifest_change(opened, (fork,), MANIFEST, tables, moved=False) == (False, True)
 
 
 def test_manifest_replaced_by_a_directory_counts_as_moved(
