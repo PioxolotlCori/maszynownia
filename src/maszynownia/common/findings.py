@@ -36,6 +36,7 @@ class RuleResult:
     code: str
     title: str
     findings: list[Finding] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # information for the reviewer; never a failure
 
     @property
     def passed(self) -> bool:
