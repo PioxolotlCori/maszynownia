@@ -38,6 +38,7 @@ class Repo:
     """The repository under check. Paths are repo-relative and use `/`."""
 
     root: Path
+    main_ref: str = "origin/main"  # the default branch (`[repo] default_branch`): the main line of U9
 
     @cached_property
     def files(self) -> list[str]:

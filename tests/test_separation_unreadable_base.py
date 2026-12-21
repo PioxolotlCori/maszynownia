@@ -11,7 +11,7 @@ from conftest import commit, git, write_file
 from process import messages, run
 
 from maszynownia.common import open_repo
-from maszynownia.trace.separation import _repair
+from maszynownia.trace.separation import Repair, _repair
 
 CONFIG = '[trace]\njunit = "optional"\ncode = ["**/src/**", "**/Cargo.toml", "**/pyproject.toml"]\n'
 STRICT = '\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
@@ -47,11 +47,14 @@ def broken(repo: Path) -> str:
     return put(repo, BROKEN)
 
 
-def u9(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> list[str]:
+def u9(root: Path, capsys: pytest.CaptureFixture[str], base: str, main: str | None = None) -> list[str]:
+    """U9 findings for `--base`; `origin/main` (the default branch the rule reads) points to `main` or to the base."""
+    git(root, "update-ref", "refs/remotes/origin/main", main or base)
     return [line.split(":", 1)[0] for line in messages(root, capsys, "--base", base).get("U9", [])]
 
 
-def u9_message(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> str:
+def u9_message(root: Path, capsys: pytest.CaptureFixture[str], base: str, main: str | None = None) -> str:
+    git(root, "update-ref", "refs/remotes/origin/main", main or base)
     return " ".join(messages(root, capsys, "--base", base).get("U9", []))
 
 
@@ -212,9 +215,10 @@ def test_an_old_fork_point_and_a_newer_break_must_agree(repo: Path, capsys: pyte
     put(repo, GOOD.replace(STRICT, LOOSE))
     base = put(repo, BROKEN.replace(STRICT, LOOSE))
     git(repo, "checkout", "-q", "-b", "fix", old)
-    for text in (GOOD, GOOD.replace(STRICT, LOOSE)):
-        write_file(repo, "Cargo.toml", text)
-        assert u9(repo, capsys, base) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))  # the lints of the repair in between
+    assert u9(repo, capsys, base) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", GOOD)  # the lints before the earliest break of the chain: both searches agree
+    assert u9(repo, capsys, base) == []
 
 
 def test_the_fork_and_the_base_that_agree_pass(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -341,7 +345,7 @@ def test_a_manifest_readable_at_the_base_or_at_the_fork_is_judged_as_before(
     write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, fixed) == ["Cargo.toml"]
     git(repo, "checkout", "-q", "-f", "-b", "other", good)  # fork readable, base broken
-    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE).replace('serde = "1"', 'serde = "3"'))
     assert u9(repo, capsys, broken_commit) == ["Cargo.toml"]
 
 
@@ -375,14 +379,14 @@ def test_a_symlinked_manifest_or_directory_is_not_a_repair(repo: Path, monkeypat
     broken_commit = commit(repo)
     write_file(repo, "crates/a/Cargo.toml", MEMBER)
     opened = open_repo(repo)
-    commits = (broken_commit, broken_commit)
+    context = Repair((broken_commit, broken_commit), {broken_commit})
     path = "crates/a/Cargo.toml"
     real = Path.is_symlink
     for linked in (repo / path, repo / "crates"):
         monkeypatch.setattr(Path, "is_symlink", lambda self, linked=linked: self == linked or real(self))
-        assert not _repair(opened, commits, path, [])
+        assert not _repair(opened, context, path)
     monkeypatch.setattr(Path, "is_symlink", real)
-    assert _repair(opened, commits, path, [])
+    assert _repair(opened, context, path)
 
 
 def test_a_gate_manifest_by_glob_changed_with_a_repair_is_still_refused(
@@ -402,3 +406,61 @@ def test_a_new_manifest_with_its_own_lints_alone_is_still_a_gate(
     """Defect: a manifest that did not exist is taken for a repair (only the manifest changes in this PR)."""
     write_file(repo, "crates/b/Cargo.toml", MEMBER.replace('"a"', '"b"') + '\n[lints.clippy]\nunwrap_used = "allow"\n')
     assert u9(repo, capsys, broken) == ["crates/b/Cargo.toml"]
+
+
+def test_a_fork_point_off_the_main_line_is_refused_with_the_base_the_ci_gives(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a PR F with an intermediate commit that loosens the lints and a last one that restores the broken bytes
+    is merged with --no-ff; a repair branch cut from F's last commit has that commit as the merge base (what CI passes
+    as `--base`), which is not on the main line, and its 'commit before the break' is the loose one."""
+    base_files(repo)
+    put(repo, BROKEN)
+    git(repo, "checkout", "-q", "-b", "f")
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    f2 = put(repo, BROKEN)
+    git(repo, "checkout", "-q", "master")
+    tip = merge_in(repo, "f")
+    git(repo, "checkout", "-q", "-b", "fix", f2)
+    for text in (GOOD.replace(STRICT, LOOSE), GOOD):
+        write_file(repo, "Cargo.toml", text)
+        assert u9(repo, capsys, f2, tip) == ["Cargo.toml"]
+    assert "first-parent line" in u9_message(repo, capsys, f2, tip)
+
+
+def test_without_the_default_branch_ref_the_repair_is_refused_and_says_so(
+    repo: Path, broken: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: the main line cannot be read (no `origin/main`) and the repair passes on the fork point alone."""
+    write_file(repo, "Cargo.toml", GOOD)
+    assert u9(repo, capsys, broken) == []
+    git(repo, "update-ref", "-d", "refs/remotes/origin/main")
+    found = messages(repo, capsys, "--base", broken).get("U9", [])
+    assert [line.split(":", 1)[0] for line in found] == ["Cargo.toml"]
+    assert "origin/main" in " ".join(found)
+
+
+@pytest.mark.parametrize("how", ["fast-forward", "rebase"])
+def test_commits_of_a_pr_that_loosened_the_lints_and_broke_again_stay_on_the_main_line(
+    repo: Path, capsys: pytest.CaptureFixture[str], how: str
+) -> None:
+    """Defect: fast-forward and rebase put the commits of a PR on the main line: [repair with loose lints, break].
+    A repair that keeps the loose lints is allowed because the commit before the last break is that repair."""
+    base_files(repo)
+    put(repo, BROKEN)
+    git(repo, "checkout", "-q", "-b", "f")
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    put(repo, BROKEN.replace(STRICT, LOOSE))
+    git(repo, "checkout", "-q", "master")
+    if how == "rebase":
+        put(repo, BROKEN + "# main moved on\n")
+        git(repo, "checkout", "-q", "f")
+        git(repo, "rebase", "-q", "-X", "theirs", "master")
+        git(repo, "checkout", "-q", "master")
+    git(repo, "merge", "-q", "--ff-only", "f")
+    tip = git(repo, "rev-parse", "HEAD")
+    git(repo, "checkout", "-q", "-b", "fix")
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, tip) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", GOOD)
+    assert u9(repo, capsys, tip) == []

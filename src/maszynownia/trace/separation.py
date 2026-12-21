@@ -35,7 +35,7 @@ from __future__ import annotations
 import os
 import tomllib
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from maszynownia.common import (
@@ -63,6 +63,7 @@ _UNREADABLE = object()
 _SYMLINK = "120000"
 _MASZ = CONFIG_PATH.split("/", 1)[0]
 _SHOWN = 3  # code paths named in the message
+_CHAIN = 10  # repairs of repairs followed back to the earliest break
 _HISTORY = 50  # commits of the main line touching a broken manifest that are searched for the one that broke it
 
 
@@ -344,7 +345,7 @@ def _broken_toml(repo: Repo, commit: str, path: str) -> bool:
         return False
 
 
-def _before_the_break(repo: Repo, point: str, path: str) -> dict[str, object] | None:
+def _before_the_break(repo: Repo, point: str, path: str, depth: int = 0) -> dict[str, object] | None:
     """The first parent of the commit that broke `path`, on the first-parent line back from `point`: the first commit
     where the manifest is unreadable and its first parent has a readable one. None when there is none in reach (created
     broken, moved, no readable ancestor, or older than the limit)."""
@@ -355,7 +356,14 @@ def _before_the_break(repo: Repo, point: str, path: str) -> dict[str, object] | 
             return None
         parent = _state(repo, parents[0], path)
         if isinstance(parent, dict):
-            return parent if _approved(repo, parents[0], parents[1:], path, parent) else None
+            if not _approved(repo, parents[0], parents[1:], path, parent):
+                return None
+            # the first parent may itself be a repair (fast-forward or rebase keeps the commits of a PR on the main
+            # line): then the lints are those before the earliest break of the chain
+            above = git(repo.root, "rev-list", "--parents", "-n", "1", parents[0]).split()[1:]
+            if above and _state(repo, above[0], path) is _UNREADABLE:
+                return _before_the_break(repo, above[0], path, depth + 1) if depth < _CHAIN else None
+            return parent
         if parent is None:
             return None
     return None
@@ -377,9 +385,27 @@ def _approved(repo: Repo, parent: str, others: list[str], path: str, doc: dict[s
     return not isinstance(before, dict) or all(_table(before, keys) == _table(doc, keys) for keys in tables)
 
 
-def _repair(repo: Repo, commits: tuple[str, ...], path: str, refused: list[str]) -> bool:
-    """`path` is invalid TOML at the fork and at the base, valid TOML now, and has exactly the lint tables of the parent
-    of the breaking commit, which both searches find. `refused` collects manifests that were repairs by shape only."""
+@dataclass
+class Repair:
+    """What the repair check needs besides the repo: the fork and the base, the first-parent line of the default branch
+    (None when git cannot read it) and the manifests that were repairs by shape only (for the message)."""
+
+    commits: tuple[str, ...]
+    main: set[str] | None
+    refused: list[str] = field(default_factory=list)
+
+
+def _main_line(repo: Repo, ref: str) -> set[str] | None:
+    """The commits on the first-parent line of `ref` (the default branch), None when git cannot read it."""
+    try:
+        return set(git(repo.root, "rev-list", "--first-parent", ref).split())
+    except GitError:
+        return None
+
+
+def _repair(repo: Repo, context: Repair, path: str) -> bool:
+    """`path` is invalid TOML at the fork and at the base, valid TOML now, the fork lies on the main line, and the
+    lint tables are exactly those of the parent of the breaking commit, which both searches find."""
     full = repo.root / path
     if _linked(repo, path) or not full.is_file():
         return False
@@ -387,9 +413,12 @@ def _repair(repo: Repo, commits: tuple[str, ...], path: str, refused: list[str])
         current = _parse(full.read_text(encoding="utf-8", newline=""))
     except UnicodeError:
         return False
+    commits = context.commits
     if not isinstance(current, dict) or not all(_broken_toml(repo, commit, path) for commit in commits):
         return False
-    refused.append(path)
+    context.refused.append(path)
+    if context.main is None or commits[0] not in context.main:
+        return False
     found = [_before_the_break(repo, commit, path) for commit in commits]
     before = found[0]
     tables = LINT_TABLES[PurePosixPath(path).name]
@@ -400,14 +429,12 @@ def _repair(repo: Repo, commits: tuple[str, ...], path: str, refused: list[str])
     )
 
 
-def _only_repairs(
-    repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs, refused: list[str]
-) -> list[str]:
+def _only_repairs(repo: Repo, changed: Iterable[str], rules: Globs, context: Repair) -> list[str]:
     """The changed paths, when every one of them is a repaired manifest and nothing else changed; else empty."""
     paths = sorted(changed)
     if not paths or any(PurePosixPath(path).name not in LINT_TABLES or rules.gate(path) for path in paths):
         return []
-    return paths if all(_repair(repo, commits, path, refused) for path in paths) else []
+    return paths if all(_repair(repo, context, path) for path in paths) else []
 
 
 def _gone(full: Path) -> bool:
@@ -474,8 +501,8 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
             return RuleResult("U9", TITLE, [])
         rules = _rules(trace, gates, configs, tree)
         gate, code, whole = classify(repo, changed, tuple(commits), rules)
-        refused: list[str] = []
-        repaired = _only_repairs(repo, changed, tuple(commits), rules, refused) if gate and code else []
+        context = Repair(tuple(commits), _main_line(repo, repo.main_ref) if gate and code else None)
+        repaired = _only_repairs(repo, changed, rules, context) if gate and code else []
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
@@ -500,10 +527,12 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         f"gate file changed together with code ({shown}): split the gate change into its own PR "
         "(ADR 0014: loosening a gate is Z3 and is reviewed on its own)"
     )
-    if refused:
+    if context.refused:
+        main = repo.main_ref
         message += (
             "; a manifest that does not parse can be repaired only alone in the PR and only with the lint tables of "
-            f"the commit before it broke ({', '.join(refused[:_SHOWN])}): take them from there, change lints in a PR "
-            "of their own"
+            f"the commit before it broke ({', '.join(context.refused[:_SHOWN])}), from a fork point on the "
+            f"first-parent line of {main} (a missing {main} refuses it too): take them from there, change lints in "
+            "a PR of their own"
         )
     return RuleResult("U9", TITLE, [*findings, *(Finding("U9", path, message) for path in gate)])
