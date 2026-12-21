@@ -13,6 +13,13 @@ one, no `workspace` key of its own or in `[package]`, no nested workspace above 
 it inherits the approved policy of the root workspace, so a new crate can come with its code. Any other lints, every
 change of `[workspace.lints]` (an added `allow` too), an existing manifest and a symlink stay gates.
 
+A manifest that is unreadable at the fork and at `--base` (every version that exists is not valid TOML) and readable now
+cannot be split into lints and the rest, because there is nothing to compare with. A PR that changes only such
+manifests (the repair of a manifest that broke on the default branch, e.g. a key repeated by merging two PRs) is a
+gate PR of its own and passes: no other file changes, so no code can hide in it, and recovery is possible at all.
+Anything else stays as it was: the new version unreadable, a manifest missing at the fork, a symlink, a manifest that
+is not UTF-8, or any other changed file in the same PR.
+
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
 into counts as a gate, so a symlink changes with code only in a PR of its own. The first PR that adds
 `.masz/config.toml` (none at the fork) is exempt: entering the rules moves gates and code together."""
@@ -310,6 +317,34 @@ def _manifest_change(
     return lints, rest
 
 
+def _repairs(repo: Repo, commits: tuple[str, ...], path: str) -> bool:
+    """A manifest whose every existing compared version is invalid TOML and whose current version is valid TOML
+    (a regular UTF-8 file that no symlink leads to): nothing to compare with, so it is a repair, not a lint change."""
+    full = repo.root / path
+    if _linked(repo, path) or not full.is_file():
+        return False
+    try:
+        current = full.read_text(encoding="utf-8")
+        versions = [_strict(repo.read_at(commit, path, raw=True)) for commit in commits]
+    except UnicodeError:
+        return False
+    existing = [version for version in versions if version is not None]
+    return (
+        bool(existing)
+        and all(_parse(version) is _UNREADABLE for version in existing)
+        and isinstance(_parse(current), dict)
+    )
+
+
+def _only_repairs(repo: Repo, changed: Iterable[str], commits: tuple[str, ...], rules: Globs) -> bool:
+    """Every changed path is a repaired manifest (`Cargo.toml`, `pyproject.toml`) that no gate glob names."""
+    paths = sorted(changed)
+    return bool(paths) and all(
+        PurePosixPath(path).name in LINT_TABLES and not rules.gate(path) and _repairs(repo, commits, path)
+        for path in paths
+    )
+
+
 def _gone(full: Path) -> bool:
     """A changed manifest that is no longer a regular file: deleted, or replaced by a directory or a symlink."""
     return full.is_symlink() or not full.is_file()
@@ -372,7 +407,9 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         configs = [_config_at(repo, commit, tree.committed[commit]) for commit in commits]
         if all(config is _ABSENT for config in configs):  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
-        gate, code, whole = classify(repo, changed, tuple(commits), _rules(trace, gates, configs, tree))
+        rules = _rules(trace, gates, configs, tree)
+        gate, code, whole = classify(repo, changed, tuple(commits), rules)
+        repaired = _only_repairs(repo, changed, tuple(commits), rules)
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
@@ -383,7 +420,7 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
             "(defaults used)"
         )
         findings.append(Finding("U9", CONFIG_PATH, message, Status.UNMEASURED))
-    if not gate or not code or _indivisible({*gate, *code}, whole):
+    if not gate or not code or repaired or _indivisible({*gate, *code}, whole):
         return RuleResult("U9", TITLE, findings)
     shown = ", ".join(code[:_SHOWN]) + (", ..." if len(code) > _SHOWN else "")
     message = (
