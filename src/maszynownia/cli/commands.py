@@ -71,6 +71,7 @@ def check(args: argparse.Namespace) -> int:
     else:
         if args.local:
             config = dataclasses.replace(config, trace=dataclasses.replace(config.trace, junit="optional"))
+        repo.main_ref = config.repo.default_base
         base = config.repo.default_base if args.base == DEFAULT_BASE else args.base
         results = _default_base_readable(repo, base) if args.base == DEFAULT_BASE else []
         results += run_layout_rules(repo, config.layout, base)

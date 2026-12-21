@@ -31,6 +31,7 @@ def report(results: list[RuleResult], as_json: bool) -> None:
                     "findings": [
                         {"path": f.path, "message": f.message, "status": f.status.value} for f in result.findings
                     ],
+                    "notes": result.notes,
                 }
                 for result in results
             ],
@@ -40,6 +41,8 @@ def report(results: list[RuleResult], as_json: bool) -> None:
     for result in results:
         for finding in result.findings:
             print(finding.line())
+        for note in result.notes:
+            print(f"note {note}")
     print(
         f"masz check: {totals['passed']}/{totals['rules']} rules passed, "
         f"{totals['errors']} errors, {totals['unmeasured']} unmeasured"

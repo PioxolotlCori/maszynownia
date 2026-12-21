@@ -13,6 +13,21 @@ one, no `workspace` key of its own or in `[package]`, no nested workspace above 
 it inherits the approved policy of the root workspace, so a new crate can come with its code. Any other lints, every
 change of `[workspace.lints]` (an added `allow` too), an existing manifest and a symlink stay gates.
 
+A repair of a manifest that does not parse is the one case where a manifest passes alone although its lint tables
+cannot be compared with the fork: the PR changes nothing but such manifests (no other file, not even a README), each
+is invalid TOML at the fork and at `--base` (it exists in both, valid UTF-8), and valid now (a regular UTF-8 file, no
+symlink on the way). The commit that broke it is searched on the first-parent line (`git log --first-parent
+--topo-order`, at most 50 commits touching the file) from the fork and from `--base`: the first commit where it
+does not parse and its first parent has a readable version (a file created broken, moved or without a readable
+ancestor has none). The fork must lie on the first-parent line of the default branch, and the manifest must not parse
+at the tip of the default branch either (when main is readable again, the PR is no repair). The searches from the
+fork, from `--base` and from the tip must find the same breaking commit, and the new manifest must have exactly the
+lint tables of its first parent (all tables of one commit, never mixed). That PR is a gate PR of its own (class Z3:
+reviewed alone) and passes with a note; anything else stays as it was. The guarantee assumes a default branch made
+of merged PRs (a merge commit whose first parent is the previous tip, or a squash); direct pushes, fast-forwards and
+rebases put the commits of a PR on the line and are
+outside the trust boundary (they bypass every gate anyway, ADR 0002).
+
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
 into counts as a gate, so a symlink changes with code only in a PR of its own. The first PR that adds
 `.masz/config.toml` (none at the fork) is exempt: entering the rules moves gates and code together."""
@@ -40,24 +55,12 @@ from maszynownia.common import (
     matches,
     parse_config,
 )
+from maszynownia.trace.separation_repair import Repair, _main_line, _only_repairs, refusal
+from maszynownia.trace.separation_toml import _SHOWN, _UNREADABLE, LINT_TABLES, _linked, _parse, _strict, _table
 
 TITLE = "gate files and code change in separate PRs"
-LINT_TABLES: dict[str, tuple[tuple[str, ...], ...]] = {
-    "Cargo.toml": (("lints",), ("workspace", "lints")),
-    "pyproject.toml": (("tool", "ruff"), ("tool", "mypy")),
-}
-_UNREADABLE = object()
 _SYMLINK = "120000"
 _MASZ = CONFIG_PATH.split("/", 1)[0]
-_SHOWN = 3  # code paths named in the message
-
-
-def _table(doc: object, keys: tuple[str, ...]) -> object:
-    for key in keys:
-        if not isinstance(doc, dict):
-            return None
-        doc = doc.get(key)
-    return doc
 
 
 def _drop(doc: dict[str, object], keys: tuple[str, ...]) -> dict[str, object]:
@@ -80,15 +83,6 @@ def _without(doc: dict[str, object], tables: Iterable[tuple[str, ...]]) -> dict[
     for keys in tables:
         doc = _drop(doc, keys)
     return doc
-
-
-def _parse(text: str | None) -> object:
-    if text is None:
-        return {}
-    try:
-        return tomllib.loads(text)
-    except tomllib.TOMLDecodeError:
-        return _UNREADABLE
 
 
 def _split_change(old: str | None, new: str | None, tables: tuple[tuple[str, ...], ...]) -> tuple[bool, bool]:
@@ -228,13 +222,6 @@ def _config_at(repo: Repo, commit: str, links: frozenset[str]) -> Globbed | obje
     return config.trace.code, config.gates.paths, config.trace.tests
 
 
-def _strict(text: str | None) -> str | None:
-    """None stays None; text with bytes that were not UTF-8 (decoded as surrogates) is unreadable."""
-    if text is not None:
-        text.encode("utf-8")  # raises UnicodeEncodeError on surrogates
-    return text
-
-
 _INHERITED = {"workspace": True}  # `[lints] workspace = true`: the member takes the workspace lints as they are
 _CARGO = "Cargo.toml"
 
@@ -282,12 +269,6 @@ def _inherits_root_policy(repo: Repo, path: str) -> bool:
     return True
 
 
-def _linked(repo: Repo, path: str) -> bool:
-    """The path or a directory on the way to it is a symlink on disk (tracked or not)."""
-    full = repo.root / path
-    return full.is_symlink() or any(parent.is_symlink() for parent in full.parents if repo.root in parent.parents)
-
-
 def _manifest_change(
     repo: Repo, commits: tuple[str, ...], path: str, tables: tuple[tuple[str, ...], ...], *, moved: bool
 ) -> tuple[bool, bool]:
@@ -299,7 +280,7 @@ def _manifest_change(
     if _linked(repo, path):
         return True, True
     try:
-        current = full.read_text(encoding="utf-8") if full.is_file() else None
+        current = full.read_text(encoding="utf-8", newline="") if full.is_file() else None
         versions = [_strict(repo.read_at(commit, path, raw=True)) for commit in commits]
     except UnicodeError:
         return True, True
@@ -372,7 +353,12 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         configs = [_config_at(repo, commit, tree.committed[commit]) for commit in commits]
         if all(config is _ABSENT for config in configs):  # the PR that enters the rules
             return RuleResult("U9", TITLE, [])
-        gate, code, whole = classify(repo, changed, tuple(commits), _rules(trace, gates, configs, tree))
+        rules = _rules(trace, gates, configs, tree)
+        gate, code, whole = classify(repo, changed, tuple(commits), rules)
+        context = Repair(
+            tuple(commits), _main_line(repo, repo.main_ref, tuple(commits), changed) if gate and code else None
+        )
+        repaired = _only_repairs(repo, changed, rules, context) if gate and code else []
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
         return RuleResult("U9", TITLE, [Finding("U9", ".", message, Status.UNMEASURED)])
@@ -383,6 +369,13 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
             "(defaults used)"
         )
         findings.append(Finding("U9", CONFIG_PATH, message, Status.UNMEASURED))
+    if repaired:
+        notes = [
+            f"U9 {path}: repair of a manifest that did not parse at the fork and at the base; its lint tables are "
+            "those of the commit before the break (a gate PR of its own, class Z3: review it alone, ADR 0002)"
+            for path in repaired
+        ]
+        return RuleResult("U9", TITLE, findings, notes)
     if not gate or not code or _indivisible({*gate, *code}, whole):
         return RuleResult("U9", TITLE, findings)
     shown = ", ".join(code[:_SHOWN]) + (", ..." if len(code) > _SHOWN else "")
@@ -390,4 +383,5 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
         f"gate file changed together with code ({shown}): split the gate change into its own PR "
         "(ADR 0014: loosening a gate is Z3 and is reviewed on its own)"
     )
+    message += refusal(repo, context)
     return RuleResult("U9", TITLE, [*findings, *(Finding("U9", path, message) for path in gate)])

@@ -11,7 +11,8 @@ from conftest import commit, git, write_file
 from process import messages
 
 from maszynownia.common import open_repo
-from maszynownia.trace.separation import LINT_TABLES, _manifest_change
+from maszynownia.trace.separation import _manifest_change
+from maszynownia.trace.separation_toml import LINT_TABLES
 
 CONFIG = '[trace]\njunit = "optional"\ncode = ["**/src/**", "**/Cargo.toml"]\n'
 ROOT = '[workspace]\nmembers = ["crates/*"]\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
