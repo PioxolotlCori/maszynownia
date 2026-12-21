@@ -19,11 +19,13 @@ is invalid TOML at the fork and at `--base` (it exists in both, valid UTF-8), an
 symlink on the way). The commit that broke it is searched on the first-parent line (`git log --first-parent
 --topo-order`, at most 50 commits touching the file) from the fork and from `--base`: the first commit where it
 does not parse and its first parent has a readable version (a file created broken, moved or without a readable
-ancestor has none). The fork must lie on the first-parent line of the default branch. Both searches must find one,
-their first parents must have the same lint tables, and the new manifest must have exactly them (all tables of one
-commit, never mixed). That PR is a gate PR of its own (class Z3: reviewed alone) and passes with a note; anything
-else stays as it was. The guarantee assumes a default branch made of merged PRs (a merge commit whose first parent is
-the previous tip, or a squash); direct pushes, fast-forwards and rebases put the commits of a PR on the line and are
+ancestor has none). The fork must lie on the first-parent line of the default branch, and the manifest must not parse
+at the tip of the default branch either (when main is readable again, the PR is no repair). The searches from the
+fork, from `--base` and from the tip must find the same breaking commit, and the new manifest must have exactly the
+lint tables of its first parent (all tables of one commit, never mixed). That PR is a gate PR of its own (class Z3:
+reviewed alone) and passes with a note; anything else stays as it was. The guarantee assumes a default branch made
+of merged PRs (a merge commit whose first parent is the previous tip, or a squash); direct pushes, fast-forwards and
+rebases put the commits of a PR on the line and are
 outside the trust boundary (they bypass every gate anyway, ADR 0002).
 
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
@@ -344,10 +346,10 @@ def _broken_toml(repo: Repo, commit: str, path: str) -> bool:
         return False
 
 
-def _before_the_break(repo: Repo, point: str, path: str) -> dict[str, object] | None:
-    """The first parent of the commit that broke `path`, on the first-parent line back from `point`: the first commit
-    where the manifest is unreadable and its first parent has a readable one. None when there is none in reach (created
-    broken, moved, no readable ancestor, or older than the limit)."""
+def _before_the_break(repo: Repo, point: str, path: str) -> tuple[str, dict[str, object]] | None:
+    """The commit that broke `path` and its first parent's table, on the first-parent line back from `point`: the first
+    commit where the manifest is unreadable and its first parent has a readable one. None when there is none in reach
+    (created broken, moved, no readable ancestor, or older than the limit)."""
     log = git(repo.root, "log", "--first-parent", "--topo-order", f"-n{_HISTORY}", "--format=%H %P", point, "--", path)
     for line in log.splitlines():
         commit, *parents = line.split()
@@ -355,7 +357,7 @@ def _before_the_break(repo: Repo, point: str, path: str) -> dict[str, object] | 
             return None
         parent = _state(repo, parents[0], path)
         if isinstance(parent, dict):
-            return parent
+            return commit, parent
         if parent is None:
             return None
     return None
@@ -367,21 +369,23 @@ class Repair:
     (None when git cannot read it) and the manifests that were repairs by shape only (for the message)."""
 
     commits: tuple[str, ...]
-    main: set[str] | None
+    main: tuple[str, set[str]] | None  # the tip of the default branch and the commits of its first-parent line
     refused: list[str] = field(default_factory=list)
 
 
-def _main_line(repo: Repo, ref: str) -> set[str] | None:
-    """The commits on the first-parent line of `ref` (the default branch), None when git cannot read it."""
+def _main_line(repo: Repo, ref: str) -> tuple[str, set[str]] | None:
+    """The tip of `ref` (the default branch) and the commits on its first-parent line; None when git cannot read it."""
     try:
-        return set(git(repo.root, "rev-list", "--first-parent", ref).split())
+        tip = git(repo.root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
+        return tip, set(git(repo.root, "rev-list", "--first-parent", tip).split())
     except GitError:
         return None
 
 
 def _repair(repo: Repo, context: Repair, path: str) -> bool:
-    """`path` is invalid TOML at the fork and at the base, valid TOML now, the fork lies on the main line, and the
-    lint tables are exactly those of the parent of the breaking commit, which both searches find."""
+    """`path` is invalid TOML at the fork, at the base and at the tip of the default branch, valid TOML now, the fork
+    lies on the main line, the three searches find the same breaking commit, and the lint tables are exactly those
+    of its first parent."""
     full = repo.root / path
     if _linked(repo, path) or not full.is_file():
         return False
@@ -393,16 +397,23 @@ def _repair(repo: Repo, context: Repair, path: str) -> bool:
     if not isinstance(current, dict) or not all(_broken_toml(repo, commit, path) for commit in commits):
         return False
     context.refused.append(path)
-    if context.main is None or commits[0] not in context.main:
-        return False
-    found = [_before_the_break(repo, commit, path) for commit in commits]
-    before = found[0]
+    before = _earliest_parent(repo, context, path)
     tables = LINT_TABLES[PurePosixPath(path).name]
-    return before is not None and all(
-        parent is not None
-        and all(_table(parent, keys) == _table(before, keys) == _table(current, keys) for keys in tables)
-        for parent in found
-    )
+    return before is not None and all(_table(before, keys) == _table(current, keys) for keys in tables)
+
+
+def _earliest_parent(repo: Repo, context: Repair, path: str) -> dict[str, object] | None:
+    """The table of the first parent of the breaking commit, when the fork lies on the main line, the default branch
+    is unreadable too, and the searches from the fork, the base and the tip find the same breaking commit."""
+    if context.main is None or context.commits[0] not in context.main[1]:
+        return None
+    tip = context.main[0]
+    if not _broken_toml(repo, tip, path):
+        return None  # the default branch is readable (repaired already): an ordinary change, not a repair
+    found = [_before_the_break(repo, commit, path) for commit in (*context.commits, tip)]
+    if any(item is None for item in found) or len({item[0] for item in found if item}) != 1:
+        return None
+    return found[0][1] if found[0] else None
 
 
 def _only_repairs(repo: Repo, changed: Iterable[str], rules: Globs, context: Repair) -> list[str]:

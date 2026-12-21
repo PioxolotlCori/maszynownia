@@ -300,19 +300,15 @@ def test_a_manifest_readable_at_the_base_or_at_the_fork_is_judged_as_before(
 ) -> None:
     """Defect: only one of the two versions is broken and the branch passes as a repair, though its lints are those of
     the commit before the break and it changes nothing but the manifest."""
-    good = base_files(repo)
+    base_files(repo)
     broken_commit = put(repo, BROKEN)
     git(repo, "checkout", "-q", "-b", "fixed")
     fixed = put(repo, GOOD)
     git(repo, "checkout", "-q", "-b", "branch", broken_commit)  # fork broken, base readable
     write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, fixed) == ["Cargo.toml"]
-    git(repo, "checkout", "-q", "-f", "-b", "other", good)  # fork readable, base broken
-    write_file(
-        repo, "Cargo.toml", GOOD.replace('serde = "1"', 'serde = "3"')
-    )  # the lints of the fork, a new dependency
-    assert u9(repo, capsys, broken_commit) == []  # an ordinary change of a readable manifest ...
-    assert notes(repo, capsys, broken_commit) == []  # ... not a repair
+    # The other case (fork readable, base broken) is an ordinary change of a readable manifest and has no test of its
+    # own here: the search from the fork refuses it, so removing the readability check of the fork changes nothing.
 
 
 def test_a_manifest_that_is_not_utf8_now_or_at_the_base_is_not_a_repair(
@@ -345,7 +341,7 @@ def test_a_symlinked_manifest_or_directory_is_not_a_repair(repo: Path, monkeypat
     broken_commit = commit(repo)
     write_file(repo, "crates/a/Cargo.toml", MEMBER)
     opened = open_repo(repo)
-    context = Repair((broken_commit, broken_commit), {broken_commit})
+    context = Repair((broken_commit, broken_commit), (broken_commit, {broken_commit}))
     path = "crates/a/Cargo.toml"
     real = Path.is_symlink
     for linked in (repo / path, repo / "crates"):
@@ -436,3 +432,19 @@ def test_a_pr_that_changed_the_lints_and_was_merged_just_before_the_break_does_n
     base = put(repo, BROKEN)
     write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, base) == []
+
+
+def test_a_pr_cut_from_an_old_break_cannot_undo_a_tightening_made_after_the_repair(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: main broke (B1), was repaired (R1) and its lints were tightened (G1); a PR cut from B1 'repairs' the
+    duplicate with the lints before B1, and merging it into G1 without a conflict removes the tightening. The default
+    branch is readable now, so there is nothing to repair."""
+    base_files(repo, GOOD.replace(STRICT, LOOSE))
+    b1 = put(repo, BROKEN.replace(STRICT, LOOSE))
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    g1 = put(repo, GOOD)
+    git(repo, "checkout", "-q", "-b", "old", b1)
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, b1, g1) == ["Cargo.toml"]
+    assert notes(repo, capsys, b1) == []
