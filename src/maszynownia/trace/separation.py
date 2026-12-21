@@ -19,12 +19,12 @@ is invalid TOML at the fork and at `--base` (it exists in both, valid UTF-8), an
 symlink on the way). The commit that broke it is searched on the first-parent line (`git log --first-parent
 --topo-order`, at most 50 commits touching the file) from the fork and from `--base`: the first commit where it
 does not parse and its first parent has a readable version (a file created broken, moved or without a readable
-ancestor has none). The lint tables of that first parent are trusted only when every other parent of the breaking
-commit has a readable manifest with the same tables and the first parent did not change them in the commit before
-(a merge that brings other lints in, or a PR that loosens a lint and breaks the file next, is refused). Both searches
-must find one, their first parents must have the same lint tables, and the new manifest must have exactly them (all
-tables of one commit, never mixed). That PR is a gate PR of its own (class Z3:
-reviewed alone) and passes with a note; anything else stays as it was.
+ancestor has none). The fork must lie on the first-parent line of the default branch. Both searches must find one,
+their first parents must have the same lint tables, and the new manifest must have exactly them (all tables of one
+commit, never mixed). That PR is a gate PR of its own (class Z3: reviewed alone) and passes with a note; anything
+else stays as it was. The guarantee assumes a default branch made of merged PRs (a merge commit whose first parent is
+the previous tip, or a squash); direct pushes, fast-forwards and rebases put the commits of a PR on the line and are
+outside the trust boundary (they bypass every gate anyway, ADR 0002).
 
 Symlinks are not analysed (owner decision 19.12.2026): every changed symlink and every path a symlink points to or
 into counts as a gate, so a symlink changes with code only in a PR of its own. The first PR that adds
@@ -63,7 +63,6 @@ _UNREADABLE = object()
 _SYMLINK = "120000"
 _MASZ = CONFIG_PATH.split("/", 1)[0]
 _SHOWN = 3  # code paths named in the message
-_CHAIN = 10  # repairs of repairs followed back to the earliest break
 _HISTORY = 50  # commits of the main line touching a broken manifest that are searched for the one that broke it
 
 
@@ -345,7 +344,7 @@ def _broken_toml(repo: Repo, commit: str, path: str) -> bool:
         return False
 
 
-def _before_the_break(repo: Repo, point: str, path: str, depth: int = 0) -> dict[str, object] | None:
+def _before_the_break(repo: Repo, point: str, path: str) -> dict[str, object] | None:
     """The first parent of the commit that broke `path`, on the first-parent line back from `point`: the first commit
     where the manifest is unreadable and its first parent has a readable one. None when there is none in reach (created
     broken, moved, no readable ancestor, or older than the limit)."""
@@ -356,33 +355,10 @@ def _before_the_break(repo: Repo, point: str, path: str, depth: int = 0) -> dict
             return None
         parent = _state(repo, parents[0], path)
         if isinstance(parent, dict):
-            if not _approved(repo, parents[0], parents[1:], path, parent):
-                return None
-            # the first parent may itself be a repair (fast-forward or rebase keeps the commits of a PR on the main
-            # line): then the lints are those before the earliest break of the chain
-            above = git(repo.root, "rev-list", "--parents", "-n", "1", parents[0]).split()[1:]
-            if above and _state(repo, above[0], path) is _UNREADABLE:
-                return _before_the_break(repo, above[0], path, depth + 1) if depth < _CHAIN else None
             return parent
         if parent is None:
             return None
     return None
-
-
-def _approved(repo: Repo, parent: str, others: list[str], path: str, doc: dict[str, object]) -> bool:
-    """The lint tables of the first parent of the breaking commit can be trusted: every other parent of that commit has
-    a readable manifest with the same tables (a merge that brings other lints in is refused, so is an unreadable or
-    missing one), and the first parent did not itself change them in the commit before (a PR that loosens a lint and
-    breaks the file in the next commit is refused). A first parent that created the file or came from an unreadable
-    one (an earlier repair, reviewed alone) has nothing to compare with."""
-    tables = LINT_TABLES[PurePosixPath(path).name]
-    for other in others:
-        state = _state(repo, other, path)
-        if not isinstance(state, dict) or any(_table(state, keys) != _table(doc, keys) for keys in tables):
-            return False
-    grandparents = git(repo.root, "rev-list", "--parents", "-n", "1", parent).split()[1:]
-    before = _state(repo, grandparents[0], path) if grandparents else None
-    return not isinstance(before, dict) or all(_table(before, keys) == _table(doc, keys) for keys in tables)
 
 
 @dataclass

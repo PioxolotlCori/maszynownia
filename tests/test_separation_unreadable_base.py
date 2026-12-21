@@ -128,8 +128,8 @@ def test_loose_lints_that_came_in_through_a_merge_cannot_be_kept_by_the_repair(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Defect: a PR loosens the lints in an intermediate commit and breaks the file, is merged with --no-ff, and the
-    repair keeps the loose lints because some commit of that PR had them (the merge brings a parent that does not
-    parse, so no lint table of the merge can be trusted)."""
+    repair keeps the loose lints because some commit of that PR had them; the lints of the first parent (the main
+    before the merge) are the only ones that count."""
     base_files(repo)
     git(repo, "checkout", "-q", "-b", "q")
     put(repo, GOOD.replace(STRICT, LOOSE))
@@ -137,46 +137,10 @@ def test_loose_lints_that_came_in_through_a_merge_cannot_be_kept_by_the_repair(
     git(repo, "checkout", "-q", "master")
     base = merge_in(repo, "q")
     git(repo, "checkout", "-q", "-b", "fix")
-    for text in (GOOD.replace(STRICT, LOOSE), GOOD):
-        write_file(repo, "Cargo.toml", text)
-        assert u9(repo, capsys, base) == ["Cargo.toml"]
-
-
-def test_a_merge_that_brings_other_lints_by_a_fast_forwarded_branch_is_refused(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Defect: an old branch with loose lints merges main (the merge breaks the file) and main fast-forwards to it; the
-    first parent is the strict main, the second one the loose branch, and the repair takes either as 'before'."""
-    base_files(repo)
-    git(repo, "checkout", "-q", "-b", "old")
-    put(repo, GOOD.replace(STRICT, LOOSE))
-    git(repo, "checkout", "-q", "master")
-    put(repo, GOOD.replace('z = "1"', 'z = "1"\nzz = "1"'))
-    git(repo, "checkout", "-q", "old")
-    git(repo, "merge", "-q", "--no-ff", "--no-commit", "master")
-    write_file(repo, "Cargo.toml", BROKEN.replace(STRICT, LOOSE))
-    git(repo, "add", "-A")
-    git(repo, "commit", "-q", "-m", "merge main into old")
-    git(repo, "checkout", "-q", "master")
-    git(repo, "merge", "-q", "--ff-only", "old")
-    base = git(repo, "rev-parse", "HEAD")
-    git(repo, "checkout", "-q", "-b", "fix")
-    for text in (GOOD.replace(STRICT, LOOSE), GOOD):
-        write_file(repo, "Cargo.toml", text)
-        assert u9(repo, capsys, base) == ["Cargo.toml"]
-
-
-def test_a_pr_that_loosens_a_lint_and_breaks_the_file_in_the_next_commit_is_refused(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Defect: rebase-and-merge puts [loosen, break] on the main line, and the first parent of the break has the loose
-    lints, which the repair is then allowed to keep."""
-    base_files(repo)
-    put(repo, GOOD.replace(STRICT, LOOSE))
-    base = put(repo, BROKEN.replace(STRICT, LOOSE))
-    for text in (GOOD.replace(STRICT, LOOSE), GOOD):
-        write_file(repo, "Cargo.toml", text)
-        assert u9(repo, capsys, base) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, base) == ["Cargo.toml"]
+    write_file(repo, "Cargo.toml", GOOD)
+    assert u9(repo, capsys, base) == []
 
 
 def test_tables_of_two_parents_are_not_mixed(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -215,10 +179,9 @@ def test_an_old_fork_point_and_a_newer_break_must_agree(repo: Path, capsys: pyte
     put(repo, GOOD.replace(STRICT, LOOSE))
     base = put(repo, BROKEN.replace(STRICT, LOOSE))
     git(repo, "checkout", "-q", "-b", "fix", old)
-    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))  # the lints of the repair in between
-    assert u9(repo, capsys, base) == ["Cargo.toml"]
-    write_file(repo, "Cargo.toml", GOOD)  # the lints before the earliest break of the chain: both searches agree
-    assert u9(repo, capsys, base) == []
+    for text in (GOOD, GOOD.replace(STRICT, LOOSE)):
+        write_file(repo, "Cargo.toml", text)
+        assert u9(repo, capsys, base) == ["Cargo.toml"]
 
 
 def test_the_fork_and_the_base_that_agree_pass(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -345,8 +308,11 @@ def test_a_manifest_readable_at_the_base_or_at_the_fork_is_judged_as_before(
     write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, fixed) == ["Cargo.toml"]
     git(repo, "checkout", "-q", "-f", "-b", "other", good)  # fork readable, base broken
-    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE).replace('serde = "1"', 'serde = "3"'))
-    assert u9(repo, capsys, broken_commit) == ["Cargo.toml"]
+    write_file(
+        repo, "Cargo.toml", GOOD.replace('serde = "1"', 'serde = "3"')
+    )  # the lints of the fork, a new dependency
+    assert u9(repo, capsys, broken_commit) == []  # an ordinary change of a readable manifest ...
+    assert notes(repo, capsys, broken_commit) == []  # ... not a repair
 
 
 def test_a_manifest_that_is_not_utf8_now_or_at_the_base_is_not_a_repair(
@@ -438,29 +404,3 @@ def test_without_the_default_branch_ref_the_repair_is_refused_and_says_so(
     found = messages(repo, capsys, "--base", broken).get("U9", [])
     assert [line.split(":", 1)[0] for line in found] == ["Cargo.toml"]
     assert "origin/main" in " ".join(found)
-
-
-@pytest.mark.parametrize("how", ["fast-forward", "rebase"])
-def test_commits_of_a_pr_that_loosened_the_lints_and_broke_again_stay_on_the_main_line(
-    repo: Path, capsys: pytest.CaptureFixture[str], how: str
-) -> None:
-    """Defect: fast-forward and rebase put the commits of a PR on the main line: [repair with loose lints, break].
-    A repair that keeps the loose lints is allowed because the commit before the last break is that repair."""
-    base_files(repo)
-    put(repo, BROKEN)
-    git(repo, "checkout", "-q", "-b", "f")
-    put(repo, GOOD.replace(STRICT, LOOSE))
-    put(repo, BROKEN.replace(STRICT, LOOSE))
-    git(repo, "checkout", "-q", "master")
-    if how == "rebase":
-        put(repo, BROKEN + "# main moved on\n")
-        git(repo, "checkout", "-q", "f")
-        git(repo, "rebase", "-q", "-X", "theirs", "master")
-        git(repo, "checkout", "-q", "master")
-    git(repo, "merge", "-q", "--ff-only", "f")
-    tip = git(repo, "rev-parse", "HEAD")
-    git(repo, "checkout", "-q", "-b", "fix")
-    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
-    assert u9(repo, capsys, tip) == ["Cargo.toml"]
-    write_file(repo, "Cargo.toml", GOOD)
-    assert u9(repo, capsys, tip) == []
