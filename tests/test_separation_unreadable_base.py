@@ -11,7 +11,7 @@ from conftest import commit, git, write_file
 from process import messages, run
 
 from maszynownia.common import open_repo
-from maszynownia.trace.separation import Repair, _repair
+from maszynownia.trace.separation_repair import Repair, _repair
 
 CONFIG = '[trace]\njunit = "optional"\ncode = ["**/src/**", "**/Cargo.toml", "**/pyproject.toml"]\n'
 STRICT = '\n[workspace.lints.rust]\nunsafe_code = "forbid"\n'
@@ -298,10 +298,11 @@ def test_the_manifest_removed_at_the_base_is_not_a_repair(repo: Path, capsys: py
 def test_a_manifest_readable_at_the_base_or_at_the_fork_is_judged_as_before(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Behaviour, not a mutation test: when only one of the two versions is broken the PR is not a repair. Fork broken
-    and base readable (main was repaired meanwhile): refused. Fork readable and base broken: the PR changes a dependency
-    of a readable manifest, an ordinary change that passes without a note. (The check that the fork and the base are
-    both broken is also made by the search from the fork, so removing one of the two changes nothing here.)"""
+    """Defect: a PR is judged as a repair, or a readable manifest is refused, when only one of the two versions is
+    broken. Fork broken and base readable (main was repaired meanwhile): refused. Fork readable and base broken: the PR
+    changes a dependency of a readable manifest, an ordinary change that passes without a note. (The check that the
+    fork and the base are both broken is also made by the search from the fork, so removing one of the two changes
+    nothing here.)"""
     good = base_files(repo)
     broken_commit = put(repo, BROKEN)
     git(repo, "checkout", "-q", "-b", "fixed")
