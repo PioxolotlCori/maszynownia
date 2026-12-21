@@ -371,13 +371,25 @@ class Repair:
     commits: tuple[str, ...]
     main: tuple[str, set[str]] | None  # the tip of the default branch and the commits of its first-parent line
     refused: list[str] = field(default_factory=list)
+    reason: str = ""  # why a repair by shape was refused, when one of the conditions of the history is the cause
 
 
-def _main_line(repo: Repo, ref: str) -> tuple[str, set[str]] | None:
-    """The tip of `ref` (the default branch) and the commits on its first-parent line; None when git cannot read it."""
+def _main_line(repo: Repo, ref: str, commits: tuple[str, ...], paths: Iterable[str]) -> tuple[str, set[str]] | None:
+    """The tip of `ref` (the default branch) to check "main does not parse now" against, and the commits on its
+    first-parent line; None when git cannot read it.
+
+    In a run after a push (`--base` is the previous tip) HEAD is the commit that was just merged and `ref` points to it,
+    so a merged repair would meet a readable tip. When HEAD lies on the main line, is not one of the compared commits
+    and the manifests are as committed, the tip to check is the first parent of HEAD: main just before that merge (a
+    squash too). A run for a PR never has its HEAD on the main line, so nothing changes there."""
     try:
         tip = git(repo.root, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
-        return tip, set(git(repo.root, "rev-list", "--first-parent", tip).split())
+        line = set(git(repo.root, "rev-list", "--first-parent", tip).split())
+        head = git(repo.root, "rev-parse", "--verify", "HEAD^{commit}").strip()
+        if head in line and head not in commits and not git(repo.root, "status", "--porcelain", "--", *sorted(paths)):
+            parents = git(repo.root, "rev-list", "--parents", "-n", "1", head).split()[1:]
+            tip = parents[0] if parents else tip
+        return tip, line
     except GitError:
         return None
 
@@ -409,9 +421,13 @@ def _earliest_parent(repo: Repo, context: Repair, path: str) -> dict[str, object
         return None
     tip = context.main[0]
     if not _broken_toml(repo, tip, path):
+        context.reason = f"{repo.main_ref} parses again: rebase onto it, there is nothing to repair"
         return None  # the default branch is readable (repaired already): an ordinary change, not a repair
     found = [_before_the_break(repo, commit, path) for commit in (*context.commits, tip)]
-    if any(item is None for item in found) or len({item[0] for item in found if item}) != 1:
+    if any(item is None for item in found):
+        return None
+    if len({item[0] for item in found if item}) != 1:
+        context.reason = "the fork point, the base and the tip of the default branch were broken by different commits"
         return None
     return found[0][1] if found[0] else None
 
@@ -488,7 +504,9 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
             return RuleResult("U9", TITLE, [])
         rules = _rules(trace, gates, configs, tree)
         gate, code, whole = classify(repo, changed, tuple(commits), rules)
-        context = Repair(tuple(commits), _main_line(repo, repo.main_ref) if gate and code else None)
+        context = Repair(
+            tuple(commits), _main_line(repo, repo.main_ref, tuple(commits), changed) if gate and code else None
+        )
         repaired = _only_repairs(repo, changed, rules, context) if gate and code else []
     except GitError as exc:
         message = f"cannot read base {revision!r}: {exc}"
@@ -516,6 +534,8 @@ def check_separation(repo: Repo, trace: TraceConfig, gates: GatesConfig, base: s
     )
     if context.refused:
         main = repo.main_ref
+        if context.reason:
+            message += f"; {context.reason}"
         message += (
             "; a manifest that does not parse can be repaired only alone in the PR and only with the lint tables of "
             f"the commit before it broke ({', '.join(context.refused[:_SHOWN])}), from a fork point on the "

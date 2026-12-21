@@ -298,17 +298,21 @@ def test_the_manifest_removed_at_the_base_is_not_a_repair(repo: Path, capsys: py
 def test_a_manifest_readable_at_the_base_or_at_the_fork_is_judged_as_before(
     repo: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: only one of the two versions is broken and the branch passes as a repair, though its lints are those of
-    the commit before the break and it changes nothing but the manifest."""
-    base_files(repo)
+    """Behaviour, not a mutation test: when only one of the two versions is broken the PR is not a repair. Fork broken
+    and base readable (main was repaired meanwhile): refused. Fork readable and base broken: the PR changes a dependency
+    of a readable manifest, an ordinary change that passes without a note. (The check that the fork and the base are
+    both broken is also made by the search from the fork, so removing one of the two changes nothing here.)"""
+    good = base_files(repo)
     broken_commit = put(repo, BROKEN)
     git(repo, "checkout", "-q", "-b", "fixed")
     fixed = put(repo, GOOD)
     git(repo, "checkout", "-q", "-b", "branch", broken_commit)  # fork broken, base readable
     write_file(repo, "Cargo.toml", GOOD)
     assert u9(repo, capsys, fixed) == ["Cargo.toml"]
-    # The other case (fork readable, base broken) is an ordinary change of a readable manifest and has no test of its
-    # own here: the search from the fork refuses it, so removing the readability check of the fork changes nothing.
+    git(repo, "checkout", "-q", "-f", "-b", "other", good)  # fork readable, base broken
+    write_file(repo, "Cargo.toml", GOOD.replace('serde = "1"', 'serde = "3"'))
+    assert u9(repo, capsys, broken_commit) == []
+    assert notes(repo, capsys, broken_commit) == []
 
 
 def test_a_manifest_that_is_not_utf8_now_or_at_the_base_is_not_a_repair(
@@ -448,3 +452,53 @@ def test_a_pr_cut_from_an_old_break_cannot_undo_a_tightening_made_after_the_repa
     write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
     assert u9(repo, capsys, b1, g1) == ["Cargo.toml"]
     assert notes(repo, capsys, b1) == []
+
+
+@pytest.mark.parametrize("how", ["merge-commit", "squash"])
+def test_the_run_after_the_merge_of_a_repair_passes_with_the_head_as_the_new_tip(
+    repo: Path, capsys: pytest.CaptureFixture[str], how: str
+) -> None:
+    """Defect: CI runs on main after the push with `--base` = the previous tip; HEAD is the merged repair and
+    origin/main points to it, so main looks readable and the repair commit itself fails U9."""
+    base_files(repo)
+    before = put(repo, BROKEN)
+    git(repo, "checkout", "-q", "-b", "fix")
+    put(repo, GOOD)
+    git(repo, "checkout", "-q", "master")
+    if how == "merge-commit":
+        head = merge_in(repo, "fix")
+    else:
+        git(repo, "merge", "-q", "--squash", "fix")
+        git(repo, "commit", "-q", "-m", "squash fix")
+        head = git(repo, "rev-parse", "HEAD")
+    assert u9(repo, capsys, before, head) == []
+    assert len(notes(repo, capsys, before)) == 1
+
+
+def test_the_run_after_a_tightening_that_followed_the_repair_still_fails(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: HEAD is G1 (a tightening after the repair) and `--base` the old break; the head rule must not make this
+    look like a repair. Main before G1 parses, so there is nothing to repair, and the message says so."""
+    base_files(repo, GOOD.replace(STRICT, LOOSE))
+    b1 = put(repo, BROKEN.replace(STRICT, LOOSE))
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    g1 = put(repo, GOOD)
+    assert u9(repo, capsys, b1, g1) == ["Cargo.toml"]
+    assert "parses again" in u9_message(repo, capsys, b1, g1)
+
+
+def test_a_new_break_after_a_repair_is_another_breaking_commit_and_the_message_says_so(
+    repo: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a PR cut from the first break (B1) is judged against the second one (B2); the searches find different
+    breaking commits and the PR is no repair."""
+    base_files(repo, GOOD.replace(STRICT, LOOSE))
+    b1 = put(repo, BROKEN.replace(STRICT, LOOSE))
+    put(repo, GOOD.replace(STRICT, LOOSE))
+    put(repo, GOOD)
+    b2 = put(repo, BROKEN)
+    git(repo, "checkout", "-q", "-b", "fix", b1)
+    write_file(repo, "Cargo.toml", GOOD.replace(STRICT, LOOSE))
+    assert u9(repo, capsys, b2) == ["Cargo.toml"]
+    assert "different commits" in u9_message(repo, capsys, b2)
