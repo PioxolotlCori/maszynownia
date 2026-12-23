@@ -34,7 +34,9 @@ SECURITY_REVIEWED = "Z3"  # a verdict accepts this class only with a security re
 PROPOSAL = "proposal.md"
 STATE = "stan.md"
 BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
-_BACKLOG_LINE = re.compile(r"^- +`?([a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
+# an ID is one name, optionally one `archive/` segment (the ID of an archived change, ADR 0015 pt 3): no deeper path
+_BACKLOG_LINE = re.compile(r"^- +`?((?:archive/)?[a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
+_ARCHIVE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}-(?=[a-z0-9])")
 _H2 = re.compile(r"^ {0,3}##(?:[ \t]|$)")
 _DOT = r"(?:(?<=[0-9])\.[0-9]+)*"  # dots only between digits
 _MODEL_NAME = re.compile(rf"^[a-z][a-z0-9]*{_DOT}(?:-[a-z0-9]+{_DOT})*$")
@@ -251,8 +253,20 @@ def _substitute_model_problem(reviewer: str, writer: str) -> str | None:
     return None
 
 
+def _backlog_names(change: str) -> set[str]:
+    """The names a backlog line may use for a change: its ID, and for an archived one also the name it had before.
+
+    `openspec archive` moves `<name>` to `archive/<date>-<name>`; the line written before closing (`- <name>`) must
+    still match, or U6 (archive before merging) and U5 (line in the backlog) contradict each other (ADR 0015 pt 3).
+    """
+    if not change.startswith("archive/"):
+        return {change}
+    bare = change.removeprefix("archive/")
+    return {change, bare, _ARCHIVE_DATE.sub("", bare, count=1)}
+
+
 def _backlog_problems(repo: Repo, change: str, fields: dict[str, str]) -> list[str]:
-    if fields.get(INDEPENDENCE) != SUBSTITUTE or change in backlog(repo):
+    if fields.get(INDEPENDENCE) != SUBSTITUTE or _backlog_names(change) & backlog(repo):
         return []
     return [f"a {SUBSTITUTE} review needs the line `- {change}` in {BACKLOG} until another provider reviews it"]
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -185,3 +186,47 @@ def test_author_without_a_line_word_or_chatgpt_brand_cannot_be_told_apart(
             ATTEMPT,
         )
         assert accept_on_verdict(repo, capsys)[0] == 1, model
+
+
+def _archive_accepted_substitute(repo: Path, capsys: pytest.CaptureFixture[str], backlog_text: str | None) -> list[str]:
+    """A substitute-accepted change moved to the archive; the U5 findings about the backlog line."""
+    make_change(repo, author=AUTHOR)
+    write_file(repo, ".masz/zalegle-recenzje.md", "- logout\n")
+    substitute(repo, ATTEMPT)
+    assert accept_on_verdict(repo, capsys)[0] == 0
+    commit(repo)
+    shutil.move(repo / CHANGE.rstrip("/"), repo / "openspec/changes/archive/2026-12-23-logout")
+    if backlog_text is None:
+        (repo / ".masz/zalegle-recenzje.md").unlink()
+    else:
+        write_file(repo, ".masz/zalegle-recenzje.md", backlog_text)
+    found = messages(repo, capsys, "--base", "HEAD").get("U5", [])
+    return [line for line in found if "zalegle-recenzje" in line]
+
+
+@pytest.mark.parametrize("text", ["- logout\n", "- archive/2026-12-23-logout\n", "- `logout`\n"])
+def test_archived_substitute_change_passes_with_its_backlog_line(
+    repo: Path, capsys: pytest.CaptureFixture[str], text: str
+) -> None:
+    """Defect: U6 demands archiving before merge, U5 a line the archived ID (`archive/<date>-<name>`) never matched."""
+    assert _archive_accepted_substitute(repo, capsys, text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        None,
+        "# Backlog\n",
+        "- archive/../logout\n",
+        "- archive/a/logout\n",
+        "- archive/archive/2026-12-23-logout\n",
+        "- ../logout\n",
+        "- archive/2026-12-23-other\n",
+        "- archive/\n",
+    ],
+)
+def test_archived_substitute_change_needs_a_valid_backlog_line(
+    repo: Path, capsys: pytest.CaptureFixture[str], text: str | None
+) -> None:
+    """Defect: no line, or a malformed ID (path climbing, several segments), counts as the change's backlog line."""
+    assert _archive_accepted_substitute(repo, capsys, text)
