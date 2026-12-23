@@ -236,7 +236,7 @@ def test_archived_substitute_change_needs_a_valid_backlog_line(
 
 
 def test_only_a_leading_archive_date_is_dropped_from_the_name() -> None:
-    """A date inside the name is part of it: `- release-notes` must not cover `archive/release-2026-12-23-notes`."""
+    """Defect: a date inside the name was dropped, so `- release-notes` covered `archive/release-2026-12-23-notes`."""
     assert _backlog_names("archive/release-2026-12-23-notes") == {
         "archive/release-2026-12-23-notes",
         "release-2026-12-23-notes",
