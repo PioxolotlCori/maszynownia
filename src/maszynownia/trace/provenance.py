@@ -36,7 +36,7 @@ STATE = "stan.md"
 BACKLOG = ".masz/zalegle-recenzje.md"  # changes accepted on a substitute review, until another provider reviews them
 # an ID is one name, optionally one `archive/` segment (the ID of an archived change, ADR 0015 pt 3): no deeper path
 _BACKLOG_LINE = re.compile(r"^- +`?((?:archive/)?[a-z0-9][a-z0-9-]*)`?(?::|\s|$)")
-_ARCHIVE_DATE = re.compile(r"\d{4}-\d{2}-\d{2}-(?=[a-z0-9])")
+_ARCHIVE_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}-(?=[a-z0-9])")
 _H2 = re.compile(r"^ {0,3}##(?:[ \t]|$)")
 _DOT = r"(?:(?<=[0-9])\.[0-9]+)*"  # dots only between digits
 _MODEL_NAME = re.compile(rf"^[a-z][a-z0-9]*{_DOT}(?:-[a-z0-9]+{_DOT})*$")

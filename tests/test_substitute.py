@@ -9,6 +9,7 @@ import pytest
 from conftest import commit, write_file
 from process import CHANGE, accept_on_verdict, make_change, messages, verdict
 
+from maszynownia.trace.provenance import _backlog_names
 from maszynownia.trace.verdict import ACCEPTED
 
 AUTHOR = "anthropic/claude-opus-5-5"
@@ -204,7 +205,9 @@ def _archive_accepted_substitute(repo: Path, capsys: pytest.CaptureFixture[str],
     return [line for line in found if "zalegle-recenzje" in line]
 
 
-@pytest.mark.parametrize("text", ["- logout\n", "- archive/2026-12-23-logout\n", "- `logout`\n"])
+@pytest.mark.parametrize(
+    "text", ["- logout\n", "- archive/2026-12-23-logout\n", "- 2026-12-23-logout\n", "- `logout`\n"]
+)
 def test_archived_substitute_change_passes_with_its_backlog_line(
     repo: Path, capsys: pytest.CaptureFixture[str], text: str
 ) -> None:
@@ -230,3 +233,13 @@ def test_archived_substitute_change_needs_a_valid_backlog_line(
 ) -> None:
     """Defect: no line, or a malformed ID (path climbing, several segments), counts as the change's backlog line."""
     assert _archive_accepted_substitute(repo, capsys, text)
+
+
+def test_only_a_leading_archive_date_is_dropped_from_the_name() -> None:
+    """A date inside the name is part of it: `- release-notes` must not cover `archive/release-2026-12-23-notes`."""
+    assert _backlog_names("archive/release-2026-12-23-notes") == {
+        "archive/release-2026-12-23-notes",
+        "release-2026-12-23-notes",
+    }
+    assert _backlog_names("archive/2026-12-23-logout") == {"archive/2026-12-23-logout", "2026-12-23-logout", "logout"}
+    assert _backlog_names("logout") == {"logout"}
