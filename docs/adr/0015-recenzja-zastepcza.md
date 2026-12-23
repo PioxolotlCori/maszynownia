@@ -60,7 +60,8 @@ Wybrana opcja: A.
    zmiana znika z pliku (nie ma sekcji „zrobione”). Gdy inny dostawca wraca,
    orkiestratorka puszcza jego recenzję całego diffu każdej zaległej zmiany; P1/P2 = PR z poprawką (zwykła klasa),
    potem linia znika (w PR-ze z wynikiem recenzji w opisie). Dopóki zmiana jest otwarta, U5 nie pozwala usunąć jej
-   linii.
+   linii. Zmiana zarchiwizowana ma id `archive/<data>-<nazwa>`: pasuje do niego linia z tym id oraz z samą
+   `<nazwą>` sprzed archiwizacji, z datą albo bez (jeden segment `archive/`, bez głębszych ścieżek).
 4. **Recenzja diffu przy scalaniu Z1/Z2** („bez P1 i P2”) idzie w tej samej kolejności; zastępczą zaznacza opis PR
    („recenzja zastępcza”, próba), a PR trafia do zaległych recenzji tak samo (`- pr-<numer>`).
 5. **Widoczność:** podsumowanie dnia podaje liczbę przyjęć zastępczych i zaległości; zaległość starsza niż 7 dni
