@@ -163,6 +163,56 @@ def test_u6_scenario_id_in_sub_bullet_is_reported(traced: Path, capsys: pytest.C
     assert found == [("U6", "openspec/changes/logout/tasks.md", "ERROR")]
 
 
+def open_change(root: Path, tasks: str, result: str | None = None) -> None:
+    """An open `logout` change with one delta scenario; `result` also writes its marked test and that JUnit outcome."""
+    write_file(root, "openspec/changes/logout/specs/auth/spec.md", DELTA)
+    write_file(root, "openspec/changes/logout/tasks.md", tasks)
+    if result is None:
+        return
+    write_file(root, "tests/test_logout.py", python_test("test_logout", "AUTH-002.1"))
+    cases = [("tests.test_auth", "test_good", "passed"), ("tests.test_auth", "test_bad", "passed")]
+    write_file(root, ".masz/tmp/junit.xml", junit(*cases, ("tests.test_logout", "test_logout", result)))
+
+
+TICKED = "- [x] 1.1 Logout endpoint (AUTH-002.1)\n- [x] 1.2 Logout button (AUTH-002.1)\n- [ ] 1.3 Docs\n"
+
+
+def test_u6_ticked_task_without_test(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a task is ticked as done although no test proves its scenario, so the build looks finished."""
+    open_change(traced, TICKED)
+    code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
+    assert code == 1
+    assert found == [("U6", "openspec/changes/logout/tasks.md", "ERROR")]
+
+
+@pytest.mark.parametrize(("tick", "result"), [(" ", None), ("x", "passed")])
+def test_u6_unticked_or_tested_task_passes(
+    traced: Path, capsys: pytest.CaptureFixture[str], tick: str, result: str | None
+) -> None:
+    """Defect: planned but unbuilt work, or a tested task, is reported, so a change can never be built in steps."""
+    open_change(traced, f"- [{tick}] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n", result)
+    assert check(traced, capsys, "--base", "HEAD", *junit_arg(traced)) == (0, [])
+
+
+def test_u4_ticked_task_with_skipped_test(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a skipped test is enough to tick a task, so its scenario is never proven."""
+    open_change(traced, TICKED, "skipped")
+    code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
+    assert code == 1
+    assert found == [("U4", "tests/test_logout.py", "ERROR")]
+
+
+def test_u6_ticked_task_without_test_is_not_debt(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the missing test of a ticked task is written into the baseline and silently accepted."""
+    open_change(traced, TICKED)
+    assert main(["baseline", "--write", "--root", str(traced)]) == 0
+    capsys.readouterr()
+    assert json.loads((traced / ".masz/baseline.json").read_text(encoding="utf-8")) == []
+    code, found = check(traced, capsys, "--base", "HEAD", *junit_arg(traced))
+    assert code == 1
+    assert found == [("U6", "openspec/changes/logout/tasks.md", "ERROR")]
+
+
 def test_stan_shows_delta_scenario_coverage(traced: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: `masz stan` hides which scenarios of an open change have a passing test, so building is blind."""
     delta = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Ends", "AUTH-002.2 Twice")

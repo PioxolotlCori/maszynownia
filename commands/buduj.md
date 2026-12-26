@@ -40,7 +40,8 @@ i 0017 maszynowni); D1 robisz sama i meldujesz w `stan.md`.
       dla tego zadania, potem `masz tura zamknij` (każda zmiana w drzewie = tura odrzucona; cofnij zmiany i porzuć
       turę `masz tura porzuc`, werdykt takiej tury jest nieważny - uruchom weryfikację ponownie). Werdykt
       `NIEZGODNE` = nowa tura budowy dla poprawki.
-   6. Odhacz zadanie w `tasks.md` (`- [x]`; hak H2 to przepuszcza, bo odhaczenie nie zmienia sumy planu), dopisz
+   6. Odhacz zadanie w `tasks.md` (`- [x]`; hak H2 to przepuszcza, bo odhaczenie nie zmienia sumy planu) dopiero,
+      gdy każdy jego scenariusz ma test ze znacznikiem (U6); bez testu zostaje nieodhaczone. Dopisz
       werdykt do `werdykty.md` zmiany (szablon `${CLAUDE_PLUGIN_ROOT}/templates/change/werdykty.md`: numer
       zadania, `ZGODNE`, commit tury budowy, `weryfikatorka-zgodnosci`), zaktualizuj w `stan.md` licznik zadań
       i następny krok i zacommituj te pliki sama (poza turą, przed następną).

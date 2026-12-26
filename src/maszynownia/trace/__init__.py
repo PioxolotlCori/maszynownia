@@ -47,7 +47,7 @@ def _raw_rules(repo: Repo, config: TraceConfig, base: str | None, junit: list[Pa
         check_markers_known(docs, markers),
         check_results(markers, cases, unmeasured),
         check_acceptance(repo, config, base),
-        check_tasks(repo, docs, base),
+        check_tasks(repo, docs, base, markers),
         check_origin(repo, base),
         check_description(repo, config, base),
     ]
