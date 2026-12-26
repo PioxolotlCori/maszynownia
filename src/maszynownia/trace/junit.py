@@ -20,6 +20,7 @@ class Case:
     name: str
     file: str
     outcome: Outcome
+    status: str = ""  # GUT only (`pass`, `fail`, `pending`, `no asserts`)
 
     @property
     def base_name(self) -> str:
@@ -48,8 +49,8 @@ class _Reader:
     def end(self, tag: str) -> None:
         if tag == "testcase" and self._open is not None:
             attrs = self._open
-            case = Case(attrs.get("classname", ""), attrs.get("name", ""), attrs.get("file", ""), self._outcome)
-            self.cases.append(case)
+            names = (attrs.get("classname", ""), attrs.get("name", ""), attrs.get("file", ""))
+            self.cases.append(Case(*names, self._outcome, attrs.get("status", "")))
             self._open = None
 
 
