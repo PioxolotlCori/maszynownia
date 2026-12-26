@@ -11,6 +11,9 @@ Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/`
 kopii wg README maszynowni). Do człowieka idą tylko pytania `[D3]` (ADR 0009, 0014 i 0017 maszynowni); D3 bez
 odpowiedzi = czekasz, nigdy nie zakładasz zgody.
 
+Mała zmiana (`**Tryb**: mała` w `proposal.md`) nie ma `stan.md` ani `design.md`: to, co niżej ich dotyczy, pomijasz,
+a `recenzja.md` zapisujesz jak przy pełnej.
+
 1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, `recenzja.md` w katalogu zmiany zapisuje wynik recenzji
    całego diffu na innym modelu niż autorka, bez P1/P2 (`buduj`, krok 4),
    a tabela „Pytania do człowieka” w `stan.md` nie ma otwartych D3. Inaczej przerwij i wypisz, czego brakuje.

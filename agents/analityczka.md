@@ -23,7 +23,8 @@ które główna sesja zadaje człowiekowi, i założenia, które główna sesja 
    jest dostępne.
 5. Commitujesz swoje pliki sama (conventional commits, np. `docs(<id>): proposal and delta`). Zmieniasz tylko pliki
    w katalogu zmiany: nie uruchamiasz `masz akceptuj` (akceptację zapisuje orkiestratorka), nie piszesz
-   `akceptacja.yaml`, `recenzja.md`, `design.md` ani `tasks.md`, nie ruszasz kodu ani testów.
+   `akceptacja.yaml`, `recenzja.md`, `design.md` ani `tasks.md`, nie ruszasz kodu ani testów. Wyjątek: przy małej
+   zmianie (komenda `zmiana`, „Wybór drogi”) piszesz też `tasks.md`, a `proposal.md` z szablonu `mala.md`.
 
 Raport (krótko): pliki; wymagania jako `ID + zdanie + liczba scenariuszy`; klasa z wyzwalaczami; założenia
 z briefu; założenia D1 z powodem; pytania D3 z rekomendacją i tym, co blokują; wynik poleceń z kroku 4.

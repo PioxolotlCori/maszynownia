@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from maszynownia.common import Repo
 from maszynownia.trace.acceptance import (
     ACCEPTANCE,
+    STAGES,
     AcceptanceError,
     Entry,
     active_changes,
@@ -23,6 +24,7 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
+from maszynownia.trace.small import MODE_LINE, is_small, mode_problems, small_problems
 from maszynownia.trace.specs import load_specs
 
 _AUTHOR_FILES = ("stan.md", "proposal.md")
@@ -93,10 +95,8 @@ def _spec_problems(repo: Repo, change: str, sums: dict[str, str]) -> list[str]:
     return problems
 
 
-def _plan_problems(repo: Repo, change: str, entries: dict[str, Entry], sums: dict[str, str]) -> list[str]:
-    if "spec" not in entries:
-        return ["the spec is not accepted yet (masz akceptuj --etap spec first)"]
-    problems = drift(entries["spec"].sha256, current_sums(repo, change, "spec"))
+def _plan_problems(repo: Repo, change: str, sums: dict[str, str]) -> list[str]:
+    problems = []
     if "tasks.md" not in sums:
         problems.append("tasks.md is missing")
     problems.extend(f.line() for f in uncovered_scenarios(repo, change, load_specs(repo)))
@@ -117,8 +117,37 @@ def _save(repo: Repo, change: str, entries: dict[str, Entry]) -> None:
         path.unlink()
 
 
-def accept(repo: Repo, change: str, stage: str, kto: str, dowod: str) -> str:
-    """Record the acceptance with checksums of the accepted files; AcceptanceError when the stage is not ready."""
+def _check_path(repo: Repo, change: str, stage: str | None) -> None:
+    """A small change takes no `--etap`, a full one needs it."""
+    small = is_small(repo, change)
+    if small and stage is not None:
+        raise AcceptanceError(
+            f"{change!r} is a small change: one acceptance covers spec and plan, run without --etap "
+            f"(or remove `{MODE_LINE}` from proposal.md to take the full path)"
+        )
+    if not small and stage is None:
+        hints = mode_problems(repo, change) or ["pass --etap spec or --etap plan"]
+        raise AcceptanceError(f"{change!r} is a full change: " + "; ".join(hints))
+
+
+def _ready(repo: Repo, change: str, stage: str, entries: dict[str, Entry], sums: dict[str, str]) -> list[str]:
+    if stage == "spec":
+        return _spec_problems(repo, change, sums)
+    if "spec" not in entries:
+        return ["the spec is not accepted yet (masz akceptuj --etap spec first)"]
+    return drift(entries["spec"].sha256, current_sums(repo, change, "spec")) + _plan_problems(repo, change, sums)
+
+
+def _small_ready(repo: Repo, change: str, sums: dict[str, dict[str, str]]) -> list[str]:
+    problems = _spec_problems(repo, change, sums["spec"]) + _plan_problems(repo, change, sums["plan"])
+    return problems + small_problems(repo, change, load_specs(repo))
+
+
+def accept(repo: Repo, change: str, stage: str | None, kto: str, dowod: str) -> str:
+    """Record the acceptance with checksums of the accepted files; AcceptanceError when the stage is not ready.
+
+    Without a stage (a small change) both entries are written at once, or none.
+    """
     if not kto.strip():
         raise AcceptanceError("--kto must not be empty")
     if not dowod.strip():
@@ -126,19 +155,26 @@ def accept(repo: Repo, change: str, stage: str, kto: str, dowod: str) -> str:
     entries = _load(repo, change)
     if problem := author_problem(repo, change, kto):
         raise AcceptanceError(problem)
-    sums = current_sums(repo, change, stage)
-    problems = _spec_problems(repo, change, sums) if stage == "spec" else _plan_problems(repo, change, entries, sums)
+    _check_path(repo, change, stage)
+    stages = STAGES if stage is None else (stage,)
+    sums = {name: current_sums(repo, change, name) for name in stages}
+    problems = _small_ready(repo, change, sums) if stage is None else _ready(repo, change, stage, entries, sums[stage])
+    label = " and ".join(stages)
     if problems:
-        raise AcceptanceError(f"{stage} of {change!r} is not ready: " + "; ".join(problems))
+        raise AcceptanceError(f"{label} of {change!r} is not ready: " + "; ".join(problems))
     when = datetime.now(UTC).isoformat(timespec="seconds")
-    entries[stage] = Entry(kto.strip(), when, dowod.strip(), sums)
+    for name in stages:
+        entries[name] = Entry(kto.strip(), when, dowod.strip(), sums[name])
     _save(repo, change, entries)
-    return f"{change}: {stage} accepted by {kto.strip()} at {when} ({len(sums)} files: {', '.join(sorted(sums))})"
+    files = sorted(name for part in sums.values() for name in part)
+    return f"{change}: {label} accepted by {kto.strip()} at {when} ({len(files)} files: {', '.join(files)})"
 
 
-def withdraw(repo: Repo, change: str, stage: str) -> str:
+def withdraw(repo: Repo, change: str, stage: str | None) -> str:
     """Remove an acceptance (the spec takes the plan with it: a plan rests on the accepted spec)."""
     entries = _load(repo, change)
-    removed = [name for name in (("spec", "plan") if stage == "spec" else ("plan",)) if entries.pop(name, None)]
+    _check_path(repo, change, stage)
+    names = ("plan",) if stage == "plan" else STAGES
+    removed = [name for name in names if entries.pop(name, None)]
     _save(repo, change, entries)
     return f"{change}: withdrawn {', '.join(removed) or 'nothing (not accepted)'}"

@@ -1,5 +1,5 @@
 ---
-description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka) oraz stan.md; kończy przyjęciem specyfikacji (recenzja na innym modelu niż autorka, przy Z3 recenzja bezpieczeństwa; produkcja klienta - pytanie D3)
+description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka) oraz stan.md; mała zmiana ma też tasks.md i jedno przyjęcie bez planu; kończy przyjęciem specyfikacji (recenzja na innym modelu niż autorka, przy Z3 recenzja bezpieczeństwa; produkcja klienta - pytanie D3)
 argument-hint: <opis zmiany albo ścieżka do briefu>
 ---
 
@@ -21,6 +21,27 @@ Do człowieka idą tylko pytania `[D3]` (ADR 0017): produkcja klienta, krok, kt�
 sekretu, konto właściciela, polecenie administratora; pytanie tylko o ten krok), sprzeczność bez zapisanej decyzji,
 czerwony test spoza listy znanych błędów lokalnych w README repo, zmiana reguł procesu. Sam wyzwalacz Z3 nie jest
 pytaniem do człowieka.
+
+## Wybór drogi (ADR 0019 maszynowni)
+
+Przed pisaniem plików zdecyduj (D1), czy zmiana jest mała. Mała jest tylko, gdy spełnia wszystko: klasa Z2 (albo Z1;
+każdy wyzwalacz Z3 = droga pełna), najwyżej 8 scenariuszy w delcie (`MODIFIED` liczy się z całym blokiem) i delta bez
+`REMOVED` i `RENAMED`. Wątpliwość = droga pełna; `masz akceptuj` i `masz check` (U5) pilnują warunków.
+
+Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „jedno przyjęcie”:
+
+- `proposal.md` powstaje z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/mala.md` (do 25 linii): po co, co się
+  zmienia, poza zakresem, dokładnie `**Tryb**: mała`, jedna linia `**Klasa**: Z2` (albo `Z1`) i `Autorka:`.
+  Sekcji z kroku 4 nie dodajesz, linii zaczynającej się od `Klasa:` nie powtarzasz.
+- `tasks.md` (pola wyboru z identyfikatorami scenariuszy, jak w komendzie `plan` krok 4) powstaje razem z deltą.
+  Bez `design.md`, `stan.md`, komendy `plan` i retrospektywy.
+- Jedno przyjęcie specyfikacji i planu po recenzji na innym modelu niż autorka:
+  `masz akceptuj <id> --kto <dostawca/model> --dowod "<wynik, data, uwagi>"` (bez `--etap`; zapisuje oba wpisy
+  albo żaden; `--wycofaj` usuwa oba). Potem od razu `buduj`.
+- Zmiana przestała być mała (Z3, więcej scenariuszy, usunięcie wymagania): wycofaj przyjęcie, usuń linię
+  `**Tryb**: mała` i idź drogą pełną. Recenzentka może tego zażądać, np. gdy jedną zmianę pocięto na kilka.
+
+## Kroki
 
 1. Przeczytaj `openspec/config.yaml`, `.masz/config.toml`, specyfikacje dotkniętych zdolności w `openspec/specs/` i ADR
    w `docs/adr/`. Uruchom `masz stan`, żeby zobaczyć otwarte zmiany i zajęte identyfikatory (a z nich prefiksy).
@@ -75,7 +96,7 @@ pytaniem do człowieka.
      sama i zapisuje to w `stan.md`.
 5. Sprawdź: `masz check --base --local` (U1 musi być zielone; `--local` pomija U4 bez raportu JUnit,
    nigdy w CI) oraz `openspec validate <id> --strict`, jeśli OpenSpec CLI jest dostępne.
-6. Zakończ przyjęciem specyfikacji wg klasy (ADR 0006 i 0014 maszynowni); bez niego nie ma planu ani budowy.
+6. Zmiana pełna: zakończ przyjęciem specyfikacji wg klasy (ADR 0006 i 0014 maszynowni); bez niego nie ma planu ani budowy.
    Podsumowanie: wymagania jako `ID + zdanie + liczba scenariuszy`, założenia, poza zakresem, pytania otwarte D3.
    - Z2 i Z3: sesja kończy się prośbą do orkiestratorki o recenzję specyfikacji na innym modelu niż autorka (osobna
      sesja, tylko do odczytu, model podany wprost; inny dostawca mile widziany, nie wymagany, ADR 0019). Przy

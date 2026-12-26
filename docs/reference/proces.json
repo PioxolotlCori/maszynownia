@@ -6,8 +6,8 @@
       "id": "zmiana",
       "command": "commands/zmiana.md",
       "who": ["glowna-sesja", "analityczka", "recenzentka-innego-modelu", "czlowiek", "orkiestratorka"],
-      "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z linią Autorka: dostawca i model)"],
-      "closes": "przyjęcie specyfikacji: recenzja na innym modelu niż autorka, przy Z3 bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis z notatką przez orkiestratorkę",
+      "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z linią Autorka: dostawca i model)", "mała zmiana: proposal.md z linią Tryb: mała, delta i tasks.md, bez stan.md"],
+      "closes": "przyjęcie specyfikacji: recenzja na innym modelu niż autorka, przy Z3 bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis z notatką przez orkiestratorkę; mała zmiana: jedno przyjęcie specyfikacji i planu (masz akceptuj bez --etap), bez etapu plan",
       "acceptance": "spec",
       "adr": ["0004", "0006", "0012", "0014", "0017", "0019"]
     },

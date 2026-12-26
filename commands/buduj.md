@@ -11,6 +11,10 @@ Komendę prowadzi główna sesja; zadania robią agentki. `masz` jak w komendzie
 przez `uvx`). Do człowieka idą tylko pytania `[D3]` (ADR 0009, 0014 i 0017 maszynowni); D1 robisz sama i meldujesz
 w `stan.md`.
 
+Mała zmiana (`**Tryb**: mała` w `proposal.md`, ADR 0019 maszynowni) nie ma `design.md` ani `stan.md`: kroki o nich
+pomijasz (decyzje bierzesz z `proposal.md`, a w kroku 1 nic nie zapisujesz), a jej przyjęcie wycofuje się jednym
+`masz akceptuj <id> --wycofaj`, bez `--etap` (kroki 5 i 6).
+
 1. `masz stan`: jeśli zmiana nie ma etapu `plan accepted` albo ma problemy z sumami, przerwij. Akceptacja planu to
    krok między komendami (zapis orkiestratorki po recenzji na innym modelu niż autorka, albo po odpowiedzi właściciela przy produkcji klienta), więc etap
    ustawia dopiero ta komenda: w `stan.md` zapisz akceptację planu (kto, kiedy - z `masz stan`) i budowę „w toku,

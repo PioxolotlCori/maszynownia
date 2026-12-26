@@ -18,6 +18,14 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.markers import Marker
 from maszynownia.trace.origin import new_archives
+from maszynownia.trace.small import (
+    delta_docs,
+    delta_paths,
+    is_small,
+    mode_problems,
+    only_adds,
+    small_problems,
+)
 from maszynownia.trace.specs import ARCHIVE_DIR, SpecDoc
 
 _TASK = re.compile(r"^[ \t]*[-*][ \t]+\[( |x|X)\][ \t]+(.*)$", re.MULTILINE)
@@ -45,12 +53,38 @@ def _sum_findings(repo: Repo, change: str) -> tuple[list[Finding], set[str]]:
     return findings, set(entries)
 
 
-def _archive_findings(repo: Repo, base: str | None) -> list[Finding]:
+def _small_findings(repo: Repo, change: str) -> list[Finding]:
+    """A small change meets its conditions, whoever wrote its acceptance."""
+    problems = mode_problems(repo, change)
+    if is_small(repo, change):
+        problems += small_problems(repo, change, delta_docs(repo, change))
+    return [Finding("U5", change_dir(change) + "proposal.md", problem) for problem in problems]
+
+
+def _unplanned(repo: Repo, change: str, builds: bool) -> list[Finding]:
+    """A delta without tasks.md would skip the plan acceptance: allowed only for added requirements without code."""
+    if change_dir(change) + "tasks.md" in repo.files or not delta_paths(repo, change):
+        return []
+    if not builds and only_adds(repo, change):
+        return []
+    message = (
+        "archived with a delta spec and no tasks.md; only a diff without code that just adds requirements "
+        "may skip the plan"
+    )
+    return [Finding("U5", change_dir(change), message)]
+
+
+def _archive_findings(repo: Repo, config: TraceConfig, base: str | None) -> list[Finding]:
     """Changes archived in this diff carry their acceptances (spec; plan when planned), unchanged since."""
     findings = []
-    for change in new_archives(repo, base):
+    changes = new_archives(repo, base)
+    builds = base is not None and bool(changes) and any(matches(p, config.code) for p in repo.changed_since(base))
+    for change in changes:
         drifted, stages = _sum_findings(repo, change)
         findings.extend(drifted)
+        findings.extend(_small_findings(repo, change))
+        if base is not None:  # without a base old archives cannot be told from new ones
+            findings.extend(_unplanned(repo, change, builds))
         planned = change_dir(change) + "tasks.md" in repo.files
         missing = [stage for stage in STAGES if stage not in stages and (stage == "spec" or planned)]
         if missing:
@@ -64,13 +98,14 @@ def check_acceptance(repo: Repo, config: TraceConfig, base: str | None) -> RuleR
     title = "changes with code are accepted and unchanged since"
     changes = active_changes(repo)
     try:
-        findings = _archive_findings(repo, base)
+        findings = _archive_findings(repo, config, base)
     except GitError as exc:
         findings = [Finding("U5", ARCHIVE_DIR, f"cannot read base {base!r}: {exc}", Status.UNMEASURED)]
     accepted: dict[str, set[str]] = {}
     for change in changes:
         drifted, stages = _sum_findings(repo, change)
         findings.extend(drifted)
+        findings.extend(_small_findings(repo, change))
         accepted[change] = stages
     if not changes:
         return RuleResult("U5", title, findings)
