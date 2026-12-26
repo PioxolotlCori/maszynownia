@@ -146,7 +146,7 @@ Kontrakt `masz-stan/1` zostaje bez zmian; `proces.json` traci etap, rolę i bram
 
 Usunięcie sprawdzeń nie może zaczerwienić niczego, co jest zielone. Zaostrzenia są cztery: test dla odhaczonego zadania
 (0 braków w 16 otwartych zmianach 10 repozytoriów i w 39 starszych stanach `main` siedmiu z nich), warunki małej
-zmiany (linii `**Tryb**` nie ma żadna z 48 zmian), `docs/specs/` (nie ma w żadnym repo) i treść w U7, która dotyczy
+zmiany (linii `**Tryb**` nie ma żadna z 48 zmian), `docs/specs/` (nie ma w żadnym repo usługi) i treść w U7, która dotyczy
 tylko
 archiwów z bieżącego diffu. Ręcznych poprawek nie trzeba; pliki trivy na liście U9 działają od następnego PR-a.
 

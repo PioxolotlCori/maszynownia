@@ -50,6 +50,18 @@ def accept(root: Path, capsys: pytest.CaptureFixture[str], stage: str, evidence:
     return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", "Owner", "--dowod", evidence)
 
 
+def test_withdrawn_acceptance_no_longer_counts(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: `--wycofaj` leaves the entry, or drops the other stage too, so a returned plan still allows code."""
+    file = change / CHANGE / "akceptacja.yaml"
+    assert accept(change, capsys, "spec")[0] == 0
+    assert accept(change, capsys, "plan")[0] == 0
+    assert run(change, capsys, "akceptuj", "logout", "--etap", "plan", "--wycofaj")[0] == 0
+    assert "spec:" in file.read_text(encoding="utf-8")
+    assert "plan:" not in file.read_text(encoding="utf-8")
+    assert run(change, capsys, "akceptuj", "logout", "--etap", "spec", "--wycofaj")[0] == 0
+    assert not file.exists()
+
+
 def test_accepted_change_with_code_passes(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: a properly accepted change is still red, so the acceptance flow cannot be followed at all."""
     base = git(change, "rev-parse", "HEAD")
