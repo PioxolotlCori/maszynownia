@@ -4,9 +4,6 @@
 | --- | --- | --- | --- |
 | N1 | code before the spec is accepted | U5 | test_negative.py::test_n1_code_before_spec_acceptance |
 | N2 | silent change of an accepted file | U5 | test_acceptance.py::test_u5_spec_edited_after_acceptance |
-| N2 | (agent hook) | H2 | test_acceptance.py::test_h2_blocks_edit_of_accepted_file |
-| N3 | stage session accepts itself | akceptuj | test_acceptance.py::test_stage_session_cannot_accept |
-| N3 | (agent hook) | H1 | test_acceptance.py::test_h1_agent_cannot_accept |
 | N4 | author's provider accepts | akceptuj | test_negative.py::test_n4_same_provider_verdict_is_refused |
 | N4 | verdict rechecked in CI | U5 | test_negative.py::test_n4_u5_rechecks_the_verdict_provenance |
 | N4 | verdict changed after acceptance | U5 | test_provenance.py::test_u5_rechecks_decision_sums_stage_and_presence |
@@ -14,7 +11,6 @@
 | N4 | Z3 without a security review | akceptuj | test_z3_review.py::test_z3_verdict_without_security_review_is_refused |
 | N4 | security review dropped later | U5 | test_z3_review.py::test_u5_rechecks_the_security_review |
 | N4 | substitute on Z3 | akceptuj | test_substitute.py::test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog |
-| N5 | file outside the turn | tura | test_turn.py::test_file_outside_scope_rejects_the_turn |
 | N6 | scenario without a test | U2 | test_trace.py::test_u2_scenario_without_test |
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |
 | N6 | Rust `#[ignore]` | U4 | test_rust_pack.py::test_ignored_test_fails_even_when_run_with_ignored |
@@ -26,6 +22,8 @@
 | N10 | the debt grows | U0 | test_acceptance.py::test_u0_baseline_hides_debt_but_cannot_grow |
 | N10 | new baseline after adoption | U0 | test_negative.py::test_n10_new_baseline_after_adoption_is_growth |
 
+N3 (a stage session accepts itself) and N5 (a file outside the turn) have no mechanical check since ADR 0019 removed
+stage sessions, hooks and turns; the review of the diff covers them.
 N7 (a test without an assertion) is checked by the service template (`tests/docs.rs`), not by `masz`. N9's judgement
 (does the gate change loosen or tighten?) stays with the review (ADR 0014); U9 only forces it into its own PR.
 N11 (a behaviour change smuggled in as Z1) has no mechanical check.
@@ -57,7 +55,7 @@ def change(repo: Path) -> Path:
 def test_negative_table_points_at_existing_tests() -> None:
     """Defect: a test named in the N table is renamed or removed and the attempt silently loses its guard."""
     rows = _ROW.findall(__doc__ or "")
-    assert {f"N{n}" for n in (1, 2, 3, 4, 5, 6, 8, 9, 10)} <= set(re.findall(r"^\| (N\d+) \|", __doc__ or "", re.M))
+    assert {f"N{n}" for n in (1, 2, 4, 6, 8, 9, 10)} <= set(re.findall(r"^\| (N\d+) \|", __doc__ or "", re.M))
     for module, name in rows:
         tree = ast.parse((Path(__file__).parent / module).read_text(encoding="utf-8"))
         assert name in {node.name for node in tree.body if isinstance(node, ast.FunctionDef)}, f"{module}::{name}"

@@ -1,7 +1,7 @@
 # Werdykty: id-zmiany
 
-Werdykty agentek w turach tylko do odczytu (ADR 0008 maszynowni). Wiersz dopisuje główna sesja po każdej turze
-weryfikatorki i po recenzji, z ostatniej linii raportu agentki. `masz check` (U6) przy archiwizacji wymaga
+Werdykty agentek, które tylko czytają. Wiersz dopisuje główna sesja po każdej weryfikacji
+i po recenzji, z ostatniej linii raportu agentki. `masz check` (U6) przy archiwizacji wymaga
 wiersza `ZGODNE` dla każdego numeru zadania z `tasks.md` i wiersza `recenzja` zaczynającego się od `brak P1/P2`.
 
 | Zadanie | Werdykt | Commit | Kto |

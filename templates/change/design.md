@@ -1,7 +1,7 @@
 # Projekt: id-zmiany
 
 Plan techniczny zaakceptowanej specyfikacji (komenda `plan`). Plik jest objęty akceptacją planu: po
-`masz akceptuj <id> --etap plan` zmiana wymaga wycofania akceptacji (hak H2).
+`masz akceptuj <id> --etap plan` zmiana wymaga wycofania akceptacji (U5 sprawdza sumy).
 
 ## Kontekst
 

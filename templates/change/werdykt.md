@@ -1,7 +1,7 @@
 # Werdykt recenzentki: etap zmiany id-zmiany
 
-Plik `werdykt-spec.md` albo `werdykt-plan.md` w katalogu zmiany (ADR 0014 maszynowni). Pisze go orkiestratorka poza
-sesją etapu z ustrukturyzowanej odpowiedzi recenzentki innego dostawcy (sesja recenzentki tylko czyta); sumy liczy
+Plik `werdykt-spec.md` albo `werdykt-plan.md` w katalogu zmiany (ADR 0014 maszynowni). Pisze go orkiestratorka
+z ustrukturyzowanej odpowiedzi recenzentki innego dostawcy (sesja recenzentki tylko czyta); sumy liczy
 orkiestratorka tak samo jak `masz akceptuj` (końce linii ujednolicone, w `tasks.md` odhaczone pola jak puste).
 `masz akceptuj <id> --etap <etap> --dowod werdykt-<etap>.md` przyjmuje etap tylko przy decyzji `PRZYJMUJĘ` i sumach
 zgodnych z bieżącymi plikami. Linie pól i tabelę sum zostaw w tym formacie: `masz` czyta pola tylko przed pierwszą sekcją `##`, sumy tylko

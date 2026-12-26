@@ -27,7 +27,6 @@ from maszynownia.trace import (
     AcceptanceError,
     accept,
     load_cases,
-    pre_tool_use,
     render_status,
     run_trace_rules,
     status,
@@ -35,7 +34,6 @@ from maszynownia.trace import (
     withdraw,
     write_baseline,
 )
-from maszynownia.turn import commit_guard
 from maszynownia.versions import VersionsError, check_pins, load_versions, remote_tags
 
 # `masz check --base` without a value: the config decides (origin/<[repo] default_branch>).
@@ -74,7 +72,7 @@ def check(args: argparse.Namespace) -> int:
         repo.main_ref = config.repo.default_base
         base = config.repo.default_base if args.base == DEFAULT_BASE else args.base
         results = _default_base_readable(repo, base) if args.base == DEFAULT_BASE else []
-        results += run_layout_rules(repo, config.layout, base)
+        results += run_layout_rules(repo, config.layout)
         results += run_trace_rules(repo, config.trace, base, args.junit, config.gates)
     report(results, args.json)
     return 0 if all(result.passed for result in results) else 1
@@ -191,19 +189,3 @@ def wersje(args: argparse.Namespace) -> int:
     if any(s.state == "unmeasured" for s in states):
         return 1
     return 3 if any(s.state == "dirty" for s in states) else 0
-
-
-def hook(args: argparse.Namespace) -> int:
-    """Claude Code PreToolUse protocol (H1, H2, H3): JSON on stdin; a deny decision on stdout, nothing to allow."""
-    try:
-        payload = json.loads(sys.stdin.read())
-        if isinstance(payload, dict):
-            reason = pre_tool_use(payload) or commit_guard(payload)
-        else:
-            reason = "hook input is not a JSON object"
-    except json.JSONDecodeError as exc:
-        reason = f"hook input is not JSON ({exc}); refusing because nothing could be checked"
-    if reason is not None:
-        decision = {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}
-        print(json.dumps({"hookSpecificOutput": decision}, ensure_ascii=False))
-    return 0

@@ -200,8 +200,8 @@ def test_stan_shows_ignored_rust_test_as_not_passed(crate: Path, capsys: pytest.
     assert '"skipped"' in payload
 
 
-def test_marked_unit_tests_are_not_code_for_described_changes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: adding markers to `src/**/tests.rs` in a description change fails U8 as a code change (review P2)"""
+def test_marked_unit_tests_are_not_code_for_gates(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a unit test in `src/**/tests.rs` counts as code, so a gate cannot change together with its own test."""
     trace = PACK["trace"]
     write_file(
         repo,
@@ -210,13 +210,19 @@ def test_marked_unit_tests_are_not_code_for_described_changes(repo: Path, capsys
     )
     write_file(repo, "src/config/tests.rs", rust_fn("shared"))
     base = commit(repo)
+
+    def u9() -> list[str]:
+        main(["check", "--json", "--root", str(repo), "--base", base, "--local"])
+        payload = json.loads(capsys.readouterr().out)
+        return [f["path"] for rule in payload["rules"] if rule["code"] == "U9" for f in rule["findings"]]
+
     write_file(repo, "src/config/tests.rs", marked("DEMO-001.1"))
-    write_file(repo, "openspec/changes/opis/proposal.md", "# Opis\n\n**Typ**: stan zastany\n")
+    write_file(repo, "clippy.toml", "too-many-lines-threshold = 50\n")
     commit(repo)
-    main(["check", "--json", "--root", str(repo), "--base", base, "--local"])
-    payload = json.loads(capsys.readouterr().out)
-    u8 = [f["message"] for rule in payload["rules"] if rule["code"] == "U8" for f in rule["findings"]]
-    assert not any("code changed" in message for message in u8)
+    assert u9() == []
+    write_file(repo, "src/lib.rs", "pub fn f() {}\n")
+    commit(repo)
+    assert u9() == ["clippy.toml"]
 
 
 def test_base_without_value_uses_configured_default_branch(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:

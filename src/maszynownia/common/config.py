@@ -22,7 +22,6 @@ DEFAULT_DOCS_ALLOW = (
     "docs/roadmapa.md",
     "docs/business*.md",
     "docs/biznes/**",
-    "docs/specs/**",
 )
 
 # Matched against the words of each path segment (split on non-letters), case-insensitive.
@@ -88,7 +87,6 @@ DEFAULT_GATES = (
     "**/.gdlintrc",
     "**/gdformatrc",
     "**/.gdformatrc",
-    "hooks/**",
 )
 
 _KEYS = {

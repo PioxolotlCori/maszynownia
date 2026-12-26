@@ -78,6 +78,21 @@ def test_u1_requirement_without_scenario(managed: Path, capsys: pytest.CaptureFi
     assert check(managed, capsys, "--base", "HEAD") == [("U1", CHANGE + "specs/auth/spec.md", "ERROR")]
 
 
+def test_archive_without_tasks_needs_only_the_spec_acceptance(
+    managed: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a change without tasks.md is blocked for a missing plan, or its unaccepted spec reaches the main one."""
+    base = git(managed, "rev-parse", "HEAD")
+    write_file(managed, CHANGE + "proposal.md", "# Logout\n")
+    write_file(managed, CHANGE + "specs/auth/spec.md", "## ADDED Requirements\n\n" + LOGOUT)
+    accept(managed, capsys, "spec")
+    write_file(managed, "tests/test_logout.py", python_test("test_logout", "AUTH-002.1"))
+    archive(managed, verdicts=None)
+    assert check(managed, capsys, "--base", base) == []
+    (managed / ARCHIVED / "akceptacja.yaml").unlink()
+    assert ("U5", ARCHIVED, "ERROR") in check(managed, capsys, "--base", base)
+
+
 def u7(found: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
     return [finding for finding in found if finding[0] == "U7"]
 

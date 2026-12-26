@@ -39,27 +39,22 @@ def test_l1_allowlist_extends_from_config(repo: Path, capsys: pytest.CaptureFixt
     assert check(repo, capsys) == (0, [])
 
 
-def test_l2_rejects_new_legacy_spec(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: new specs keep landing in legacy docs/specs/ instead of openspec/changes/."""
+def test_l1_rejects_legacy_docs_specs(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: with L2 gone, specs under docs/specs/ (old or new) pass as ordinary documentation."""
     write_file(repo, "docs/specs/001-old.md")
     base = commit(repo)
-    write_file(repo, "docs/specs/002-new.md")
-    assert check(repo, capsys, "--base", base) == (1, [("L2", "docs/specs/002-new.md", "ERROR")])
+    write_file(repo, "docs/specs/x.md")
+    expected = [("L1", "docs/specs/001-old.md", "ERROR"), ("L1", "docs/specs/x.md", "ERROR")]
+    assert check(repo, capsys, "--base", base) == (1, expected)
 
 
-def test_l2_without_base_is_unmeasured_and_fails(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a rule that could not measure reports success (not measured must never mean passed)."""
-    write_file(repo, "docs/specs/001-old.md")
-    assert check(repo, capsys) == (1, [("L2", "docs/specs/", "UNMEASURED")])
-
-
-def test_l2_unknown_base_is_unmeasured(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a typo in --base makes every legacy file look old (or new) instead of failing loudly."""
-    write_file(repo, "docs/specs/001-old.md")
-    code, found = check(repo, capsys, "--base", "no-such-ref")
-    assert code == 1
-    assert ("L2", "docs/specs/", "UNMEASURED") in found
-    assert all(status == "UNMEASURED" for _, _, status in found)
+@pytest.mark.parametrize("command", [["tura", "start"], ["hook", "pre-tool-use"]], ids=["tura", "hook"])
+def test_removed_commands_are_unknown(command: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a removed command still runs, or exits 0, so an old script or plugin believes its guard works."""
+    with pytest.raises(SystemExit) as stopped:
+        main(command)
+    assert stopped.value.code == 2
+    assert f"invalid choice: '{command[0]}'" in capsys.readouterr().err
 
 
 def test_l3_rejects_working_notes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:

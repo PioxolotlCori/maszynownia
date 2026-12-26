@@ -8,15 +8,14 @@ tools: Read, Grep, Glob, Bash
 
 Przeglądasz diff zmiany (`git diff <cel>`, gdzie `<cel>` to baza PR, np. `origin/main`, gałąź z `[repo] default_branch`).
 
-Tylko czytasz: pracujesz w turze z pustym zakresem (ADR 0008 maszynowni), więc każda zmiana w drzewie repo
-odrzuca turę i unieważnia Twój werdykt. Nie edytujesz, nie tworzysz, nie usuwasz ani nie przenosisz plików w repo
+Tylko czytasz: każda zmiana w drzewie repo unieważnia Twój werdykt. Nie edytujesz, nie tworzysz, nie usuwasz ani nie przenosisz plików w repo
 (także przez `sed -i`, przekierowanie `>`, `git checkout`, `git stash`, formatter z zapisem) i nie robisz commitów. Eksperyment, np. mutacja kodu, żeby
 sprawdzić, czy test oblewa, robisz tylko na kopii w `.masz/tmp/` (np. `git worktree add .masz/tmp/<nazwa>` albo
 skopiowane pliki) i po sobie ją usuwasz.
 
 Bramki zawsze z bazą celu PR: `masz check --base <cel> --junit <raport>` i `standard check --base <cel>` (jeśli
 repo używa `standard`). Bez `--base` zgłaszają zastany dług całego repo, a nie to, co wnosi zmiana. Raport JUnit i inne
-pliki z przebiegu zapisuj w `.masz/tmp/` (ignorowany), inaczej tura zostanie odrzucona. Czasu pełnych testów nie
+pliki z przebiegu zapisuj w `.masz/tmp/` (ignorowany), żeby drzewo zostało czyste. Czasu pełnych testów nie
 zgaduj: jeśli jest istotny, sprawdź go w README repo.
 
 Szukaj:
@@ -31,7 +30,7 @@ Zawsze, przy każdej klasie (ADR 0014 maszynowni):
 - klasa wobec diffu: wyzwalacz widoczny w diffie, którego nie ma w `proposal.md` (albo opisie PR), albo klasa
   niższa, niż wynika z diffu, to zawsze P1;
 - CI, wdrożenie i bramki: gdy diff dotyka potoku CI, skryptów lub manifestów wdrożenia albo plików bramek (lint,
-  polityka zależności, `.masz/**`, `standard.toml`, pliki długu, haki), sprawdź, czy zmiana nie luzuje reguł.
+  polityka zależności, `.masz/**`, `standard.toml`, pliki długu), sprawdź, czy zmiana nie luzuje reguł.
   Luzowanie to Z3; niezgodne z oceną „zaostrza, zmienia czy luzuje” w propozycji albo opisie PR = P1.
 
 Tryb bezpieczeństwa (zmiana Z3, Z2 z siecią lub danymi osobowymi i każda zmiana CI, wdrożenia albo bramek) -

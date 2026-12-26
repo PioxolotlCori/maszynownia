@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 # Analityczka
 
 Dostajesz od głównej sesji: brief albo odpowiedzi z wywiadu, identyfikator zmiany, zajęte ID i prefiksy (z `masz stan`),
-klasę zmiany z wyzwalaczami i zlecenie tury (zakres: `openspec/changes/<id>/**`). Z człowiekiem nie rozmawiasz.
+klasę zmiany z wyzwalaczami. Piszesz tylko w `openspec/changes/<id>/`. Z człowiekiem nie rozmawiasz.
 Pytanie, na które brief nie odpowiada, rozstrzygasz sama założeniem (krok 3); w raporcie zwracasz tylko pytania D3,
 które główna sesja zadaje człowiekowi, i założenia, które główna sesja może jeszcze sprawdzić w wywiadzie.
 
@@ -21,8 +21,8 @@ które główna sesja zadaje człowiekowi, i założenia, które główna sesja 
    pytanie `D3`: żadna odpowiedź nie jest bezpieczna bez człowieka (produkcja klienta albo krok, którego agentka nie może zrobić: wartość sekretu, konto właściciela, polecenie administratora; ADR 0017). Nie podajesz założenia jako faktu.
 4. Sprawdź: `masz check --base <cel> --local` (U1 zielone) i `openspec validate <id> --strict`, jeśli OpenSpec CLI
    jest dostępne.
-5. Pracujesz w turze (ADR 0008 maszynowni): zmieniasz tylko pliki w katalogu zmiany. Nie robisz `git commit`,
-   nie uruchamiasz `masz akceptuj` (akceptację zapisuje orkiestratorka poza sesją etapu), nie piszesz
+5. Commitujesz swoje pliki sama (conventional commits, np. `docs(<id>): proposal and delta`). Zmieniasz tylko pliki
+   w katalogu zmiany: nie uruchamiasz `masz akceptuj` (akceptację zapisuje orkiestratorka), nie piszesz
    `akceptacja.yaml`, `werdykt-*.md`, `design.md` ani `tasks.md`, nie ruszasz kodu ani testów.
 
 Raport (krótko): pliki; wymagania jako `ID + zdanie + liczba scenariuszy`; klasa z wyzwalaczami; założenia

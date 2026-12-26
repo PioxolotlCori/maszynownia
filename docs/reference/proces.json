@@ -1,5 +1,5 @@
 {
-  "schema": "masz-proces/2",
+  "schema": "masz-proces/3",
   "opis": "Dane procesu maszynowni dla konsumentów (np. strona dokumentacji). Kontrakt: docs/adr/0010-kontrakt-danych-procesu.md. Spójność z komendami, agentkami, ADR i kodem pilnuje tests/test_contract.py.",
   "stages": [
     {
@@ -7,7 +7,7 @@
       "command": "commands/zmiana.md",
       "who": ["glowna-sesja", "analityczka", "recenzentka-innego-dostawcy", "czlowiek", "orkiestratorka"],
       "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z autorką: dostawca i model)"],
-      "closes": "przyjęcie specyfikacji: werdykt recenzentki innego dostawcy (werdykt-spec.md), przy Z3 z recenzją bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis przez orkiestratorkę poza sesją etapu",
+      "closes": "przyjęcie specyfikacji: werdykt recenzentki innego dostawcy (werdykt-spec.md), przy Z3 z recenzją bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis przez orkiestratorkę",
       "acceptance": "spec",
       "adr": ["0004", "0006", "0012", "0014", "0015", "0017"]
     },
@@ -16,7 +16,7 @@
       "command": "commands/plan.md",
       "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "czlowiek", "orkiestratorka"],
       "produces": ["design.md (decyzje, pliki, ryzyka, wycofanie)", "tasks.md (zadania z ID scenariuszy)"],
-      "closes": "przyjęcie planu: werdykt recenzentki innego dostawcy (werdykt-plan.md), przy Z3 z recenzją bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis przez orkiestratorkę poza sesją etapu",
+      "closes": "przyjęcie planu: werdykt recenzentki innego dostawcy (werdykt-plan.md), przy Z3 z recenzją bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis przez orkiestratorkę",
       "acceptance": "plan",
       "adr": ["0006", "0009", "0014", "0015", "0017"]
     },
@@ -24,10 +24,10 @@
       "id": "buduj",
       "command": "commands/buduj.md",
       "who": ["glowna-sesja", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci"],
-      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, każde w turze", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md): zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"],
+      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, commit agentki", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md): zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"],
       "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), werdykt ZGODNE, brak P1 i P2",
       "acceptance": null,
-      "adr": ["0005", "0008", "0014"]
+      "adr": ["0005", "0014", "0019"]
     },
     {
       "id": "zamknij",
@@ -37,25 +37,15 @@
       "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: recenzja bezpieczeństwa innego dostawcy bez P1 i P2, pole „Z3: co i dlaczego” w opisie PR, próba na sucho przy migracji danych; zgoda właściciela D3 z dowodem w PR tylko przy produkcji klienta)",
       "acceptance": null,
       "adr": ["0009", "0011", "0014", "0017"]
-    },
-    {
-      "id": "opisz",
-      "command": "commands/opisz.md",
-      "who": ["glowna-sesja", "inwentaryzatorka", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci", "recenzentka-innego-dostawcy", "orkiestratorka"],
-      "produces": ["inwentarz zdolności repo (.masz/zdolnosci.toml)", "proposal.md typu stan zastany (luki, pytania, podejrzenia błędów)", "delta tylko ADDED z liniami Status i Pochodzenie", "znaczniki spec: w istniejących testach"],
-      "closes": "przyjęcie specyfikacji jako opisu stanu zastanego przez recenzentkę innego dostawcy (werdykt-spec.md), zapisane przez orkiestratorkę poza sesją etapu; potem archiwum i PR klasy Z1",
-      "acceptance": "spec",
-      "adr": ["0006", "0013", "0014"]
     }
   ],
   "roles": [
     {"id": "czlowiek", "file": null, "does": "odpowiada w kanale rozmowy na pytania D3: przy produkcji klienta przyjmuje specyfikację i plan i daje zgodę na scalenie PR; robi kroki, których agentka nie może zrobić (wartość sekretu, jego konto, polecenie administratora); o scalonych PR Z3 jest informowany"},
-    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, pisze plik werdyktu z jej odpowiedzi, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj) poza sesją etapu, scala PR"},
+    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, pisze plik werdyktu z jej odpowiedzi, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj), scala PR"},
     {"id": "recenzentka-innego-dostawcy", "file": null, "does": "model innego dostawcy niż autorka, osobna sesja tylko do odczytu: decyzja i uwagi o specyfikacji i planie zmian Z1-Z3, przy Z3 z recenzją bezpieczeństwa (orkiestratorka zapisuje je jako werdykt-spec.md, werdykt-plan.md), recenzja całego diffu PR Z1 i ścieżki krótkiej oraz recenzja bezpieczeństwa całego diffu PR Z3"},
-    {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu (MASZ_SESJA_ETAPU), otwiera i zamyka tury agentek; nigdy nie akceptuje"},
-    {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu w turze; pytania bez odpowiedzi rozstrzyga założeniem D1 z powodem, głównej sesji zwraca tylko pytania D3"},
-    {"id": "inwentaryzatorka", "file": "agents/inwentaryzatorka.md", "does": "tylko czyta: inwentarz zdolności repo albo tabela zachowań jednej zdolności z dowodami i etykietą pochodzenia"},
-    {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, w zakresie tury"},
+    {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu i uruchamia agentki; nigdy nie akceptuje"},
+    {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu i ich commit; pytania bez odpowiedzi rozstrzyga założeniem D1 z powodem, głównej sesji zwraca tylko pytania D3"},
+    {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, i commit"},
     {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
     {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek (czy nie luzują), przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"}
   ],
@@ -86,12 +76,9 @@
     {"id": "result", "label": "wynik w raporcie JUnit", "example": "passed", "adr": "0002"}
   ],
   "gates": [
-    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L2", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U8", "U9"], "adr": "0002"},
+    {"id": "masz-check", "label": "masz check", "rules": ["L0", "L1", "L3", "L4", "L5", "L6", "U0", "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U9"], "adr": "0002"},
     {"id": "standard-check", "label": "standard check", "rules": [], "adr": null},
-    {"id": "ci", "label": "CI", "rules": [], "adr": "0002"},
-    {"id": "H1", "label": "hak: sesja etapu nie uruchomi masz akceptuj, nie wyczyści MASZ_SESJA_ETAPU ani nie zapisze akceptacja.yaml lub werdyktu poleceniem powłoki albo git", "rules": [], "adr": "0006"},
-    {"id": "H2", "label": "hak: agent nie zmieni zaakceptowanego pliku, a sesja etapu nie napisze werdyktu narzędziem edycji (nazwy bez względu na wielkość liter)", "rules": [], "adr": "0006"},
-    {"id": "H3", "label": "hak: brak git commit w otwartej turze", "rules": [], "adr": "0008"}
+    {"id": "ci", "label": "CI", "rules": [], "adr": "0002"}
   ],
   "risk_classes": [
     {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie i ich zależności, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR; recenzja całego diffu przez innego dostawcę (klasa wobec diffu, pliki CI, wdrożenia i bramek)", "merge": "agent po zielonym CI i recenzji diffu przez innego dostawcę bez P1 i P2"},

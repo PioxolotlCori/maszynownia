@@ -10,7 +10,8 @@ enforced-by: tests/test_contract.py (spójność proces.json z repo, schemat mas
 # ADR 0010: Kontrakt danych procesu dla konsumentów
 
 Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
-`proces.json` przechodzi na `masz-proces/3`; `masz-stan/1` bez zmian.
+`proces.json` przechodzi na `masz-proces/3`; `masz-stan/1` bez zmian. `/3` nie ma etapu `opisz`, roli
+`inwentaryzatorka`, bramek H1-H3 (haki agenta) ani reguł L2 i U8 w bramce `masz check`; pola i klucze bez zmian.
 
 ## Context and Problem Statement
 
@@ -37,7 +38,8 @@ udostępnić te dane, żeby konsument tylko wyświetlał?
 Wybrana opcja: plik danych procesu i `masz stan --json`, decyzja właściciela z 2026-12-15 (odpowiedź 1b na pytania
 zmiany zakładki procesu w atlasie).
 
-- `docs/reference/proces.json` (schemat `masz-proces/2` od ADR 0014; `/1` miał klasy K1-K3 i delegację K3):
+- `docs/reference/proces.json` (schemat `masz-proces/3` od ADR 0019; `/2` od ADR 0014; `/1` miał klasy K1-K3
+  i delegację K3):
   etapy (komenda, kto, co powstaje, co zamyka etap, akceptacja, ADR), role, akceptacje i pliki, które obejmują,
   etapy zmiany z etykietami, łańcuch dowodu, bramki, klasy zmian Z1-Z3, klasy decyzji D1 i D3, lista ADR z tytułem
   i statusem. JSON, bo stdlib nie czyta YAML.

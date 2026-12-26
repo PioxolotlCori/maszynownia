@@ -1,13 +1,12 @@
-"""L1-L3: what may live in docs/ and where working notes must not end up."""
+"""L1 and L3: what may live in docs/ and where working notes must not end up."""
 
 from __future__ import annotations
 
 import fnmatch
 import re
 
-from maszynownia.common import Finding, GitError, LayoutConfig, Repo, RuleResult, Status, matches
+from maszynownia.common import Finding, LayoutConfig, Repo, RuleResult, matches
 
-LEGACY_SPECS = "docs/specs/"
 _WORD_SPLIT = re.compile(r"[\W_]+")
 
 
@@ -19,28 +18,6 @@ def check_docs_allowed(repo: Repo, config: LayoutConfig) -> RuleResult:
         if path.startswith("docs/") and not matches(path, config.docs_allow)
     ]
     return RuleResult("L1", "docs/ holds only allowed paths", findings)
-
-
-def check_no_new_legacy_specs(repo: Repo, base: str | None) -> RuleResult:
-    """L2: no file under docs/specs/ that is not already in `base`; without a base it is unmeasured."""
-    current = [path for path in repo.files if path.startswith(LEGACY_SPECS)]
-    title = "no new files in docs/specs/"
-    if not current:
-        return RuleResult("L2", title)
-    if base is None:
-        message = "docs/specs/ exists but no --base was given, new files cannot be told from legacy ones"
-        return RuleResult("L2", title, [Finding("L2", LEGACY_SPECS, message, Status.UNMEASURED)])
-    try:
-        legacy = repo.files_at(base, LEGACY_SPECS)
-    except GitError as exc:
-        message = f"cannot read base {base!r}: {exc}"
-        return RuleResult("L2", title, [Finding("L2", LEGACY_SPECS, message, Status.UNMEASURED)])
-    findings = [
-        Finding("L2", path, "new file in legacy docs/specs/ (new specs go to openspec/changes/<id>/specs/)")
-        for path in current
-        if path not in legacy
-    ]
-    return RuleResult("L2", title, findings)
 
 
 def _scratch_word(path: str, patterns: tuple[str, ...]) -> str | None:
