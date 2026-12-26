@@ -2,6 +2,7 @@
 
 from maszynownia.common.config import (
     CONFIG_PATH,
+    REVIEWED_GATES,
     Config,
     ConfigError,
     GatesConfig,
@@ -17,6 +18,7 @@ from maszynownia.common.repo import GitError, Repo, git, open_repo
 
 __all__ = [
     "CONFIG_PATH",
+    "REVIEWED_GATES",
     "Config",
     "ConfigError",
     "Finding",

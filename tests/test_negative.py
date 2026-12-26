@@ -9,9 +9,9 @@
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |
 | N6 | Rust `#[ignore]` | U4 | test_rust_pack.py::test_ignored_test_fails_even_when_run_with_ignored |
 | N8 | gate files and code in one PR | U9 | test_negative.py::test_n8_gate_and_code_in_one_diff |
-| N8 | manifest lint table with code | U9 | test_negative.py::test_n8_manifest_lint_table_counts_as_gate |
+| N8 | manifest lint table with code | U9 note | test_negative.py::test_n8_manifest_lint_table_gives_a_note |
 | N8 | `[gates] paths` with code | U9 | test_negative.py::test_n8_configured_gate_paths_extend_the_defaults |
-| N9 | loosened lint with code | U9 | test_negative.py::test_n9_loosened_lint_with_code_is_caught |
+| N9 | loosened lint with code | U9 note | test_negative.py::test_n9_loosened_lint_with_code_gets_a_note |
 | N9 | code globs narrowed | U9 | test_separation.py::test_u9_narrowing_code_in_the_same_diff_does_not_hide_code |
 | N10 | the debt grows | U0 | test_acceptance.py::test_u0_baseline_hides_debt_but_cannot_grow |
 | N10 | new baseline after adoption | U0 | test_negative.py::test_n10_new_baseline_after_adoption_is_growth |
@@ -20,7 +20,8 @@ N3 (a stage session accepts itself) and N5 (a file outside the turn) have no mec
 stage sessions, hooks and turns; the review of the diff covers them. N4 is a guard of `masz akceptuj` only: CI does
 not repeat it (ADR 0019).
 N7 (a test without an assertion) is checked by the service template (`tests/docs.rs`), not by `masz`. N9's judgement
-(does the gate change loosen or tighten?) stays with the review (ADR 0014); U9 only forces it into its own PR.
+(does the change loosen or tighten?) stays with the review (ADR 0014); U9 forces the files of its closed list into their
+own PR and only marks the other control files and the lint tables with a note (ADR 0019).
 N11 (a behaviour change smuggled in as Z1) has no mechanical check.
 """
 
@@ -88,26 +89,27 @@ def test_n8_gate_and_code_in_one_diff(change: Path, capsys: pytest.CaptureFixtur
     assert "U9" not in messages(change, capsys)
 
 
-def test_n8_manifest_lint_table_counts_as_gate(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: N8 - lint settings in Cargo.toml change with code unnoticed, or a plain dependency bump is blocked."""
+def test_n8_manifest_lint_table_gives_a_note(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: N8 - lint settings in Cargo.toml change with code unnoticed, or a plain dependency bump is marked."""
     write_file(change, ".masz/config.toml", '[trace]\njunit = "optional"\ncode = ["src/**", "Cargo.toml"]\n')
     write_file(change, "Cargo.toml", manifest("1", "forbid"))
     base = commit(change)
     write_file(change, "Cargo.toml", manifest("2", "forbid"))
     write_file(change, "src/lib.rs", "pub fn f() {}\n")
-    assert "U9" not in messages(change, capsys, "--base", base)
+    assert "note U9" not in run(change, capsys, "check", "--base", base)[1]
     write_file(change, "Cargo.toml", manifest("2", "warn"))
-    assert [line.split(":", 1)[0] for line in messages(change, capsys, "--base", base)["U9"]] == ["Cargo.toml"]
+    assert "U9" not in messages(change, capsys, "--base", base)
+    assert "note U9 Cargo.toml: " in run(change, capsys, "check", "--base", base)[1]
 
 
-def test_n9_loosened_lint_with_code_is_caught(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_n9_loosened_lint_with_code_gets_a_note(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: N9 - a ruff rule is switched off in pyproject.toml in the same PR as the code it lets through."""
     write_file(change, "pyproject.toml", '[project]\nname = "a"\n\n[tool.ruff.lint]\nselect = ["ALL"]\n')
     base = commit(change)
     write_file(change, "pyproject.toml", '[project]\nname = "a"\n\n[tool.ruff.lint]\nselect = ["E"]\n')
     write_file(change, "src/app.py", "import os\n")
-    found = messages(change, capsys, "--base", base)["U9"]
-    assert len(found) == 1 and found[0].startswith("pyproject.toml: ") and "src/app.py" in found[0]
+    assert "U9" not in messages(change, capsys, "--base", base)
+    assert "note U9 pyproject.toml: " in run(change, capsys, "check", "--base", base)[1]
 
 
 def test_n8_configured_gate_paths_extend_the_defaults(change: Path, capsys: pytest.CaptureFixture[str]) -> None:

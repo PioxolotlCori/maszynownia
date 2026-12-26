@@ -44,26 +44,39 @@ DEFAULT_TEST_DEF = (
 
 JUNIT_MODES = ("required", "optional")
 
-# Gate files (U9, ADR 0002 and 0014): the rules that check the agent. A PR that changes them must not change code too,
-# so a loosened gate is reviewed on its own (loosening = Z3). Debt files are not gates: paying debt goes with code and
-# their growth is caught elsewhere (U0 for .masz/baseline.json, the standard's own check for its baseline); neither are
-# retrospectives (.masz/retro/), written in the same PR as the code they close. Cargo.toml and pyproject.toml count
-# only through their lint tables (LINT_TABLES in trace/separation.py). `[gates] paths` adds globs; the defaults
-# cannot be removed.
+# Gate files (U9, ADR 0019): a closed list. A PR that changes one of them must not change code too, so a loosened gate
+# is reviewed on its own (loosening = Z3). They are the CI pipelines, the config and pins of masz, what switches off the
+# secret and vulnerability scans, and what produces the test results U4 stands on. `[gates] paths` adds globs; the
+# defaults cannot be removed.
 DEFAULT_GATES = (
     ".woodpecker.yaml",
     ".woodpecker.yml",
     ".woodpecker/**",
     ".github/workflows/**",
     ".gitlab-ci.yml",
+    ".masz/config.toml",
+    ".masz/wersje.toml",
+    "**/.gitleaks.toml",
+    "**/.gitleaksignore",
+    "**/security-ignore.toml",
+    "**/deny.toml",
+    "**/.trivyignore*",
+    "**/trivy.yaml",
+    "**/.config/nextest.toml",
+    "**/.cargo/config.toml",
+    "**/addons/gut/**",
+    "**/gut_post_run.gd",
+    "**/.gutconfig.json",
+)
+
+# The other control files: a change is not an error but a `note U9`, which the reviewer must settle. So are changed lint
+# tables of Cargo.toml and pyproject.toml (LINT_TABLES in trace/separation.py).
+REVIEWED_GATES = (
     "**/clippy.toml",
     "**/.clippy.toml",
-    "**/deny.toml",
     "**/rustfmt.toml",
     "**/.rustfmt.toml",
-    "**/.cargo/config.toml",
     "**/.cargo/config",
-    "**/.config/nextest.toml",
     "**/ruff*.toml",
     "**/.ruff*.toml",
     "**/mypy.ini",
@@ -72,17 +85,9 @@ DEFAULT_GATES = (
     "**/eslint.standard.*",
     "**/.eslintrc*",
     "**/.markdownlint*",
-    "**/.gitleaks.toml",
-    "**/.gitleaksignore",
-    "**/security-ignore.toml",
     "**/standard.toml",
-    ".masz/config.toml",
-    ".masz/wersje.toml",
     "**/tests/docs.rs",
     "**/override.cfg",
-    "**/.gutconfig.json",
-    "**/gut_post_run.gd",
-    "**/addons/gut/**",
     "**/gdlintrc",
     "**/.gdlintrc",
     "**/gdformatrc",
@@ -141,7 +146,7 @@ class RepoConfig:
 
 @dataclass(frozen=True)
 class GatesConfig:
-    """Globs of the gate files (U9): the defaults plus `[gates] paths`."""
+    """Globs of the gate files that fail U9 next to code: the defaults plus `[gates] paths`."""
 
     paths: tuple[str, ...] = DEFAULT_GATES
 

@@ -247,26 +247,26 @@ def test_stan_agrees_with_u4(game: Path, capsys: pytest.CaptureFixture[str], nam
 
 @pytest.mark.parametrize("code", [True, False], ids=["with-code", "alone"])
 @pytest.mark.parametrize(
-    "gate",
+    ("gate", "blocks"),
     [
-        "g/.gutconfig.json",
-        "g/tests/gut_post_run.gd",
-        "g/addons/gut/gut.gd",
-        "g/override.cfg",
-        "gdlintrc",
-        ".gdlintrc",
-        "gdformatrc",
+        ("g/.gutconfig.json", True),
+        ("g/tests/gut_post_run.gd", True),
+        ("g/addons/gut/gut.gd", True),
+        ("g/override.cfg", False),
+        ("gdlintrc", False),
+        (".gdlintrc", False),
+        ("gdformatrc", False),
     ],
 )
-def test_u9_godot_gates(game: Path, capsys: pytest.CaptureFixture[str], gate: str, code: bool) -> None:
+def test_u9_godot_gates(game: Path, capsys: pytest.CaptureFixture[str], gate: str, blocks: bool, code: bool) -> None:
     """Defect: the test runner or lint config is loosened together with game code; or its own PR cannot pass U9."""
     base = commit(game)
     write_file(game, gate, "x\n")
-    write_file(game, "g/addons/gut/test.gd", "x\n")
     if code:
         write_file(game, "g/src/genome.gd", "x\n")
     commit(game)
     main(["check", "--json", "--root", str(game), "--base", base])
     rules = json.loads(capsys.readouterr().out)["rules"]
-    found = {finding["path"] for rule in rules if rule["code"] == "U9" for finding in rule["findings"]}
-    assert found == ({gate, "g/addons/gut/test.gd"} if code else set())
+    u9 = next(rule for rule in rules if rule["code"] == "U9")
+    assert {finding["path"] for finding in u9["findings"]} == ({gate} if code and blocks else set())
+    assert [note.split(":", 1)[0] for note in u9["notes"]] == ([] if blocks else [f"U9 {gate}"])
