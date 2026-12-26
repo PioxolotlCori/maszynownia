@@ -1,16 +1,66 @@
-"""U9 (N8, ADR 0002 and 0014): gate files and code never change in one diff."""
+"""U9 (ADR 0019): the files of the closed gate list and code never change in one diff; other control files give a
+note."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 from conftest import commit, git, write_file
-from process import messages
+from process import messages, run
+
+from maszynownia.cli import main
 
 CONFIG = '[trace]\njunit = "optional"\n'
+
+# The list of ADR 0019, spelled out here: dropping a glob from the code must fail a test.
+GATE_FILES = [
+    ".woodpecker.yaml",
+    ".woodpecker.yml",
+    ".woodpecker/ci.yaml",
+    ".github/workflows/ci.yml",
+    ".gitlab-ci.yml",
+    ".masz/wersje.toml",
+    "sub/.gitleaks.toml",
+    "sub/.gitleaksignore",
+    "sub/security-ignore.toml",
+    "sub/deny.toml",
+    ".deny.toml",
+    "sub/.trivyignore",
+    ".trivyignore.yaml",
+    "sub/trivy.yaml",
+    ".config/nextest.toml",
+    "crates/x/.cargo/config.toml",
+    ".cargo/config",
+    "g/addons/gut/gut.gd",
+    "g/tests/gut_post_run.gd",
+    "g/.gutconfig.json",
+]
+REVIEWED_FILES = [
+    "crates/x/clippy.toml",
+    ".clippy.toml",
+    "rustfmt.toml",
+    "crates/x/.rustfmt.toml",
+    "ruff.standard.toml",
+    "src/ruff.toml",
+    ".ruff.toml",
+    "mypy.ini",
+    "lib/.mypy.ini",
+    "web/eslint.config.js",
+    "eslint.standard.js",
+    ".eslintrc.json",
+    ".markdownlint.yaml",
+    "standard.toml",
+    "tests/docs.rs",
+    "g/override.cfg",
+    "gdlintrc",
+    ".gdlintrc",
+    "gdformatrc",
+    ".gdformatrc",
+]
 
 
 @pytest.fixture
@@ -24,33 +74,85 @@ def u9(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> list[str]:
     return [line.split(":", 1)[0] for line in messages(root, capsys, *args).get("U9", [])]
 
 
+def notes(root: Path, capsys: pytest.CaptureFixture[str], base: str) -> list[str]:
+    """Paths of the `note U9` lines."""
+    main(["check", "--json", "--root", str(root), "--base", base])
+    rules = json.loads(capsys.readouterr().out)["rules"]
+    found = [note for rule in rules if rule["code"] == "U9" for note in rule["notes"]]
+    return [note.removeprefix("U9 ").split(":", 1)[0] for note in found]
+
+
 def test_u9_unknown_base_is_unmeasured(repo: Path, base: str, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: U9 cannot read the base and passes as if nothing mixed."""
     found = messages(repo, capsys, "--base", "no-such-ref").get("U9", [])
     assert len(found) == 1 and found[0].endswith("(UNMEASURED)")
 
 
-@pytest.mark.parametrize(
-    "gate",
-    [
-        "src/ruff.toml",
-        "crates/x/clippy.toml",
-        "crates/x/.rustfmt.toml",
-        "ruff.standard.toml",
-        "lib/.mypy.ini",
-        ".cargo/config.toml",
-        "web/eslint.config.js",
-        ".config/nextest.toml",
-        "sub/deny.toml",
-    ],
-)
-def test_u9_tool_configs_anywhere_are_gates(
+@pytest.mark.parametrize("gate", GATE_FILES)
+def test_u9_every_listed_gate_with_code_is_an_error(
     repo: Path, base: str, capsys: pytest.CaptureFixture[str], gate: str
 ) -> None:
-    """Defect: a lint config in a subdirectory (it overrides the root one for that tree) changes with code unseen."""
+    """Defect: a file of the closed list (CI, scans, test results) is loosened together with code and passes."""
     write_file(repo, gate, "x\n")
+    assert u9(repo, capsys, "--base", base) == []  # alone it is a gate PR of its own
     write_file(repo, "src/app.py", "x = 2\n")
     assert u9(repo, capsys, "--base", base) == [gate]
+
+
+@pytest.mark.parametrize("control", REVIEWED_FILES)
+def test_u9_other_control_file_with_code_passes_with_a_note(
+    repo: Path, base: str, capsys: pytest.CaptureFixture[str], control: str
+) -> None:
+    """Defect: a lint config changes with code and neither an error nor a note tells the reviewer."""
+    write_file(repo, control, "x\n")
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", base) == []
+    assert notes(repo, capsys, base) == [control]
+
+
+def test_u9_note_is_printed_by_masz_check(repo: Path, base: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the note exists only in JSON, so the reviewer reading the CI log never sees it."""
+    write_file(repo, "clippy.toml", "x\n")
+    write_file(repo, "src/app.py", "x = 2\n")
+    out = run(repo, capsys, "check", "--base", base)[1]
+    assert "note U9 clippy.toml: control file changed, the reviewer judges whether it loosens (then Z3)" in out
+
+
+@pytest.mark.parametrize(
+    ("name", "before", "after"),
+    [
+        ("Cargo.toml", '[package]\nname = "a"\n', '[package]\nname = "a"\n\n[workspace.lints.rust]\nx = "allow"\n'),
+        ("a/Cargo.toml", '[lints.rust]\nunsafe_code = "forbid"\n', '[lints.rust]\nunsafe_code = "warn"\n'),
+        ("pyproject.toml", '[tool.ruff.lint]\nselect = ["ALL"]\n', '[tool.ruff.lint]\nselect = ["E"]\n'),
+        ("pyproject.toml", "[tool.mypy]\nstrict = true\n", "[tool.mypy]\nstrict = false\n"),
+        ("Cargo.toml", "[package\n", '[package]\nname = "a"\n'),  # a broken manifest repaired with code
+        ("Cargo.toml", '[package]\nname = "a"\n', "[package\n"),
+        ("Cargo.toml", '[lints.rust]\nunsafe_code = "forbid"\n', None),
+    ],
+)
+def test_u9_changed_or_unreadable_lint_tables_give_a_note(
+    repo: Path, capsys: pytest.CaptureFixture[str], name: str, before: str, after: str | None
+) -> None:
+    """Defect: lint tables of a manifest are loosened, broken or deleted with code and nothing tells the reviewer."""
+    write_file(repo, ".masz/config.toml", CONFIG + f'code = ["src/**", "{name}"]\n')
+    write_file(repo, name, before)
+    fork = commit(repo)
+    if after is None:
+        (repo / name).unlink()
+    else:
+        write_file(repo, name, after)
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", fork) == []
+    assert notes(repo, capsys, fork) == [name]
+
+
+def test_u9_manifest_that_is_not_utf8_gives_a_note(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a manifest with a broken UTF-8 byte is decoded leniently and reads as unchanged."""
+    write_file(repo, ".masz/config.toml", CONFIG)
+    write_file(repo, "Cargo.toml", '[package]\nname = "a"\n')
+    fork = commit(repo)
+    (repo / "Cargo.toml").write_bytes(b'[package]\nname = "a"\n# \xff\n')
+    assert notes(repo, capsys, fork) == ["Cargo.toml"]
 
 
 def test_u9_narrowing_code_in_the_same_diff_does_not_hide_code(
@@ -73,42 +175,6 @@ def test_u9_gate_paths_from_the_fork_still_count(repo: Path, capsys: pytest.Capt
     assert u9(repo, capsys, "--base", fork) == [".masz/config.toml", "tools/lint.sh"]
 
 
-@pytest.mark.parametrize(
-    ("name", "before", "after"),
-    [
-        (
-            "Cargo.toml",
-            '[package]\nname = "a"\n',
-            '[package]\nname = "a"\n\n[workspace.lints.rust]\nunsafe_code = "forbid"\n',
-        ),
-        ("pyproject.toml", '[project]\nname = "a"\n', '[project]\nname = "a"\n\n[tool.ruff.lint]\nselect = ["ALL"]\n'),
-    ],
-)
-def test_u9_lint_table_only_pr_passes(
-    repo: Path, capsys: pytest.CaptureFixture[str], name: str, before: str, after: str
-) -> None:
-    """Defect: a PR that only adds the first lint table to a manifest is blocked as gate plus code."""
-    write_file(repo, ".masz/config.toml", CONFIG + f'code = ["src/**", "{name}"]\n')
-    write_file(repo, name, before)
-    fork = commit(repo)
-    write_file(repo, name, after)
-    assert u9(repo, capsys, "--base", fork) == []
-
-
-def test_u9_member_manifest_lints_and_broken_manifests(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: lints of a workspace member, or an unreadable manifest, change with code and nobody sees a gate."""
-    write_file(repo, ".masz/config.toml", CONFIG + 'code = ["**/src/**", "**/Cargo.toml"]\n')
-    write_file(repo, "crates/a/Cargo.toml", '[package]\nname = "a"\n\n[lints.rust]\nunsafe_code = "forbid"\n')
-    write_file(repo, "crates/a/src/lib.rs", "pub fn f() {}\n")
-    fork = commit(repo)
-    write_file(repo, "crates/a/Cargo.toml", '[package]\nname = "a"\n\n[lints.rust]\nunsafe_code = "warn"\n')
-    write_file(repo, "crates/a/src/lib.rs", "pub fn g() {}\n")
-    assert u9(repo, capsys, "--base", fork) == ["crates/a/Cargo.toml"]
-    write_file(repo, "crates/a/Cargo.toml", '[package\nname = "a"\n')
-    write_file(repo, "crates/a/src/lib.rs", "pub fn f() {}\n")
-    assert u9(repo, capsys, "--base", fork) == ["crates/a/Cargo.toml"]
-
-
 def test_u9_deleted_or_renamed_gate_with_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: deleting or renaming the pipeline or a lint config together with code is not a gate change."""
     write_file(repo, ".masz/config.toml", CONFIG)
@@ -121,28 +187,13 @@ def test_u9_deleted_or_renamed_gate_with_code(repo: Path, capsys: pytest.Capture
     assert u9(repo, capsys, "--base", fork) == [".woodpecker.yaml", "deny.toml"]
 
 
-def test_u9_target_of_a_symlinked_gate_is_a_gate(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: ruff.toml links to lint/rules.toml; editing the target with code loosens the gate unseen."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "lint/rules.toml", "select = []\n")
-    commit(repo)
-    executable = shutil.which("git")
-    assert executable is not None
-    hashed = subprocess.run(
-        [executable, "-C", str(repo), "hash-object", "-w", "--stdin"],
-        input="lint/rules.toml",
-        text=True,
-        check=True,
-        capture_output=True,
-    )
-    blob = hashed.stdout.strip()
-    git(repo, "update-index", "--add", "--cacheinfo", f"120000,{blob},ruff.toml")
-    git(repo, "commit", "-q", "-m", "link")
-    git(repo, "checkout", "--", "ruff.toml")
-    fork = git(repo, "rev-parse", "HEAD")
-    write_file(repo, "lint/rules.toml", 'select = ["ALL"]\n')
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == ["lint/rules.toml"]
+def test_u9_deleting_the_config_with_code_is_an_error(
+    repo: Path, base: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a PR that removes `.masz/config.toml` counts as one that enters the rules, so its code goes unchecked."""
+    (repo / ".masz/config.toml").unlink()
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", base) == [".masz/config.toml"]
 
 
 def _link(repo: Path, link: str, target: str) -> None:
@@ -176,22 +227,7 @@ def test_u9_no_false_alarm_for_retro_debt_and_dependencies(repo: Path, capsys: p
         repo, "Cargo.toml", '[package]\nname = "a"\n\n[dependencies]\nx = "2"\n\n[lints.rust]\nunsafe_code = "forbid"\n'
     )
     assert u9(repo, capsys, "--base", fork) == []
-
-
-def test_u9_symlinked_gate_directories_and_chains(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: `.github` links to infra/gh, or ruff.toml links through a chain; editing the targets with code passes."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "infra/gh/workflows/ci.yml", "on: push\n")
-    write_file(repo, "lint/rules.toml", "select = []\n")
-    commit(repo)
-    _link(repo, ".github", "infra/gh")
-    _link(repo, "lint/current.toml", "rules.toml")
-    _link(repo, "ruff.toml", "lint/current.toml")
-    fork = git(repo, "rev-parse", "HEAD")
-    write_file(repo, "infra/gh/workflows/ci.yml", "on: [push]\n")
-    write_file(repo, "lint/rules.toml", 'select = ["ALL"]\n')
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == ["infra/gh/workflows/ci.yml", "lint/rules.toml"]
+    assert notes(repo, capsys, fork) == []
 
 
 def test_u9_adoption_is_exempt_and_an_old_fork_config_counts(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -210,16 +246,6 @@ def test_u9_adoption_is_exempt_and_an_old_fork_config_counts(repo: Path, capsys:
     assert u9(repo, capsys, "--base", old) == [".masz/config.toml", "tools/lint.sh"]
 
 
-def test_u9_manifest_that_is_not_utf8_is_unreadable(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a manifest with a broken UTF-8 byte is decoded leniently, parsed as unchanged, and passes with code."""
-    write_file(repo, ".masz/config.toml", CONFIG + 'code = ["src/**", "Cargo.toml"]\n')
-    write_file(repo, "Cargo.toml", '[package]\nname = "a"\n')
-    fork = commit(repo)
-    (repo / "Cargo.toml").write_bytes(b'[package]\nname = "a"\n# \xff\n')
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == ["Cargo.toml"]
-
-
 def test_u9_unreadable_config_at_the_fork_is_unmeasured(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the fork's config is broken TOML, its globs are silently dropped and a code-plus-gate PR passes."""
     write_file(repo, ".masz/config.toml", "[trace\n")
@@ -229,65 +255,20 @@ def test_u9_unreadable_config_at_the_fork_is_unmeasured(repo: Path, capsys: pyte
     assert found == [f".masz/config.toml: {found[0].split(': ', 1)[1]}"] and found[0].endswith("(UNMEASURED)")
 
 
-def _retarget(repo: Path, link: str, target: str) -> None:
-    """Point an existing symlink entry at another target in the index and the working tree (not committed)."""
-    executable = shutil.which("git")
-    assert executable is not None
-    hashed = subprocess.run(
-        [executable, "-C", str(repo), "hash-object", "-w", "--stdin"],
-        input=target,
-        text=True,
-        check=True,
-        capture_output=True,
-    )
-    git(repo, "update-index", "--cacheinfo", f"120000,{hashed.stdout.strip()},{link}")
-    git(repo, "checkout", "--", link)
-
-
-def test_u9_removed_or_retargeted_gate_directory_link(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: the `.github` link (the CI pipeline) is removed or pointed elsewhere together with code, unseen."""
+@pytest.mark.parametrize(
+    "old",
+    [b'[trace]\ncode = "lib/**"\n', b'[gates]\npaths = "tools/*"\n', b"# \xff\n[trace]\n"],
+)
+def test_u9_mistyped_or_undecodable_old_config_is_unmeasured(
+    repo: Path, capsys: pytest.CaptureFixture[str], old: bytes
+) -> None:
+    """Defect: the fork's config cannot give its globs and they are silently replaced by the defaults."""
+    (repo / ".masz").mkdir(exist_ok=True)
+    (repo / ".masz/config.toml").write_bytes(old)
+    fork = commit(repo)
     write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "infra/gh/workflows/ci.yml", "on: push\n")
-    write_file(repo, "infra/off/README.md", "# off\n")
-    commit(repo)
-    _link(repo, ".github", "infra/gh")
-    fork = git(repo, "rev-parse", "HEAD")
-    _retarget(repo, ".github", "infra/off")
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == [".github"]
-    git(repo, "rm", "-q", "--cached", ".github")
-    (repo / ".github").unlink()
-    assert u9(repo, capsys, "--base", fork) == [".github"]
-
-
-def test_u9_retargeted_link_inside_a_chain(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: `.github -> ci/active -> ci/v1`; switching `ci/active` to an empty version with code passes U9."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "ci/v1/workflows/ci.yml", "on: push\n")
-    write_file(repo, "ci/v2/README.md", "# none\n")
-    commit(repo)
-    _link(repo, "ci/active", "v1")
-    _link(repo, ".github", "ci/active")
-    fork = git(repo, "rev-parse", "HEAD")
-    _retarget(repo, "ci/active", "v2")
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == ["ci/active"]
-
-
-def test_u9_any_changed_symlink_with_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a symlink outside the gate globs changes with code and points a gate somewhere else."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "README.md", "# a\n")
-    commit(repo)
-    _link(repo, "docs/index.md", "../README.md")
-    fork = git(repo, "rev-parse", "HEAD")
-    _retarget(repo, "docs/index.md", "../LICENSE")
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == ["docs/index.md"]
-    git(repo, "reset", "-q", "--hard")
-    write_file(repo, "README.md", "# b\n")  # a symlink target is a gate too, whatever it holds
-    write_file(repo, "src/app.py", "x = 3\n")
-    assert u9(repo, capsys, "--base", fork) == ["README.md"]
+    found = messages(repo, capsys, "--base", fork).get("U9", [])
+    assert len(found) == 1 and found[0].endswith("(UNMEASURED)")
 
 
 def test_u9_config_behind_a_symlink_at_the_fork_is_unmeasured(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -309,10 +290,10 @@ def test_u9_test_files_are_not_code(repo: Path, capsys: pytest.CaptureFixture[st
     write_file(repo, ".masz/config.toml", RUST)
     write_file(repo, "src/lib.rs", "pub fn f() {}\n")
     fork = commit(repo)
-    write_file(repo, "clippy.toml", 'msrv = "1.100"\n')
+    write_file(repo, "deny.toml", "[bans]\n")
     write_file(repo, "src/config/tests.rs", "#[test]\nfn a() {}\n")
     write_file(repo, "tests/docs.rs", "#[test]\nfn b() {}\n")
-    assert u9(repo, capsys, "--base", fork) == []  # tests/docs.rs is a gate, but no code changed
+    assert u9(repo, capsys, "--base", fork) == []  # tests/docs.rs is a test, so no code changed
 
 
 def test_u9_widening_tests_in_the_same_pr_does_not_hide_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -326,39 +307,13 @@ def test_u9_widening_tests_in_the_same_pr_does_not_hide_code(repo: Path, capsys:
 
 
 def test_u9_code_that_is_also_a_gate_still_counts_as_code(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a link to `src`, or `[gates] paths` covering `src/**`, turns code into gates and U9 sees no code."""
+    """Defect: `[gates] paths` covering `src/**` turns code into gates and U9 sees no code."""
     write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, "src/app.py", "x = 1\n")
     fork = commit(repo)
     write_file(repo, ".masz/config.toml", CONFIG + '\n[gates]\npaths = ["src/**"]\n')
     write_file(repo, "src/app.py", "x = 2\n")
     assert u9(repo, capsys, "--base", fork) == [".masz/config.toml", "src/app.py"]
-    git(repo, "checkout", "-q", "--", ".masz/config.toml")
-    _link(repo, "code", "src")
-    write_file(repo, "clippy.toml", "x\n")
-    assert u9(repo, capsys, "--base", fork) == ["clippy.toml", "code", "src/app.py"]
-
-
-def test_u9_link_to_the_root_and_dotdot_after_a_linked_directory(
-    repo: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Defect: `.github -> .` or `ruff.toml -> b/../rules.toml` with `b -> d1/d2` resolve wrongly and hide a gate."""
-    write_file(repo, ".masz/config.toml", CONFIG)
-    write_file(repo, "workflows/ci.yml", "on: push\n")
-    write_file(repo, "d1/d2/x.txt", "x\n")
-    write_file(repo, "d1/rules.toml", "select = []\n")
-    commit(repo)
-    _link(repo, "b", "d1/d2")
-    _link(repo, "ruff.toml", "b/../rules.toml")
-    fork = git(repo, "rev-parse", "HEAD")
-    write_file(repo, "d1/rules.toml", 'select = ["ALL"]\n')
-    write_file(repo, "src/app.py", "x = 1\n")
-    assert u9(repo, capsys, "--base", fork) == ["d1/rules.toml"]
-    git(repo, "checkout", "-q", "--", "d1/rules.toml")
-    _link(repo, ".github", ".")
-    root = git(repo, "rev-parse", "HEAD")
-    write_file(repo, "workflows/ci.yml", "on: [push]\n")
-    assert "workflows/ci.yml" in u9(repo, capsys, "--base", root)
 
 
 def test_u9_branch_forked_before_adoption_is_not_exempt(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -368,12 +323,12 @@ def test_u9_branch_forked_before_adoption_is_not_exempt(repo: Path, capsys: pyte
     write_file(repo, ".masz/config.toml", CONFIG)
     adopted = commit(repo)
     git(repo, "checkout", "-q", "-b", "late", old)
-    write_file(repo, "clippy.toml", "x\n")
+    write_file(repo, "deny.toml", "x\n")
     write_file(repo, "src/app.py", "x = 2\n")
-    assert u9(repo, capsys, "--base", adopted) == ["clippy.toml"]
+    assert u9(repo, capsys, "--base", adopted) == ["deny.toml"]
 
 
-def test_u9_globs_and_links_of_the_base_count_too(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_u9_globs_of_the_base_count_too(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: the base added `[gates] paths` after the branch forked; the old branch edits that gate with code."""
     write_file(repo, ".masz/config.toml", CONFIG)
     write_file(repo, "tools/lint.sh", "exit 1\n")
@@ -386,8 +341,8 @@ def test_u9_globs_and_links_of_the_base_count_too(repo: Path, capsys: pytest.Cap
     assert u9(repo, capsys, "--base", base) == ["tools/lint.sh"]
 
 
-def test_u9_a_whole_gate_manifest_alone_passes(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a manifest that is a gate as a whole (a `[gates] paths` glob) and code can never change, even alone."""
+def test_u9_one_file_that_is_gate_and_code_passes_alone(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a file that is both a `[gates] paths` glob and code can never change, even alone."""
     gated = CONFIG + 'code = ["src/**", "Cargo.toml"]\n\n[gates]\npaths = ["Cargo.toml"]\n'
     write_file(repo, ".masz/config.toml", gated)
     write_file(repo, "Cargo.toml", '[package]\nname = "a"\n')

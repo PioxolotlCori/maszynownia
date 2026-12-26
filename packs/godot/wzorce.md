@@ -26,8 +26,9 @@ Polecenia są dla powłoki POSIX (na Windows Git Bash); `GODOT` wskazuje program
    ze skryptami i ustawienia importu).
 5. Uruchom `import`, dodaj powstałe `.uid` i `.import`, potem `test`, `lint`, `format`, `check`.
 
-Wszystko to wchodzi w PR-ze, który dodaje `.masz/config.toml`. Później pliki z tabeli i `addons/gut/**` są bramkami
-(U9): zmieniają się w osobnym PR-ze, bez kodu gry.
+Wszystko to wchodzi w PR-ze, który dodaje `.masz/config.toml`. Później `.gutconfig.json`, `gut_post_run.gd`
+i `addons/gut/**` są bramkami (U9): zmieniają się w osobnym PR-ze, bez kodu gry. Zmiana `gdlintrc` albo `gdformatrc`
+daje uwagę `note U9`, którą rozstrzyga recenzentka.
 
 ## Znacznik scenariusza
 
@@ -91,8 +92,8 @@ nie zostanie wykryty.
   ```
 
   Wtedy skrypt bez typu się nie wczytuje, więc oblewa testy, które go używają. `project.godot` nie jest bramką
-  (zmienia się z grą co chwilę): recenzja patrzy, czy nikt nie poluzował sekcji `[debug]`. Bramką jest
-  `override.cfg`, który te ustawienia nadpisuje.
+  (zmienia się z grą co chwilę): recenzja patrzy, czy nikt nie poluzował sekcji `[debug]`. `override.cfg`, który
+  te ustawienia nadpisuje, daje przy zmianie uwagę `note U9`.
 
 ## Niezaufane dane: zapis gry i paczki treści
 

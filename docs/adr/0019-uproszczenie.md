@@ -90,9 +90,10 @@ Błędem jest zmiana kodu (`[trace] code` bez `[trace] tests`) razem z którymś
 
 - `.woodpecker.yaml`, `.woodpecker.yml`, `.woodpecker/**`, `.github/workflows/**`, `.gitlab-ci.yml`,
 - `.masz/config.toml`, `.masz/wersje.toml`,
-- `**/.gitleaks.toml`, `**/.gitleaksignore`, `**/security-ignore.toml`, `**/deny.toml`, `**/.trivyignore*`,
+- `**/.gitleaks.toml`, `**/.gitleaksignore`, `**/security-ignore.toml`, `**/deny.toml`, `**/.deny.toml`, `**/.trivyignore*`,
   `**/trivy.yaml` (wyłączają skan sekretów i podatności; plików trivy dotąd na liście nie było),
-- `**/.config/nextest.toml`, `**/.cargo/config.toml`, `**/addons/gut/**`, `**/gut_post_run.gd`, `**/.gutconfig.json`
+- `**/.config/nextest.toml`, `**/.cargo/config.toml`, `**/.cargo/config` (dawna nazwa, Cargo dalej ją czyta),
+  `**/addons/gut/**`, `**/gut_post_run.gd`, `**/.gutconfig.json`
   (z nich powstaje wynik testów, na którym stoi U4),
 - to, co repo samo dopisze w `[gates] paths`.
 
