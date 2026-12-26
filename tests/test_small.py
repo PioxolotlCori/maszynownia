@@ -74,6 +74,7 @@ def test_one_acceptance_allows_the_code(small: Path, capsys: pytest.CaptureFixtu
         ("specs/auth/spec.md", scenarios(9), "9 scenarios"),
         ("specs/auth/spec.md", DELTA + "## REMOVED Requirements\n\n### Requirement: Login\n", "no REMOVED"),
         ("specs/auth/spec.md", DELTA + "## Renamed Requirements\n\n- FROM: a\n- TO: b\n", "no REMOVED"),
+        ("specs/auth/spec.md", DELTA + "Text `<!--`.\n\n## RENAMED Requirements\n\n- FROM: a\n", "no REMOVED"),
         ("specs/auth/spec.md", DELTA + "```\n" + scenarios(9), "cannot be read reliably"),
         ("specs/auth/spec.md", DELTA + "```x`\n" + scenarios(9) + "```\n", "cannot be read reliably"),
     ],

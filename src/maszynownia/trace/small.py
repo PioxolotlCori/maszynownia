@@ -20,7 +20,7 @@ _SMALL_CLASS = re.compile(r"\*\*Klasa\*\*: Z[12]")
 _FENCE = re.compile(r"^[ \t]*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 _ANY_FENCE = re.compile(r"^[ \t]*(```|~~~)")
 _COMMENT = re.compile(r"<!--.*?-->")
-_HEADING = re.compile(r"^##[ \t]+(.+?)[ \t]*$")
+_HEADING = re.compile(r"^ {0,3}##[ \t]+(.+?)[ \t]*$")
 _DROPPED = re.compile(r"removed|renamed", re.IGNORECASE)
 _KEPT = ("ADDED Requirements", "MODIFIED Requirements")
 
@@ -107,14 +107,18 @@ def delta_docs(repo: Repo, change: str) -> list[SpecDoc]:
     return [parse_spec(path, repo.read(path), change) for path in delta_paths(repo, change)]
 
 
+def _headings(text: str) -> list[str]:
+    """Every `##` heading, also one in code or a comment: a section that drops requirements must not hide."""
+    return [match[1] for line in text.splitlines() if (match := _HEADING.match(line))]
+
+
 def only_adds(repo: Repo, change: str) -> bool:
     """Every delta is readable and does nothing but add requirements."""
     for doc in delta_docs(repo, change):
         text = _text(repo, doc.path)
         if text is None or _fences_unclear(text):
             return False
-        headings = [match[1] for line in _prose(text) if (match := _HEADING.match(line))]
-        if any(_DROPPED.search(name) or "modified" in name.lower() for name in headings):
+        if any(_DROPPED.search(name) or "modified" in name.lower() for name in _headings(text)):
             return False
         if any(req.section != "ADDED Requirements" for req in doc.requirements):
             return False
@@ -137,8 +141,7 @@ def _delta_problems(repo: Repo, doc: SpecDoc) -> list[str]:
     text = _text(repo, doc.path)
     if text is None or _fences_unclear(text):
         return [f"{doc.path} cannot be read reliably (not UTF-8, or unclear code fences)"]
-    headings = [match[1] for line in _prose(text) if (match := _HEADING.match(line))]
-    dropped = any(_DROPPED.search(name) for name in headings)
+    dropped = any(_DROPPED.search(name) for name in _headings(text))
     if dropped or any(req.section not in _KEPT for req in doc.requirements):
         return [f"{doc.path}: a small change only adds or modifies requirements (no REMOVED or RENAMED)"]
     return []
