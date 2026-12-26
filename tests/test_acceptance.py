@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, requirement, spec, write_file
+from conftest import commit, git, python_test, requirement, spec, write_file
 
 from maszynownia.cli import main
 from maszynownia.trace.acceptance import checksum
@@ -60,6 +60,7 @@ def test_accepted_change_with_code_passes(change: Path, capsys: pytest.CaptureFi
     assert accept(change, capsys, "plan")[0] == 0
     write_file(change, "src/app.py", "x = 1\n")
     write_file(change, CHANGE + "tasks.md", "- [x] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n")  # progress
+    write_file(change, "tests/test_logout.py", python_test("test_logout", "AUTH-002.1"))  # ticked = tested (U6)
     assert findings(change, capsys, "--base", base) == []
 
 

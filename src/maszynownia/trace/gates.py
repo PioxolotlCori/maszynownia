@@ -1,5 +1,5 @@
-"""U5 (accepted before built, unchanged since, also when archived) and U6 (scenarios planned, built changes closed,
-closed changes done and verified)."""
+"""U5 (accepted before built, unchanged since, also when archived) and U6 (scenarios planned, ticked ones tested,
+built changes closed, closed changes done and verified)."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from maszynownia.trace.acceptance import (
     drift,
     read_acceptance,
 )
+from maszynownia.trace.markers import Marker
 from maszynownia.trace.origin import new_archives
 from maszynownia.trace.provenance import verdict_entry_problems
 from maszynownia.trace.specs import ARCHIVE_DIR, SpecDoc
@@ -144,6 +145,26 @@ def uncovered_scenarios(repo: Repo, change: str, docs: list[SpecDoc]) -> list[Fi
     return findings
 
 
+def untested_scenarios(repo: Repo, change: str, docs: list[SpecDoc], marked: set[str]) -> list[Finding]:
+    """U6 findings of one change: delta scenarios named on a ticked task that no test marker carries."""
+    path = change_dir(change) + "tasks.md"
+    if path not in repo.files:
+        return []
+    ticked = {sid for done, task in _task_lines(repo.read(path)) if done for sid in _SCENARIO_REF.findall(task)}
+    planned = [
+        scenario.sid for doc in docs if doc.change == change for req in doc.with_content() for scenario in req.scenarios
+    ]
+    return [
+        Finding(
+            "U6",
+            path,
+            f"scenario {sid} is on a ticked task but has no test with the marker; untick the task or add the test",
+        )
+        for sid in dict.fromkeys(planned)
+        if sid in ticked and sid not in marked
+    ]
+
+
 def _new_archives(repo: Repo, base: str | None) -> list[str]:
     """tasks.md of archived changes; with a base only those archived in this diff."""
     archived = [path for path in repo.files if path.startswith(ARCHIVE_DIR) and path.endswith("/tasks.md")]
@@ -153,12 +174,14 @@ def _new_archives(repo: Repo, base: str | None) -> list[str]:
     return [path for path in archived if path not in old]
 
 
-def check_tasks(repo: Repo, docs: list[SpecDoc], base: str | None) -> RuleResult:
-    """U6: tasks.md names every scenario of the change's deltas; a change archived here has every task ticked."""
-    title = "delta scenarios are planned, archived changes are done"
+def check_tasks(repo: Repo, docs: list[SpecDoc], base: str | None, markers: list[Marker]) -> RuleResult:
+    """U6: tasks.md names every scenario of the change's deltas, ticked ones have a test; an archive is done."""
+    title = "delta scenarios are planned and tested when ticked, archived changes are done"
     findings = []
+    marked = {marker.sid for marker in markers}
     for change in active_changes(repo):
         findings.extend(uncovered_scenarios(repo, change, docs))
+        findings.extend(untested_scenarios(repo, change, docs, marked))
         done, total = task_progress(repo, change)
         if total and done == total:
             message = f"all {total} task(s) done: the change is built; close it (`zamknij`, archive) before merging"

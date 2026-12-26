@@ -9,7 +9,7 @@ context: |
   Scenariusz zaczyna nazwę od swojego ID: `#### Scenario: <PREFIKS>-NNN.n Nazwa`. Delta MODIFIED powtarza linię ID
   i cały blok ze scenariuszami.
   Powiązanie scenariusz -> test to znacznik `spec: <ID scenariusza>` w teście, nie nazwa testu w treści scenariusza.
-  Scenariusze nowej zmiany mogą nie mieć testów aż do etapu budowy.
+  Scenariusze nowej zmiany mogą nie mieć testów do odhaczenia zadania.
 
 rules:
   proposal:
