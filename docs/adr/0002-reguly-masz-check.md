@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0019
 date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: masz check L0-L6, U0-U9
 ---
 
 # ADR 0002: Reguły `masz check` - układ (L) i śledzenie ustaleń (U)
+
+Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+reguły L1, L2, L5, U5, U6, U8 i U9 upraszczają się; tabela niżej opisuje kod i zmienia się razem z nim.
 
 ## Context and Problem Statement
 

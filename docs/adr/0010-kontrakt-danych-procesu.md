@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0019
 date: 2026-12-15
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: tests/test_contract.py (spójność proces.json z repo, schemat mas
 ---
 
 # ADR 0010: Kontrakt danych procesu dla konsumentów
+
+Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+`proces.json` przechodzi na `masz-proces/3`; `masz-stan/1` bez zmian.
 
 ## Context and Problem Statement
 

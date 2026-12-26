@@ -104,22 +104,23 @@
   ],
   "adr": [
     {"number": "0001", "file": "docs/adr/0001-uklad-katalogow.md", "title": "Układ katalogów - docs/, openspec/, .masz/", "status": "accepted"},
-    {"number": "0002", "file": "docs/adr/0002-reguly-masz-check.md", "title": "Reguły `masz check` - układ (L) i śledzenie ustaleń (U)", "status": "accepted"},
+    {"number": "0002", "file": "docs/adr/0002-reguly-masz-check.md", "title": "Reguły `masz check` - układ (L) i śledzenie ustaleń (U)", "status": "amended by ADR-0019"},
     {"number": "0003", "file": "docs/adr/0003-przenosnosc.md", "title": "Przenośność - rdzeń CLI i markdown, plugin jako nakładka", "status": "accepted"},
     {"number": "0004", "file": "docs/adr/0004-format-specyfikacji.md", "title": "Format specyfikacji - OpenSpec z linią `**ID**:` i treścią po polsku", "status": "accepted"},
     {"number": "0005", "file": "docs/adr/0005-identyfikatory-i-znacznik-w-tescie.md", "title": "Identyfikatory scenariuszy i znacznik `spec:` w teście", "status": "accepted"},
-    {"number": "0006", "file": "docs/adr/0006-akceptacja.md", "title": "Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2", "status": "amended by ADR-0014, ADR-0017"},
+    {"number": "0006", "file": "docs/adr/0006-akceptacja.md", "title": "Akceptacja specyfikacji i planu - `akceptacja.yaml`, `masz akceptuj`, haki H1 i H2", "status": "amended by ADR-0014, ADR-0017, ADR-0019"},
     {"number": "0007", "file": "docs/adr/0007-klasy-ryzyka.md", "title": "Klasy ryzyka zmiany K1-K3", "status": "superseded by ADR-0014"},
-    {"number": "0008", "file": "docs/adr/0008-kontrakt-tury.md", "title": "Kontrakt tury agenta", "status": "accepted"},
+    {"number": "0008", "file": "docs/adr/0008-kontrakt-tury.md", "title": "Kontrakt tury agenta", "status": "superseded by ADR-0019"},
     {"number": "0009", "file": "docs/adr/0009-klasy-decyzji.md", "title": "Klasy decyzji D1-D3", "status": "amended by ADR-0014, ADR-0017"},
-    {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "accepted"},
+    {"number": "0010", "file": "docs/adr/0010-kontrakt-danych-procesu.md", "title": "Kontrakt danych procesu dla konsumentów", "status": "amended by ADR-0019"},
     {"number": "0011", "file": "docs/adr/0011-zgoda-i-scalanie.md", "title": "Zgoda człowieka oddzielona od scalenia", "status": "amended by ADR-0014, ADR-0017"},
-    {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "accepted"},
-    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "amended by ADR-0014"},
-    {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "amended by ADR-0015, ADR-0017"},
-    {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "amended by ADR-0017"},
+    {"number": "0012", "file": "docs/adr/0012-role-i-sesja-etapu.md", "title": "Role agentek, analityczka i sesja etapu", "status": "amended by ADR-0019"},
+    {"number": "0013", "file": "docs/adr/0013-opis-stanu-zastanego.md", "title": "Opis stanu zastanego - specyfikacja istniejących zdolności", "status": "superseded by ADR-0019"},
+    {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "amended by ADR-0015, ADR-0017, ADR-0019"},
+    {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "superseded by ADR-0019"},
     {"number": "0016", "file": "docs/adr/0016-wersje-zasad.md", "title": "Wersje zasad przypięte w repo, „dirty” przy nowszych", "status": "accepted"},
-    {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "accepted"},
-    {"number": "0018", "file": "docs/adr/0018-godot-gut-i-skaner-gdscript.md", "title": "Godot - GUT i własny skaner GDScript", "status": "accepted"}
+    {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "amended by ADR-0019"},
+    {"number": "0018", "file": "docs/adr/0018-godot-gut-i-skaner-gdscript.md", "title": "Godot - GUT i własny skaner GDScript", "status": "amended by ADR-0019"},
+    {"number": "0019", "file": "docs/adr/0019-uproszczenie.md", "title": "Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad", "status": "accepted"}
   ]
 }
