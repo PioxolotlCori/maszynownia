@@ -119,6 +119,7 @@
     {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "amended by ADR-0015, ADR-0017"},
     {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "amended by ADR-0017"},
     {"number": "0016", "file": "docs/adr/0016-wersje-zasad.md", "title": "Wersje zasad przypięte w repo, „dirty” przy nowszych", "status": "accepted"},
-    {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "accepted"}
+    {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "accepted"},
+    {"number": "0018", "file": "docs/adr/0018-godot-gut-i-skaner-gdscript.md", "title": "Godot - GUT i własny skaner GDScript", "status": "accepted"}
   ]
 }

@@ -6,6 +6,7 @@ import re
 from pathlib import PurePosixPath
 
 from maszynownia.common import Finding, RuleResult, Status
+from maszynownia.trace.godot import ended, godot_cases
 from maszynownia.trace.junit import Case, Outcome
 from maszynownia.trace.markers import Marker
 from maszynownia.trace.rust import rust_cases, rust_problem
@@ -43,10 +44,12 @@ def check_markers_known(docs: list[SpecDoc], markers: list[Marker]) -> RuleResul
 
 
 def cases_for(marker: Marker, cases: list[Case]) -> list[Case]:
-    """JUnit cases of a marked test: Rust exactly (binary and full name), else the ID in the case name or the
-    test name in the same file/module."""
+    """JUnit cases of a marked test: Rust and GDScript exactly (binary or script, and full name), else the ID in the
+    case name or the test name in the same file/module."""
     if marker.rust is not None:
         return rust_cases(marker.rust, cases)
+    if marker.godot is not None:
+        return godot_cases(marker.godot, cases)
     stem = PurePosixPath(marker.path).stem
     in_name = re.compile(rf"(?<![\w.-]){re.escape(marker.sid)}(?!\w|\.\d)")
     found = [case for case in cases if in_name.search(case.name)]
@@ -57,8 +60,14 @@ def cases_for(marker: Marker, cases: list[Case]) -> list[Case]:
 
 
 def blocked(marker: Marker) -> str | None:
-    """Why a marked test cannot pass whatever the report says (Rust: no package, ignored, ambiguous), or None."""
+    """Why a marked test cannot pass whatever the report says (no package or project, ignored, ambiguous), or None."""
+    if marker.godot is not None:
+        return marker.godot.problem or None
     return rust_problem(marker.rust) if marker.rust is not None else None
+
+
+def _outcome(case: Case) -> str:
+    return case.outcome.value
 
 
 def _finding(marker: Marker, cases: list[Case]) -> Finding | None:
@@ -69,7 +78,8 @@ def _finding(marker: Marker, cases: list[Case]) -> Finding | None:
     matched = cases_for(marker, cases)
     if not matched:
         return Finding("U4", marker.path, f"test {test} (spec: {marker.sid}) is not in the JUnit report")
-    bad = sorted({case.outcome.value for case in matched if case.outcome is not Outcome.PASSED})
+    label = ended if marker.godot is not None else _outcome
+    bad = sorted({label(case) for case in matched if case.outcome is not Outcome.PASSED})
     if bad:
         return Finding("U4", marker.path, f"test {test} (spec: {marker.sid}) did not pass: {', '.join(bad)}")
     return None

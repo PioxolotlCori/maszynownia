@@ -23,12 +23,22 @@ class RustExpect:
 
 
 @dataclass(frozen=True)
+class GodotExpect:
+    """The one GUT case a GDScript test must have: script (with the inner class) and name, or why it cannot pass."""
+
+    classname: str = ""
+    name: str = ""
+    problem: str = ""
+
+
+@dataclass(frozen=True)
 class Marker:
     sid: str
     path: str
     line: int
     test: str | None  # name of the enclosing test definition, None when the marker is outside any test
     rust: RustExpect | None = None  # set for `.rs` files (exact case matching, ADR 0002)
+    godot: GodotExpect | None = None  # set for `.gd` files (exact case matching, ADR 0018)
 
 
 def _test_starts(text: str, patterns: tuple[str, ...]) -> list[tuple[int, str]]:

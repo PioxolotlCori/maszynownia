@@ -80,6 +80,13 @@ DEFAULT_GATES = (
     ".masz/config.toml",
     ".masz/wersje.toml",
     "**/tests/docs.rs",
+    "**/.gutconfig.json",
+    "**/gut_post_run.gd",
+    "**/addons/gut/**",
+    "**/gdlintrc",
+    "**/.gdlintrc",
+    "**/gdformatrc",
+    "**/.gdformatrc",
     "hooks/**",
 )
 

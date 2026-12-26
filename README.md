@@ -135,7 +135,8 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   `akceptacja.yaml` ani werdyktu poleceniem powłoki lub git), H2 (agent nie zmieni zaakceptowanego pliku, a sesja
   etapu nie napisze werdyktu narzędziem edycji); nazwy chronione bez względu na wielkość liter, także w zakresie tur, H3 (brak `git commit`
   w otwartej turze); logika w `masz hook pre-tool-use`.
-- Paczki językowe: [packs/python](packs/python/wzorce.md), [packs/rust](packs/rust/wzorce.md) (nextest z raportem JUnit).
+- Paczki językowe: [packs/python](packs/python/wzorce.md), [packs/rust](packs/rust/wzorce.md) (nextest z raportem JUnit),
+  [packs/godot](packs/godot/wzorce.md) (Godot 4.8, GDScript, GUT z raportem JUnit).
 
 ## Klasy zmian i decyzji
 

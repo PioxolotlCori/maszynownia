@@ -24,3 +24,4 @@ zamknięciu.
 | [0015](0015-recenzja-zastepcza.md) | Recenzja zastępcza, gdy innego dostawcy nie ma | amended by ADR-0017 |
 | [0016](0016-wersje-zasad.md) | Wersje zasad przypięte w repo, „dirty” przy nowszych | accepted |
 | [0017](0017-z3-przyjmuje-agentka.md) | Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić | accepted |
+| [0018](0018-godot-gut-i-skaner-gdscript.md) | Godot - GUT i własny skaner GDScript | accepted |
