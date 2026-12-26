@@ -2,3 +2,5 @@ excluded_directories: !!set
   .git: null
   .godot: null
   addons: null
+# The gdlint default plus Polish letters, so a test can be named in Polish.
+function-name: '(_on_([A-Z][a-z0-9]*)+(_[a-z0-9]+)*|_?[a-ząćęłńóśźż][a-z0-9ąćęłńóśźż]*(_[a-z0-9ąćęłńóśźż]+)*)'

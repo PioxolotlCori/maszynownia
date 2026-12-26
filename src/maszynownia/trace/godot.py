@@ -4,6 +4,8 @@ A marker in a `.gd` test file is a comment in the body of a test function, or di
 annotations). The expected case is exact, as GUT writes it: `classname` = the script path relative to the directory of
 the nearest `project.godot`, then `.` and the inner class, `name` = the function. GUT gives a test without an
 assertion no `<skipped>` and no `<failure>`, only `status="no asserts"`, so a case passes only with `status="pass"`.
+It also counts assertions of `before_each` and `after_each` as the test's own, so an empty test would pass: a marked
+test whose class asserts in such a hook has a problem (a hook inherited from another file is not analysed).
 A script that does not load is absent from the report, so its tests are missing.
 """
 
@@ -30,9 +32,9 @@ _TOKEN = re.compile(
     | "(?:\\.|[^"\\])*" | '(?:\\.|[^'\\])*'""",
     re.VERBOSE | re.DOTALL,
 )
-_DEF = re.compile(
-    r"(?:@\w+(?:[ \t]*\([^()]*\))?[ \t]+)*(?:static[ \t]+)?(?P<kind>func|class)[ \t]+(?P<name>\w+)", re.ASCII
-)
+_DEF = re.compile(r"(?:@\w+(?:[ \t]*\([^()]*\))?[ \t]+)*(?:static[ \t]+)?(?P<kind>func|class)[ \t]+(?P<name>\w+)")
+_HOOKS = ("before_each", "after_each")
+_ASSERT = re.compile(r"\b(?:assert_\w+|pass_test|fail_test)[ \t]*\(")
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,7 @@ class GodotTest:
     end: int
     classes: tuple[str, ...]
     name: str
+    hook: str = ""  # the hook of the same class that asserts, if any
 
 
 def is_godot(path: str) -> bool:
@@ -112,6 +115,7 @@ def scan_tests(text: str) -> tuple[list[GodotTest], list[re.Match[str]]]:
     lines, comments = _lines(text)
     tests: list[GodotTest] = []
     classes: list[tuple[int, str]] = []
+    asserting: dict[tuple[str, ...], str] = {}  # class -> its hook with an assertion
     for at, line in enumerate(lines):
         if not line.code or line.continued:
             continue
@@ -120,10 +124,13 @@ def scan_tests(text: str) -> tuple[list[GodotTest], list[re.Match[str]]]:
         found = _DEF.match(line.code)
         if found and found["kind"] == "class":
             classes.append((line.indent, found["name"]))
-        elif found and found["name"].startswith("test_"):
-            names = tuple(name for _, name in classes)
-            tests.append(GodotTest(lines[_first(lines, at)].start, _end(lines, at, len(text)), names, found["name"]))
-    return tests, comments
+        elif found and found["name"].startswith(("test_", *_HOOKS)):
+            names, end = tuple(name for _, name in classes), _end(lines, at, len(text))
+            if found["name"].startswith("test_"):
+                tests.append(GodotTest(lines[_first(lines, at)].start, end, names, found["name"]))
+            elif found["name"] in _HOOKS and any(_ASSERT.search(row.code) for row in lines[at:] if row.start < end):
+                asserting[names] = found["name"]
+    return [replace(test, hook=asserting.get(test.classes, "")) for test in tests], comments
 
 
 def _script(path: str, projects: set[str]) -> str | None:
@@ -132,6 +139,16 @@ def _script(path: str, projects: set[str]) -> str | None:
         if str(parent) in projects:
             return str(PurePosixPath(path).relative_to(parent))
     return None
+
+
+def _expect(script: str, test: GodotTest, twins: int) -> GodotExpect:
+    classname = ".".join((script, *test.classes))
+    problem = ""
+    if twins > 1:
+        problem = f"is ambiguous: another test definition is also `{classname}: {test.name}` (another project)"
+    elif test.hook:
+        problem = f"proves nothing: GUT counts the assertion in `{test.hook}` as its own; move it into the test"
+    return GodotExpect(classname, test.name, problem)
 
 
 def godot_markers(files: list[tuple[str, str]], repo_files: Iterable[str]) -> list[Marker]:
@@ -150,9 +167,7 @@ def godot_markers(files: list[tuple[str, str]], repo_files: Iterable[str]) -> li
             elif script is None:
                 expect = GodotExpect(problem=NO_PROJECT)
             else:
-                classname = ".".join((script, *test.classes))
-                twin = f"is ambiguous: another test definition is also `{classname}: {test.name}` (another project)"
-                expect = GodotExpect(classname, test.name, twin if owners[classname, test.name] > 1 else "")
+                expect = _expect(script, test, owners[".".join((script, *test.classes)), test.name])
             line = text.count("\n", 0, comment.start()) + 1
             name = test.name if test else None
             for match in MARKER.finditer(comment.group()):

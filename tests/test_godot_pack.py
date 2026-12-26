@@ -100,8 +100,9 @@ def check(root: Path, capsys: pytest.CaptureFixture[str], report: str = GUT) -> 
             SCRIPT,
             script(f"class TestInner:\n\textends GutTest\n\n\tfunc test_ok() -> void:\n\t\tpass # {MARK} {SID}\n"),
         ),
+        (SCRIPT, script(func("test_ok", SID), "class TestB:\n\tfunc before_each() -> void:\n\t\tassert_true(true)\n")),
     ],
-    ids=["function", "subdirectory", "above-annotation", "wrapped-parameters", "inner-class"],
+    ids=["function", "subdirectory", "above-annotation", "wrapped-parameters", "inner-class", "hook-elsewhere"],
 )
 def test_passed_case_covers_the_scenario(game: Path, capsys: pytest.CaptureFixture[str], path: str, text: str) -> None:
     """Defect: a passing GDScript test is reported missing, so the pack cannot be used at all."""
@@ -126,6 +127,23 @@ def test_case_that_did_not_pass_is_red(game: Path, capsys: pytest.CaptureFixture
     found = check(game, capsys)
     assert [rule for rule, _ in found] == ["U4"]
     assert why in found[0][1]
+
+
+@pytest.mark.parametrize("hook", ["before_each", "after_each"])
+@pytest.mark.parametrize("call", ["assert_true(true)", "if true: pass_test('x')", "self.fail_test('x')"])
+def test_assertion_in_a_hook_is_red(game: Path, capsys: pytest.CaptureFixture[str], hook: str, call: str) -> None:
+    """Defect: an empty test passes on the assertion of its hook (GUT on 4.8: assertions="1" status="pass")."""
+    write_file(game, SCRIPT, script(f"func test_ok():\n\tpass # {MARK} {SID}\n\n\nfunc {hook}():\n\t{call}\n"))
+    found = check(game, capsys)
+    assert [rule for rule, _ in found] == ["U4"]
+    assert f"`{hook}` as its own; move it into the test" in found[0][1]
+
+
+def test_polish_test_name(game: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a name with Polish letters is cut at the first of them, so its test is reported missing."""
+    name = "test_za\u017c\u00f3\u0142\u0107"
+    write_file(game, SCRIPT, script(func(name, SID)))
+    assert check(game, capsys, GUT.replace('"test_param"', f'"{name}"')) == []
 
 
 def test_script_that_did_not_load_is_red(game: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -230,7 +248,15 @@ def test_stan_agrees_with_u4(game: Path, capsys: pytest.CaptureFixture[str], nam
 @pytest.mark.parametrize("code", [True, False], ids=["with-code", "alone"])
 @pytest.mark.parametrize(
     "gate",
-    ["g/.gutconfig.json", "g/tests/gut_post_run.gd", "g/addons/gut/gut.gd", "gdlintrc", ".gdlintrc", "gdformatrc"],
+    [
+        "g/.gutconfig.json",
+        "g/tests/gut_post_run.gd",
+        "g/addons/gut/gut.gd",
+        "g/override.cfg",
+        "gdlintrc",
+        ".gdlintrc",
+        "gdformatrc",
+    ],
 )
 def test_u9_godot_gates(game: Path, capsys: pytest.CaptureFixture[str], gate: str, code: bool) -> None:
     """Defect: the test runner or lint config is loosened together with game code; or its own PR cannot pass U9."""

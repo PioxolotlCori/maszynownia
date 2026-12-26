@@ -45,8 +45,8 @@ Próba na Godot 4.8.stable (`6b1d9928d`), Windows, `--headless`, te same testy w
 
 Opcja 1, GUT, i własny skaner `.gd` w `masz` (`trace/godot.py`).
 
-- GUT, bo `classname` wskazuje dokładnie jeden skrypt i klasę, a test bez asercji widać. W gdUnit4 dwa pliki o tej
-  samej nazwie w różnych katalogach mają ten sam przypadek.
+- GUT, bo `classname` wskazuje dokładnie jeden skrypt i klasę, a test bez asercji widać (poza asercją w haku,
+  niżej). W gdUnit4 dwa pliki o tej samej nazwie w różnych katalogach mają ten sam przypadek.
 - Słabość GUT (cichy błąd wczytania) zamykają dwie rzeczy: U4 zgłasza brak przypadku dla testu ze znacznikiem,
   a hak `post_run.gd` z paczki daje kod wyjścia 1 dla każdego niewczytanego skryptu i dla przebiegu bez testów.
 - Istniejące `test_def` nie wystarcza. Dopasowanie po nazwie pliku nie pasuje do `classname` GUT (testy w `tests/`
@@ -55,12 +55,24 @@ Opcja 1, GUT, i własny skaner `.gd` w `masz` (`trace/godot.py`).
   i wcięcia.
 - Przypadek: `classname` = ścieżka od najbliższego `project.godot`, dla klasy wewnętrznej z `.Nazwa`; `name` =
   funkcja; zaliczony tylko przy `status="pass"`. Ta sama ścieżka i nazwa w dwóch projektach = „niejednoznaczny”.
-- Bramki U9: `.gutconfig.json`, `gut_post_run.gd`, `addons/gut/**`, `gdlintrc`, `gdformatrc`. Paczka wpisuje
+- GUT dolicza asercje z `before_each` i `after_each` do testu, więc pusty test byłby zaliczony. Dlatego znacznik
+  w klasie, której hak woła `assert_*`, `pass_test` albo `fail_test`, jest błędem U4.
+- Bramki U9: `override.cfg` (sprawdzone na 4.8: nadpisuje poziomy ostrzeżeń z `project.godot`), `.gutconfig.json`,
+  `gut_post_run.gd`, `addons/gut/**`, `gdlintrc`, `gdformatrc`. Paczka wpisuje
   `addons/gut/**` do `[trace] tests`, żeby aktualizacja dodatku nie była naraz kodem i bramką.
 
 ### Consequences
 
 - Dobre: pominięty, brakujący, niewczytany i pusty test są czerwone, sprawdzone na prawdziwym przebiegu.
+- Złe: asercji w haku odziedziczonym z innego pliku albo w funkcji, którą hak woła, `masz` nie widzi; pusty test
+  jest wtedy zielony i wyłapuje to recenzja.
+- Złe: przy globach zawężonych do jednego projektu raport innego projektu z imiennikiem testu przejdzie; do
+  `--junit` idzie tylko raport swojego projektu.
+- Złe: test może celowo sfałszować raport GUT przez `]]>` w `pending(...)`; wyłapuje to recenzja.
+- Złe: oblane `before_all` nie zmienia statusu testów, więc krok `test` musi być w CI bramką obok `check`.
+- Złe: zepsuty `gut_post_run.gd` i `use_parameters([])` wieszają przebieg; krok CI potrzebuje limitu czasu.
+- Złe: test odziedziczony z bazy o nazwie bez `test_` jest w raporcie tylko pod skryptem potomnym, więc znacznik
+  w bazie jest „brakujący”.
 - Złe: GUT 9.7.1 nie deklaruje 4.8; nowe wydanie trzeba sprawdzić tą samą próbą i podbić osobno.
 - Złe: `project.godot` nie jest bramką, choć trzyma poziomy ostrzeżeń GDScript. Zmienia się razem z grą, a U9 nie
   umie podzielić tego formatu na sekcje; poluzowanie `[debug]` wyłapuje na razie tylko recenzja.

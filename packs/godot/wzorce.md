@@ -50,6 +50,11 @@ func test_damaged_code_is_rejected() -> void:
 - Znacznik poza testem (funkcja pomocnicza, `before_each`, nad klasą) to błąd U4. Tekst w napisie nie jest
   znacznikiem.
 
+- **Bez asercji w `before_each` i `after_each`.** GUT dolicza je do testu, więc pusty test byłby zaliczony. U4 oblewa
+  znaczniki w klasie z takim hakiem; haka odziedziczonego z innego pliku ani funkcji wołanej z haka nie sprawdza.
+- Test odziedziczony z bazy, której nazwa nie zaczyna się od `test_`, jest w raporcie tylko pod skryptem potomnym:
+  znacznik w bazie będzie „brakujący”.
+
 ## Dopasowanie do raportu (U4)
 
 Dokładne: `classname` = ścieżka skryptu od `project.godot` (`tests/genome/test_code.gd`), dla klasy wewnętrznej
@@ -59,10 +64,14 @@ z dopisanym `.TestNazwa`; `name` = nazwa funkcji. Zaliczony jest tylko przypadek
 | --- | --- | --- | --- |
 | `pending("...")` | `<skipped>` | 0 | błąd |
 | test bez asercji | tylko `status="no asserts"` | 0 | błąd |
+| pusty test, asercja w `before_each` albo `after_each` | `status="pass"` | 0 | błąd |
 | błąd w trakcie testu, `push_error` | `<failure>` | 1 | błąd |
 | skrypt się nie wczytał (składnia, nieznana klasa) | brak przypadków | 0, z `gut_post_run.gd` 1 | błąd (brak) |
 | brak importu na czystym klonie | brak pliku | 0 | `UNMEASURED` |
 | test z parametrami | jeden przypadek na wszystkie zestawy | 1, gdy któryś oblał | błąd, gdy któryś oblał |
+
+Do `--junit` podawaj tylko raport swojego projektu: przy zawężonych globach imiennik z drugiego projektu Godota w repo
+nie zostanie wykryty.
 
 ## Kod gry
 
@@ -82,7 +91,8 @@ z dopisanym `.TestNazwa`; `name` = nazwa funkcji. Zaliczony jest tylko przypadek
   ```
 
   Wtedy skrypt bez typu się nie wczytuje, więc oblewa testy, które go używają. `project.godot` nie jest bramką
-  (zmienia się z grą co chwilę): recenzja patrzy, czy nikt nie poluzował sekcji `[debug]`.
+  (zmienia się z grą co chwilę): recenzja patrzy, czy nikt nie poluzował sekcji `[debug]`. Bramką jest
+  `override.cfg`, który te ustawienia nadpisuje.
 
 ## Niezaufane dane: zapis gry i paczki treści
 
@@ -108,6 +118,10 @@ Gracz może dostać plik od kogoś obcego. Sprawdzone na 4.8: poniższe wykonuje
 
 - **Kod wyjścia Godota nie mówi o błędach skryptu.** `--import` i `--quit-after` zwracają 0 mimo `SCRIPT ERROR`.
   Uruchomienie gry bez okna sprawdzaj po tekście: brak linii `SCRIPT ERROR`, `Parse Error` i `ERROR:`.
+- Krok `test` musi być w CI bramką obok `check`: oblane `before_all` nie zmienia statusu testów w raporcie.
+- Krok `test` w CI potrzebuje limitu czasu: zepsuty `gut_post_run.gd` i `use_parameters([])` wieszają przebieg.
+- Raport GUT da się celowo sfałszować z wnętrza testu przez `]]>` w `pending(...)`: znane ograniczenie, wyłapuje je
+  recenzja.
 - Na czystym klonie i po dodaniu `class_name` najpierw `import`: bez niego GUT nie zna swoich klas i kończy się kodem
   0 bez raportu. Polecenie `test` robi import samo.
 - Raport leży w `.godot/`, bo ten katalog istnieje po imporcie; GUT nie tworzy katalogu raportu i mimo braku pliku
@@ -115,6 +129,7 @@ Gracz może dostać plik od kogoś obcego. Sprawdzone na 4.8: poniższe wykonuje
 - `-gselect`, `-gtest` i `-gunit_test_name` są do pracy lokalnej: raport z takiego przebiegu nie ma reszty testów.
 - Oczekiwany błąd potwierdź w teście (`assert_engine_error`, `assert_push_error`), inaczej GUT go obleje. Nie
   skracaj `failure_error_types` w konfiguracji.
+- Nazwy testów mogą mieć polskie litery (`func test_zażółć`): dopuszcza je `gdlintrc` z paczki, domyślny gdlint nie.
 - `gdtoolkit` 4.8.0 czyta składnię 4.8 (sprawdzone: `@abstract`, argumenty `...`, słowniki z typami, `match`
   z `when`). Nie sprawdza typów ani nazw; to robi dopiero wczytanie skryptu w Godocie.
 - GUT 9.7.1 deklaruje zgodność z 4.7.x; na 4.8 przeszedł próbę z ADR 0018. Gdy wyjdzie wydanie dla 4.8, podbij je
