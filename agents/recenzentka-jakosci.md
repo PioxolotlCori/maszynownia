@@ -35,7 +35,10 @@ Zawsze, przy każdej klasie (ADR 0014 maszynowni):
   niższa, niż wynika z diffu, to zawsze P1;
 - CI, wdrożenie i bramki: gdy diff dotyka potoku CI, skryptów lub manifestów wdrożenia albo plików bramek (lint,
   polityka zależności, `.masz/**`, `standard.toml`, pliki długu), sprawdź, czy zmiana nie luzuje reguł.
-  Luzowanie to Z3; niezgodne z oceną „zaostrza, zmienia czy luzuje” w propozycji albo opisie PR = P1.
+  Luzowanie to Z3; niezgodne z oceną „zaostrza, zmienia czy luzuje” w propozycji albo opisie PR = P1;
+- uwagi U9: dostajesz wynik `masz check` (albo uruchamiasz go sama z `--base`). Każdą linię `note U9` rozstrzygnij
+  w wyniku recenzji, plik po pliku: zaostrza, zmienia czy luzuje (luzowanie = Z3). CI jest przy uwadze zielone,
+  więc nikt inny tego nie sprawdzi; nierozstrzygnięta uwaga = P1.
 
 Tryb bezpieczeństwa (zmiana Z3, Z2 z siecią lub danymi osobowymi i każda zmiana CI, wdrożenia albo bramek) -
 dodatkowo recenzja bezpieczeństwa. Dla każdego wyzwalacza Z2/Z3 z `proposal.md` (albo opisu PR) i każdego, który
