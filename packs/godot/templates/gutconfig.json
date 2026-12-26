@@ -1,0 +1,11 @@
+{
+	"dirs": ["res://tests"],
+	"include_subdirs": true,
+	"prefix": "test_",
+	"suffix": ".gd",
+	"should_exit": true,
+	"junit_xml_file": "res://.godot/junit.xml",
+	"post_run_script": "res://tests/gut_post_run.gd",
+	"failure_error_types": ["engine", "gut", "push_error"],
+	"disable_colors": true
+}

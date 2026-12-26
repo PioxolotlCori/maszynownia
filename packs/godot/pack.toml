@@ -1,0 +1,36 @@
+# Language pack: Godot 4.8 with GDScript (GUT with a JUnit report, gdtoolkit). No C#, no mutation testing.
+# Copy the [trace] and [repo] tables into .masz/config.toml and the files from templates/ as listed in wzorce.md.
+# `masz` reads `.gd` test files with its own scanner and matches GUT cases exactly (script path from the nearest
+# project.godot, inner class, function name; ADR 0018), so `[trace] test_def` does not apply to them.
+
+[pack]
+name = "godot"
+extensions = [".gd"]
+
+[trace]
+# `**/` also covers a project in a subdirectory. Species and other rules kept as data files count as code.
+code = [
+    "**/*.gd",
+    "**/*.tscn",
+    "**/*.tres",
+    "**/*.gdshader",
+    "**/*.gdshaderinc",
+    "**/project.godot",
+    "**/export_presets.cfg",
+    "**/data/**",
+]
+# The test add-on is listed as tests, not code: it is a gate (U9), and its update must fit in one gate PR.
+tests = ["**/tests/**", "**/addons/gut/**"]
+
+[repo]
+default_branch = "main"
+
+# POSIX shell (on Windows: Git Bash), run in the repo root. GODOT = path of the Godot 4.8 console binary,
+# GODOT_PROJECT = directory with project.godot when it is not the repo root.
+[commands]
+import = '"${GODOT:-godot}" --headless --path "${GODOT_PROJECT:-.}" --import'
+# The old report goes first: a run that breaks before writing a new one must not leave a green report behind.
+test = 'rm -f "${GODOT_PROJECT:-.}/.godot/junit.xml" && "${GODOT:-godot}" --headless --path "${GODOT_PROJECT:-.}" --import && "${GODOT:-godot}" --headless --path "${GODOT_PROJECT:-.}" -s addons/gut/gut_cmdln.gd -gexit'
+lint = 'uvx --from gdtoolkit==4.8.0 gdlint "${GODOT_PROJECT:-.}"'
+format = 'uvx --from gdtoolkit==4.8.0 gdformat --check "${GODOT_PROJECT:-.}"'
+check = 'masz check --base --junit "${GODOT_PROJECT:-.}/.godot/junit.xml"'
