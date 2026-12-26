@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0017
+status: superseded by ADR-0019
 date: 2026-12-19
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: masz akceptuj i U5 (pola niezaleznosc i proba w werdykcie, inny mod
 ---
 
 # ADR 0015: Recenzja zastępcza, gdy innego dostawcy nie ma
+
+Zastąpiony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+recenzja na innym modelu jest pełnoprawna, więc recenzji zastępczej i listy zaległości nie ma.
 
 Zmienia [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (recenzentka innego dostawcy przy Z1/Z2 i N4 w U5).
 

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0019
 date: 2026-12-26
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: masz check U4, U9; packs/godot
 ---
 
 # ADR 0018: Godot - GUT i własny skaner GDScript
+
+Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+pliki Godota w U9 dają uwagę, nie błąd.
 
 ## Context and Problem Statement
 

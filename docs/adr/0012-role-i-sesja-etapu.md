@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0019
 date: 2026-12-17
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: komenda zmiana (tura analityczki); masz tura (rola analityczka, ADR
 ---
 
 # ADR 0012: Role agentek, analityczka i sesja etapu
+
+Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+sesja etapu i tura analityczki znikają; role zostają.
 
 ## Context and Problem Statement
 

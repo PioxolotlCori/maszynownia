@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0015, ADR-0017
+status: amended by ADR-0015, ADR-0017, ADR-0019
 date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: komendy zmiana, plan, buduj, zamknij, opisz; masz akceptuj (werdykt
 ---
 
 # ADR 0014: Samodzielność i klasy Z1-Z3
+
+Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+recenzuje inny model niż autorka (dostawca dowolny), N4 znika, N8 (U9) ma krótką listę plików; klasy bez zmian.
 
 Zmieniony przez [ADR 0015](0015-recenzja-zastepcza.md): gdy innego dostawcy nie ma, recenzja zastępcza dostawcy
 autorki (innym modelem, po nieudanej próbie) z zaległą recenzją innego dostawcy.

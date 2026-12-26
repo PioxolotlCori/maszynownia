@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0014
+status: superseded by ADR-0019
 date: 2026-12-17
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: komenda opisz; masz check U8, L5, U7; masz akceptuj; masz tura (rol
 ---
 
 # ADR 0013: Opis stanu zastanego - specyfikacja istniejących zdolności
+
+Zastąpiony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+U8, komenda `opisz` i agentka `inwentaryzatorka` znikają.
 
 Zmieniony przez [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (2026-12-18): specyfikację stanu zastanego (klasa Z1)
 przyjmuje recenzentka innego dostawcy werdyktem `werdykt-spec.md`, nie właściciel; pytania z etykietami

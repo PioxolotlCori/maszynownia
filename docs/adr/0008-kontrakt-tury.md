@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: superseded by ADR-0019
 date: 2026-12-15
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: masz tura start/zamknij (zakres, HEAD, commit); hak H3 (masz hook p
 ---
 
 # ADR 0008: Kontrakt tury agenta
+
+Zastąpiony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
+tury i hak H3 znikają.
 
 ## Context and Problem Statement
 
