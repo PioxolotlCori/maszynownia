@@ -56,15 +56,15 @@ def _words(text: str) -> list[str]:
 
 
 def _model(word: str) -> str:
-    """The model without what stands before `/` (the provider)."""
-    return word.rpartition("/")[2]
+    """The model without what stands before `/` (the provider), with `-` for `.` and `_`."""
+    return word.rpartition("/")[2].replace(".", "-").replace("_", "-")
 
 
 def _author_model(value: str) -> str | None:
-    """The one model an `Autorka:` value names: its `<provider>/<model>` word, else its only word."""
+    """The one model an `Autorka:` value names: its `<provider>/<model>` word, else its only word; None for more."""
     words = _words(value)
     named = [word for word in words if "/" in word] or (words if len(words) == 1 else [])
-    return _model(named[0]) if named and "<" not in named[0] else None
+    return _model(named[0]) if len(named) == 1 and "<" not in named[0] else None
 
 
 def author_problem(repo: Repo, change: str, kto: str) -> str | None:

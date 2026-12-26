@@ -142,6 +142,7 @@ def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.Captu
         ("`anthropic/claude-opus-5-5`", "claude-opus-5-5"),
         ("claude-opus-5-5", "anthropic/claude-opus-5-5"),
         ("Anthropic/Claude-Opus-5-5", "`CLAUDE-OPUS-5-5`"),
+        ("anthropic/claude-opus-5-5", "anthropic/claude-opus-5.5"),
         ("anthropic / claude-opus-5-5 (main session)", "reviewer (bedrock/claude-opus-5-5, fresh session)"),
     ],
 )
@@ -163,6 +164,7 @@ def test_the_authors_model_cannot_accept(
         "# Stan\n\n```text\nAutorka: anthropic/claude-opus-5-5\n```\n",
         "# Stan\n\nAutorka: `<dostawca>/<model>`\n",
         "# Stan\n\nAutorka: Claude Opus 5.5\n",
+        "# Stan\n\nAutorka: anthropic/claude-opus-5-5, anthropic/claude-sonnet-5-6\n",
     ],
 )
 def test_acceptance_needs_a_readable_author_line(change: Path, capsys: pytest.CaptureFixture[str], stan: str) -> None:
