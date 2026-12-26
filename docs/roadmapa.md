@@ -153,7 +153,8 @@ Zależy od: 5.
 - Próba na danych: skrypt w `.masz/tmp/` bierze co najmniej 10 zmian z archiwów repozytoriów usług, nakłada ich delty na
   specyfikację z commita sprzed archiwizacji i porównuje bloki wymagań (`_blocks` z `trace/origin.py`) ze stanem po niej.
   Wynik i każda różnica z wyjaśnieniem trafiają do opisu PR, bez nazw repozytoriów w plikach.
-- Wersja 0.4.0 w `pyproject.toml`, `uv.lock` i `.claude-plugin/plugin.json`. Tag `v0.4.0` po scaleniu.
+- Wersja 0.4.0 w `pyproject.toml`, `uv.lock`, `.claude-plugin/plugin.json` i `.claude-plugin/marketplace.json`.
+  Tag `v0.4.0` po scaleniu.
 - Gotowe gdy: próba na danych nie ma niewyjaśnionych różnic i ten sam `masz check` jest zielony.
 
 ## Po wydaniu: repozytoria usług
