@@ -82,7 +82,7 @@ def stan(root: Path, capsys: pytest.CaptureFixture[str]) -> tuple[int, dict[str,
 @pytest.fixture
 def change(repo: Path) -> Path:
     write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    write_file(repo, CHANGE + "proposal.md", "# Logout button\n\nWhy.\n")
+    write_file(repo, CHANGE + "proposal.md", "# Logout button\n\nWhy.\n\nAutorka: anthropic/claude-opus-5-5\n")
     write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
     commit(repo)
     return repo

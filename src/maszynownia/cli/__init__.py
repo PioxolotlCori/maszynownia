@@ -66,14 +66,12 @@ def _parser() -> argparse.ArgumentParser:
     baseline.set_defaults(run=commands.baseline)
 
     akceptuj = sub.add_parser(
-        "akceptuj", help="record the acceptance of a change's spec or plan (other-provider verdict or owner)"
+        "akceptuj", help="record who accepted a change's spec or plan (another model than the author's, or the owner)"
     )
     akceptuj.add_argument("change", help="change ID (directory under openspec/changes/)")
     akceptuj.add_argument("--etap", choices=("spec", "plan"), required=True, help="what is accepted")
-    akceptuj.add_argument("--kto", help="who accepts: <provider>/<model> of the reviewer, or the owner")
-    akceptuj.add_argument(
-        "--dowod", help="evidence: werdykt-<etap>.md (at Z3 with a security review) or the owner's message, quote, date"
-    )
+    akceptuj.add_argument("--kto", help="who accepts: the reviewer's <model>, or the owner")
+    akceptuj.add_argument("--dowod", help="note on the review: result, date, remarks (any text, not verified)")
     akceptuj.add_argument("--wycofaj", action="store_true", help="withdraw the acceptance instead")
     _root(akceptuj)
     akceptuj.set_defaults(run=commands.akceptuj)

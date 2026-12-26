@@ -1,5 +1,5 @@
 ---
-description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka) oraz stan.md; kończy przyjęciem specyfikacji (werdykt recenzentki innego dostawcy, przy Z3 z recenzją bezpieczeństwa; produkcja klienta - pytanie D3)
+description: Wywiad (albo brief) o zmianie zachowania, potem proposal.md i delta specyfikacji OpenSpec z identyfikatorami (agentka analityczka) oraz stan.md; kończy przyjęciem specyfikacji (recenzja na innym modelu niż autorka, przy Z3 recenzja bezpieczeństwa; produkcja klienta - pytanie D3)
 argument-hint: <opis zmiany albo ścieżka do briefu>
 ---
 
@@ -28,7 +28,7 @@ pytaniem do człowieka.
      ma lint markdown z regułą „pierwszy nagłówek musi być pierwszego poziomu” (R11), a jego `[markdown] skip` nie obejmuje delt, delta
      nie przejdzie bramki. Zrób osobną zmianę bramek ścieżką krótką (Z3: wąsko luzuje lint, fragment
      `${CLAUDE_PLUGIN_ROOT}/templates/standard.toml-snippet`; powód, ryzyko i wyzwalacz powrotu w opisie PR, recenzja
-     bezpieczeństwa innego dostawcy, ADR 0017) do scalenia przed PR tej zmiany. Nie dopisuj
+     bezpieczeństwa na innym modelu, ADR 0019) do scalenia przed PR tej zmiany. Nie dopisuj
      wyłączenia w PR zmiany zachowania.
 2. Ustalenie zakresu. Jeśli argument to brief albo zlecenie (tekst lub plik), najpierw wypisz z niego odpowiedzi na
    pytania wywiadu: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko (wyzwalacze klasy), jak sprawdzimy.
@@ -49,14 +49,14 @@ pytaniem do człowieka.
    wyższa klasa. Zmiana bez zmiany zachowania nie potrzebuje tej komendy - powiedz to i skończ: Z1 to zwykły PR,
    a Z2 albo Z3 bez zmiany zachowania (np. podbita zależność, zmiana CI lub wdrożenia, poluzowanie bramki) idzie
    ścieżką krótką z ADR 0014: mały PR od gałęzi docelowej z klasą, wyzwalaczami i oceną „zaostrza, zmienia czy
-   luzuje” w opisie, recenzja całego diffu przez innego dostawcę, scalenie wg klasy (`zamknij`, krok 9).
+   luzuje” w opisie, recenzja całego diffu na innym modelu niż autorka, scalenie wg klasy (`zamknij`, krok 9).
 4. Zmiana w `openspec/changes/<id>/` (id: krótki slug po angielsku, np. `add-logout`). Zacommituj zmiany głównej
    sesji i uruchom agentkę `analityczka` z briefem albo odpowiedziami z wywiadu, klasą z kroku 3 oraz zajętymi ID
    i prefiksami; agentka pisze pliki i sama je commituje. Pytania z jej raportu, na które człowiek może odpowiedzieć
    teraz, zadaj mu (krok 2) i uruchom ją ponownie. Pliki mają mieć:
    - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, założenia z briefu
      (jeśli były), „Założenia” (odpowiedzi D1 na pytania bez odpowiedzi, każda z powodem), „Klasa zmiany” (pierwsza linia sekcji
-     dokładnie `**Klasa**: Z2` albo `**Klasa**: Z3` - czyta ją `masz` (N4: przy Z3 werdykt musi mieć recenzję bezpieczeństwa); dalej klasa,
+     dokładnie `**Klasa**: Z2` albo `**Klasa**: Z3`; dalej klasa,
      spełnione wyzwalacze, przy pliku bramki ocena „zaostrza, zmienia czy luzuje”, co podniosłoby klasę), poza
      zakresem (z powodem), „Pytania otwarte” (tylko D3) jako tabela `| Pytanie | Rekomendacja | Co blokuje |`.
    - `specs/<zdolność>/spec.md`: wyłącznie delta (`## ADDED|MODIFIED|REMOVED Requirements`). Każde wymaganie ma pod
@@ -68,26 +68,22 @@ pytaniem do człowieka.
      zdolność w `openspec/specs/` ani w otwartych zmianach (`masz stan`); istniejąca zdolność zachowuje swój prefiks.
      `masz check` (U1) odrzuca prefiks dwóch zdolności.
    - `stan.md` pisze główna sesja po raporcie analityczki, z szablonu
-     `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md` (katalog pluginu): autorka (dostawca i model, np.
-     `anthropic/<model>`), etap propozycji, klasa, zajęte ID i prefiks, następny krok; commit.
+     `${CLAUDE_PLUGIN_ROOT}/templates/change/stan.md` (katalog pluginu): autorka (linia `Autorka: <dostawca>/<model>`
+     z modelem, który pisał propozycję; bez niej `masz akceptuj` odmawia), etap propozycji, klasa, zajęte ID i prefiks,
+     następny krok; commit.
    - Tryb zastępczy bez agentek pluginu (`--add-dir` zamiast `--plugin-dir`): pliki propozycji pisze główna sesja
      sama i zapisuje to w `stan.md`.
 5. Sprawdź: `masz check --base --local` (U1 musi być zielone; `--local` pomija U4 bez raportu JUnit,
    nigdy w CI) oraz `openspec validate <id> --strict`, jeśli OpenSpec CLI jest dostępne.
 6. Zakończ przyjęciem specyfikacji wg klasy (ADR 0006 i 0014 maszynowni); bez niego nie ma planu ani budowy.
    Podsumowanie: wymagania jako `ID + zdanie + liczba scenariuszy`, założenia, poza zakresem, pytania otwarte D3.
-   - Z2 i Z3: sesja kończy się prośbą do orkiestratorki o werdykt recenzentki innego dostawcy niż autorka (osobna sesja,
-     tylko do odczytu, model podany wprost). Werdykt leży w `openspec/changes/<id>/werdykt-spec.md` (dostawca,
-     model, data, autorka, sumy sha256 propozycji i delt, `PRZYJMUJĘ` albo `ZASTRZEŻENIA` z listą). Przy
-     zastrzeżeniach poprawiasz pliki i prosisz o nowy werdykt. Po `PRZYJMUJĘ` orkiestratorka zapisuje
-     `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod werdykt-spec.md`.
-     Gdy innego dostawcy nie ma (błąd narzędzia, limit), przy Z2 recenzja zastępcza wg [ADR 0015](../docs/adr/0015-recenzja-zastepcza.md):
-     dostawca autorki innym modelem w świeżej sesji, pola `niezaleznosc` i `proba` w werdykcie, linia w
-     `.masz/zalegle-recenzje.md`.
-   - Z3 dodatkowo (ADR 0017): recenzentka robi też recenzję bezpieczeństwa, a werdykt ma w nagłówku
-     `- bezpieczenstwo: PRZYJMUJĘ` i sekcję `## Bezpieczeństwo` z co najmniej jednym punktem listy z treścią (co
-     sprawdziła; kompletność względem wyzwalaczy ocenia recenzja); bez nich `masz akceptuj` odmawia. Recenzji
-     zastępczej przy Z3 nie ma: bez innego dostawcy zmiana czeka. Właściciela nie pytasz.
+   - Z2 i Z3: sesja kończy się prośbą do orkiestratorki o recenzję specyfikacji na innym modelu niż autorka (osobna
+     sesja, tylko do odczytu, model podany wprost; inny dostawca mile widziany, nie wymagany, ADR 0019). Przy
+     zastrzeżeniach poprawiasz pliki i prosisz o ponowną recenzję. Po przyjęciu orkiestratorka zapisuje
+     `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod "<wynik, data, uwagi>"`. Notatka to zwykły tekst,
+     którego `masz` nie sprawdza; odmawia tylko, gdy `--kto` to model z linii `Autorka:` albo gdy tej linii nie ma.
+   - Z3: ta sama recenzja jest recenzją bezpieczeństwa (co sprawdziła wobec każdego wyzwalacza - w notatce albo w opisie
+     PR; `masz` tego nie sprawdza). Właściciela nie pytasz.
    - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie
      specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.

@@ -11,7 +11,8 @@ enforced-by: tests/test_contract.py (spójność proces.json z repo, schemat mas
 
 Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
 `proces.json` przechodzi na `masz-proces/3`; `masz-stan/1` bez zmian. `/3` nie ma etapu `opisz`, roli
-`inwentaryzatorka`, bramek H1-H3 (haki agenta) ani reguł L2 i U8 w bramce `masz check`; pola i klucze bez zmian.
+`inwentaryzatorka`, bramek H1-H3 (haki agenta) ani reguł L2 i U8 w bramce `masz check`; rola `recenzentka-innego-dostawcy` nazywa się
+`recenzentka-innego-modelu`, a `weryfikatorka-zgodnosci` nie należy do żadnego etapu; pola i klucze bez zmian.
 
 ## Context and Problem Statement
 

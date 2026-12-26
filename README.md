@@ -89,11 +89,10 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
 - `masz akceptuj <zmiana> --etap spec|plan --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
   specyfikacji albo planu z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md),
   [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
-  `--kto <dostawca/model> --dowod werdykt-<etap>.md`; plik werdyktu
-  ([templates/change/werdykt.md](templates/change/werdykt.md)) pisze orkiestratorka z odpowiedzi recenzentki innego
-  dostawcy, a `masz akceptuj` wymaga decyzji `PRZYJMUJĘ` i sum zgodnych z bieżącymi plikami; przy Z3 także recenzji
-  bezpieczeństwa (`- bezpieczenstwo: PRZYJMUJĘ` i sekcja `## Bezpieczeństwo`). Produkcja klienta: `--kto <imię>
-  --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"` (wiadomość, cytat i data odpowiedzi właściciela).
+  `--kto <dostawca/model> --dowod "<notatka>"` po recenzji na innym modelu niż autorka
+  ([ADR 0019](docs/adr/0019-uproszczenie.md)). Notatka to dowolny niepusty tekst i nikt jej nie sprawdza. `masz
+  akceptuj` odmawia tylko, gdy nie ma linii `Autorka:` (w `stan.md` albo `proposal.md`) albo `--kto` to ten sam model;
+  CI tego nie powtarza. Produkcja klienta: `--kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
@@ -116,7 +115,8 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
   `recenzentka-jakosci` (zawsze klasa wobec diffu; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI,
   wdrożenia albo bramek także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
   z człowiekiem nie rozmawia; agentki są tam, gdzie potrzebny świeży kontekst (propozycja, wykonanie zadania,
-  weryfikacja, przegląd). Mapowanie na role docelowej architektury agentów: [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).
+  przegląd); `weryfikatorka-zgodnosci` działa tylko na żądanie. Mapowanie na role docelowej architektury agentów:
+  [ADR 0012](docs/adr/0012-role-i-sesja-etapu.md).
 - `bin/masz`: Claude Code dodaje `bin/` pluginu do PATH powłoki agenta, więc `masz` działa bez instalacji
   (potrzebuje `uv`, Pythona >= 3.13 dobiera sam); poza pluginem `uvx` jak wyżej.
 - Paczki językowe: [packs/python](packs/python/wzorce.md), [packs/rust](packs/rust/wzorce.md) (nextest z raportem JUnit),
@@ -127,12 +127,11 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 Klasa zmiany ([ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)) wynika z wyzwalaczy w diffie i propozycji:
 Z1 - bez zmiany zachowania albo zaostrzenie kontroli; Z2 - zmiana zachowania, zależność, sieć, dane osobowe,
 migracja schematu, CI i wdrożenie, które niczego nie luzują; Z3 - sekrety, migracja danych, produkcja klienta,
-uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 i Z3 przyjmuje recenzentka innego
-dostawcy niż autorka (werdykt `werdykt-spec.md` i `werdykt-plan.md` w katalogu zmiany), przy Z3 z recenzją
-bezpieczeństwa w werdykcie ([ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)); zmianę z produkcją klienta
-przyjmuje właściciel. Z2 i Z3
-bez zmiany zachowania (np. podbita zależność, zmiana CI) idą ścieżką krótką: mały PR z recenzją całego diffu przez
-innego dostawcę. Każda recenzja sprawdza klasę wobec diffu (wyzwalacz spoza propozycji = P1) i przy zmianie CI,
+uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 i Z3 przyjmuje recenzja na innym
+modelu niż autorka, przy Z3 recenzja bezpieczeństwa ([ADR 0019](docs/adr/0019-uproszczenie.md)); zmianę z produkcją
+klienta przyjmuje właściciel. Z2 i Z3
+bez zmiany zachowania (np. podbita zależność, zmiana CI) idą ścieżką krótką: mały PR z recenzją całego diffu na
+innym modelu niż autorka. Każda recenzja sprawdza klasę wobec diffu (wyzwalacz spoza propozycji = P1) i przy zmianie CI,
 wdrożenia albo bramek, czy nie luzuje reguł (luzowanie = Z3).
 
 Każda decyzja w trakcie pracy ma klasę ([ADR 0009](docs/adr/0009-klasy-decyzji.md)): D1 - agent robi sam i melduje,
@@ -143,7 +142,7 @@ sprzeczność bez decyzji, czerwony test spoza listy znanych błędów lokalnych
 która pisała przyjmowane pliki, a scalenie PR akceptacją nie jest. Komendy zadają pytania w postaci `[D3] pytanie`.
 
 Scala zawsze agentka ([ADR 0011](docs/adr/0011-zgoda-i-scalanie.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
-Z1 i Z2 po zielonym CI i przeglądzie bez P1/P2; Z3 po zielonym CI i recenzji bezpieczeństwa innego dostawcy (nigdy zastępczej) bez
+Z1 i Z2 po zielonym CI i przeglądzie bez P1/P2; Z3 po zielonym CI i recenzji bezpieczeństwa na innym modelu niż autorka bez
 P1/P2, z polem `Z3: co i dlaczego` w opisie PR (przy migracji danych z wynikiem próby na sucho, przy poluzowaniu
 kontroli z powodem, ryzykiem i wyzwalaczem powrotu); właściciel jest o tym informowany, nie pytany. Zmiana
 z produkcją klienta dopiero po jawnej zgodzie właściciela na pytanie D3; dowód zgody (kto, kiedy, ID wiadomości,

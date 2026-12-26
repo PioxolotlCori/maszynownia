@@ -13,7 +13,7 @@ Co jest dziś w kodzie i dlaczego delta tego wymaga; odnośniki do wymagań (`PR
 
 - Decision: co robimy.
 - Rationale: dlaczego tak.
-- Binds: co wiąże dalszą pracę (wykonawczyni i weryfikatorka to sprawdzają).
+- Binds: co wiąże dalszą pracę (wykonawczyni i recenzentka to sprawdzają).
 - Prevents: czemu zapobiega.
 - Alternatives: co odrzucono i czemu.
 

@@ -9,16 +9,18 @@ Klasa zmiany: Z? (z `proposal.md`, ADR 0014 maszynowni).
 
 Autorka: `<dostawca>/<model>`
 
-Tę linię czyta `masz` (N4, ADR 0014): recenzentka, której werdykt przyjmuje specyfikację i plan, musi być innego
-dostawcy niż tu podany. Jedna linia, bez nawiasów `<>`.
+Tę linię czyta `masz akceptuj` (ADR 0019): odmawia, gdy jej brak albo gdy `--kto` to ten sam model (dostawca
+i wielkość liter nie mają znaczenia). Recenzja specyfikacji, planu i diffu idzie na inny model. Jeden model w linii,
+bez nawiasów `<>`.
 
 | Etap | Stan | Kiedy | Kto |
 | --- | --- | --- | --- |
 | Propozycja i delta (`zmiana`) | w toku | RRRR-MM-DD | agent |
-| Przyjęcie specyfikacji (`werdykt-spec.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis `masz akceptuj --etap spec` przez orkiestratorkę) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
+| Przyjęcie specyfikacji (recenzja, przy Z3 bezpieczeństwa; produkcja klienta: D3; zapis `masz akceptuj --etap spec` przez orkiestratorkę) | brak | - | recenzentka na innym modelu albo właściciel (produkcja klienta) |
 | Plan: `design.md`, `tasks.md` (`plan`) | nie zaczęty | - | - |
-| Przyjęcie planu (`werdykt-plan.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis przez orkiestratorkę) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
+| Przyjęcie planu (recenzja, przy Z3 bezpieczeństwa; produkcja klienta: D3; zapis przez orkiestratorkę) | brak | - | recenzentka na innym modelu albo właściciel (produkcja klienta) |
 | Budowa (`buduj`) | 0/N zadań | - | - |
+| Recenzja całego diffu (`recenzja.md`) | - | - | recenzentka na innym modelu |
 | Zamknięcie: archiwum, ADR, PR (`zamknij`) | - | - | - |
 
 Identyfikatory zajęte przez zmianę: PRE-001..PRE-00N (prefiks `PRE` nowy albo istniejący, zdolność `<zdolność>`).

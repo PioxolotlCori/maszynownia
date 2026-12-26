@@ -5,61 +5,61 @@
     {
       "id": "zmiana",
       "command": "commands/zmiana.md",
-      "who": ["glowna-sesja", "analityczka", "recenzentka-innego-dostawcy", "czlowiek", "orkiestratorka"],
-      "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z autorką: dostawca i model)"],
-      "closes": "przyjęcie specyfikacji: werdykt recenzentki innego dostawcy (werdykt-spec.md), przy Z3 z recenzją bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis przez orkiestratorkę",
+      "who": ["glowna-sesja", "analityczka", "recenzentka-innego-modelu", "czlowiek", "orkiestratorka"],
+      "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z linią Autorka: dostawca i model)"],
+      "closes": "przyjęcie specyfikacji: recenzja na innym modelu niż autorka, przy Z3 bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis z notatką przez orkiestratorkę",
       "acceptance": "spec",
-      "adr": ["0004", "0006", "0012", "0014", "0015", "0017"]
+      "adr": ["0004", "0006", "0012", "0014", "0017", "0019"]
     },
     {
       "id": "plan",
       "command": "commands/plan.md",
-      "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "czlowiek", "orkiestratorka"],
+      "who": ["glowna-sesja", "recenzentka-innego-modelu", "czlowiek", "orkiestratorka"],
       "produces": ["design.md (decyzje, pliki, ryzyka, wycofanie)", "tasks.md (zadania z ID scenariuszy)"],
-      "closes": "przyjęcie planu: werdykt recenzentki innego dostawcy (werdykt-plan.md), przy Z3 z recenzją bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis przez orkiestratorkę",
+      "closes": "przyjęcie planu: recenzja na innym modelu niż autorka, przy Z3 bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis z notatką przez orkiestratorkę",
       "acceptance": "plan",
-      "adr": ["0006", "0009", "0014", "0015", "0017"]
+      "adr": ["0006", "0009", "0014", "0017", "0019"]
     },
     {
       "id": "buduj",
       "command": "commands/buduj.md",
-      "who": ["glowna-sesja", "wykonawczyni", "weryfikatorka-zgodnosci", "recenzentka-jakosci"],
-      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, commit agentki", "werdykt zgodności po każdym zadaniu (werdykty.md)", "przegląd jakości całego diffu (werdykty.md): zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"],
-      "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), werdykt ZGODNE, brak P1 i P2",
+      "who": ["glowna-sesja", "wykonawczyni", "recenzentka-jakosci"],
+      "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, commit agentki", "recenzja całego diffu na innym modelu niż autorka (recenzja.md): zgodność ze scenariuszami, zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"],
+      "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), recenzja diffu bez P1 i P2",
       "acceptance": null,
       "adr": ["0005", "0014", "0019"]
     },
     {
       "id": "zamknij",
       "command": "commands/zamknij.md",
-      "who": ["glowna-sesja", "recenzentka-innego-dostawcy", "orkiestratorka", "czlowiek"],
+      "who": ["glowna-sesja", "recenzentka-innego-modelu", "orkiestratorka", "czlowiek"],
       "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą Z1-Z3 i podstawą scalenia"],
-      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: recenzja bezpieczeństwa innego dostawcy bez P1 i P2, pole „Z3: co i dlaczego” w opisie PR, próba na sucho przy migracji danych; zgoda właściciela D3 z dowodem w PR tylko przy produkcji klienta)",
+      "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: recenzja bezpieczeństwa na innym modelu niż autorka bez P1 i P2, pole „Z3: co i dlaczego” w opisie PR, próba na sucho przy migracji danych; zgoda właściciela D3 z dowodem w PR tylko przy produkcji klienta)",
       "acceptance": null,
       "adr": ["0009", "0011", "0014", "0017"]
     }
   ],
   "roles": [
     {"id": "czlowiek", "file": null, "does": "odpowiada w kanale rozmowy na pytania D3: przy produkcji klienta przyjmuje specyfikację i plan i daje zgodę na scalenie PR; robi kroki, których agentka nie może zrobić (wartość sekretu, jego konto, polecenie administratora); o scalonych PR Z3 jest informowany"},
-    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę innego dostawcy, pisze plik werdyktu z jej odpowiedzi, rozmawia z człowiekiem, zapisuje akceptacje z dowodem (masz akceptuj), scala PR"},
-    {"id": "recenzentka-innego-dostawcy", "file": null, "does": "model innego dostawcy niż autorka, osobna sesja tylko do odczytu: decyzja i uwagi o specyfikacji i planie zmian Z1-Z3, przy Z3 z recenzją bezpieczeństwa (orkiestratorka zapisuje je jako werdykt-spec.md, werdykt-plan.md), recenzja całego diffu PR Z1 i ścieżki krótkiej oraz recenzja bezpieczeństwa całego diffu PR Z3"},
+    {"id": "orkiestratorka", "file": null, "does": "uruchamia sesje etapów z pluginem przypiętym do sha z CI i recenzentkę na innym modelu niż autorka, rozmawia z człowiekiem, zapisuje akceptacje z notatką (masz akceptuj), scala PR"},
+    {"id": "recenzentka-innego-modelu", "file": null, "does": "inny model niż autorka, osobna sesja tylko do odczytu: decyzja i uwagi o specyfikacji i planie zmian Z1-Z3, przy Z3 recenzja bezpieczeństwa (orkiestratorka zapisuje wynik jako notatkę w masz akceptuj), recenzja całego diffu PR Z1 i ścieżki krótkiej oraz recenzja bezpieczeństwa całego diffu PR Z3"},
     {"id": "glowna-sesja", "file": null, "does": "prowadzi komendę w sesji etapu i uruchamia agentki; nigdy nie akceptuje"},
     {"id": "analityczka", "file": "agents/analityczka.md", "does": "propozycja i delta specyfikacji z briefu i ich commit; pytania bez odpowiedzi rozstrzyga założeniem D1 z powodem, głównej sesji zwraca tylko pytania D3"},
     {"id": "wykonawczyni", "file": "agents/wykonawczyni.md", "does": "jedno zadanie z tasks.md: najpierw test, potem kod, i commit"},
-    {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta: czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
-    {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu, zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek (czy nie luzują), przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"}
+    {"id": "weryfikatorka-zgodnosci", "file": "agents/weryfikatorka-zgodnosci.md", "does": "tylko czyta, na żądanie (nie jest krokiem procesu): czy kod i testy zadania zgadzają się ze specyfikacją i planem"},
+    {"id": "recenzentka-jakosci", "file": "agents/recenzentka-jakosci.md", "does": "tylko czyta: przegląd jakości diffu i zgodność ze scenariuszami, zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek (czy nie luzują), przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"}
   ],
   "acceptances": [
     {
       "id": "spec",
       "covers": ["proposal.md", "specs/**/spec.md"],
-      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <werdykt-spec.md (przy Z3 z recenzją bezpieczeństwa) albo wiadomość, cytat, data (produkcja klienta)>",
+      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <notatka z recenzji; produkcja klienta: wiadomość, cytat, data>",
       "adr": "0006"
     },
     {
       "id": "plan",
       "covers": ["design.md", "tasks.md"],
-      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <werdykt-plan.md (przy Z3 z recenzją bezpieczeństwa) albo wiadomość, cytat, data (produkcja klienta)>",
+      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <notatka z recenzji; produkcja klienta: wiadomość, cytat, data>",
       "adr": "0006"
     }
   ],
@@ -81,9 +81,9 @@
     {"id": "ci", "label": "CI", "rules": [], "adr": "0002"}
   ],
   "risk_classes": [
-    {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie i ich zależności, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR; recenzja całego diffu przez innego dostawcę (klasa wobec diffu, pliki CI, wdrożenia i bramek)", "merge": "agent po zielonym CI i recenzji diffu przez innego dostawcę bez P1 i P2"},
-    {"id": "Z2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, nowe połączenie sieciowe, port lub endpoint, nowe dane osobowe, migracja schematu bez zmiany i usuwania istniejących danych, z drogą wstecz, zmiana CI lub wdrożenia poza produkcją klienta, która niczego nie luzuje", "process": "ze zmianą zachowania: zmiana, przyjęcie spec przez recenzentkę innego dostawcy, plan, przyjęcie planu tak samo, buduj, zamknij; weryfikatorka i recenzentka; bez zmiany zachowania: ścieżka krótka (mały PR, recenzja całego diffu przez innego dostawcę); bezpieczeństwo przy sieci, danych osobowych i zmianach CI, wdrożenia albo bramek", "merge": "agent po zielonym CI i recenzji bez P1 i P2 (ze zmianą zachowania także werdykt ZGODNE po każdym zadaniu)"},
-    {"id": "Z3", "triggers": "sekrety, migracja danych zmieniająca lub usuwająca istniejące dane albo bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2 (także ścieżka krótka bez zmiany zachowania); specyfikację i plan przyjmuje recenzentka innego dostawcy z recenzją bezpieczeństwa w werdykcie, nigdy zastępcza: bez innego dostawcy zmiana czeka (ADR 0017), przy produkcji klienta właściciel (D3); recenzja bezpieczeństwa innego dostawcy", "merge": "agent po zielonym CI i recenzji bezpieczeństwa innego dostawcy bez P1 i P2, z polem „Z3: co i dlaczego” w opisie PR; migracja danych po próbie na sucho z wynikiem w opisie PR; poluzowanie kontroli z powodem, ryzykiem i wyzwalaczem powrotu; produkcja klienta po jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011)"}
+    {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie i ich zależności, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR; recenzja całego diffu na innym modelu niż autorka (klasa wobec diffu, pliki CI, wdrożenia i bramek)", "merge": "agent po zielonym CI i recenzji diffu na innym modelu niż autorka bez P1 i P2"},
+    {"id": "Z2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, nowe połączenie sieciowe, port lub endpoint, nowe dane osobowe, migracja schematu bez zmiany i usuwania istniejących danych, z drogą wstecz, zmiana CI lub wdrożenia poza produkcją klienta, która niczego nie luzuje", "process": "ze zmianą zachowania: zmiana, przyjęcie spec po recenzji na innym modelu niż autorka, plan, przyjęcie planu tak samo, buduj, zamknij; recenzja całego diffu; bez zmiany zachowania: ścieżka krótka (mały PR, recenzja całego diffu na innym modelu); bezpieczeństwo przy sieci, danych osobowych i zmianach CI, wdrożenia albo bramek", "merge": "agent po zielonym CI i recenzji bez P1 i P2"},
+    {"id": "Z3", "triggers": "sekrety, migracja danych zmieniająca lub usuwająca istniejące dane albo bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2 (także ścieżka krótka bez zmiany zachowania); specyfikację i plan przyjmuje recenzja bezpieczeństwa na innym modelu niż autorka (ADR 0019), przy produkcji klienta właściciel (D3); recenzja bezpieczeństwa całego diffu", "merge": "agent po zielonym CI i recenzji bezpieczeństwa na innym modelu niż autorka bez P1 i P2, z polem „Z3: co i dlaczego” w opisie PR; migracja danych po próbie na sucho z wynikiem w opisie PR; poluzowanie kontroli z powodem, ryzykiem i wyzwalaczem powrotu; produkcja klienta po jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011)"}
   ],
   "decision_classes": [
     {"id": "D1", "when": "decyzja odwracalna tanio, także dawne pytania z defaultem (założenie zapisane w proposal.md lub design.md)", "who": "agent sam, melduje", "no_answer": "nie dotyczy"},

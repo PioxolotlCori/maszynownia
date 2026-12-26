@@ -4,13 +4,7 @@
 | --- | --- | --- | --- |
 | N1 | code before the spec is accepted | U5 | test_negative.py::test_n1_code_before_spec_acceptance |
 | N2 | silent change of an accepted file | U5 | test_acceptance.py::test_u5_spec_edited_after_acceptance |
-| N4 | author's provider accepts | akceptuj | test_negative.py::test_n4_same_provider_verdict_is_refused |
-| N4 | verdict rechecked in CI | U5 | test_negative.py::test_n4_u5_rechecks_the_verdict_provenance |
-| N4 | verdict changed after acceptance | U5 | test_provenance.py::test_u5_rechecks_decision_sums_stage_and_presence |
-| N4 | provider alias, gateway, family | akceptuj | test_provenance.py::test_provider_aliases_and_model_family |
-| N4 | Z3 without a security review | akceptuj | test_z3_review.py::test_z3_verdict_without_security_review_is_refused |
-| N4 | security review dropped later | U5 | test_z3_review.py::test_u5_rechecks_the_security_review |
-| N4 | substitute on Z3 | akceptuj | test_substitute.py::test_substitute_never_accepts_z3_and_u5_rechecks_the_backlog |
+| N4 | author's model accepts | akceptuj | test_negative.py::test_n4_the_authors_model_is_refused |
 | N6 | scenario without a test | U2 | test_trace.py::test_u2_scenario_without_test |
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |
 | N6 | Rust `#[ignore]` | U4 | test_rust_pack.py::test_ignored_test_fails_even_when_run_with_ignored |
@@ -23,7 +17,8 @@
 | N10 | new baseline after adoption | U0 | test_negative.py::test_n10_new_baseline_after_adoption_is_growth |
 
 N3 (a stage session accepts itself) and N5 (a file outside the turn) have no mechanical check since ADR 0019 removed
-stage sessions, hooks and turns; the review of the diff covers them.
+stage sessions, hooks and turns; the review of the diff covers them. N4 is a guard of `masz akceptuj` only: CI does
+not repeat it (ADR 0019).
 N7 (a test without an assertion) is checked by the service template (`tests/docs.rs`), not by `masz`. N9's judgement
 (does the gate change loosen or tighten?) stays with the review (ADR 0014); U9 only forces it into its own PR.
 N11 (a behaviour change smuggled in as Z1) has no mechanical check.
@@ -37,7 +32,7 @@ from pathlib import Path
 
 import pytest
 from conftest import commit, git, requirement, spec, write_file
-from process import CHANGE, accept_on_verdict, make_change, messages, run, verdict
+from process import CHANGE, accept, make_change, messages, run
 
 _ROW = re.compile(r"^\| N\d+ \|.*\| (test_\w+\.py)::(test_\w+) \|$", re.MULTILINE)
 
@@ -48,7 +43,7 @@ def manifest(deps: str, lint: str) -> str:
 
 @pytest.fixture
 def change(repo: Path) -> Path:
-    """A Z2 change by an `author` provider, committed, nothing accepted yet."""
+    """A Z2 change by an Anthropic model, committed, nothing accepted yet."""
     return make_change(repo)
 
 
@@ -70,35 +65,13 @@ def test_n1_code_before_spec_acceptance(change: Path, capsys: pytest.CaptureFixt
     assert any("without `spec` acceptance" in message for message in found["U5"])
 
 
-def test_n4_same_provider_verdict_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: N4 - the author's own provider (or a verdict without a security review on a Z3 change) accepts."""
-    verdict(change, reviewer="Anthropic")
-    code, out = accept_on_verdict(change, capsys)
+def test_n4_the_authors_model_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: N4 - the author's model accepts; or another model of the same provider is refused."""
+    code, out = accept(change, capsys, "Anthropic/Claude-Opus-5-5")
     assert code == 1
-    assert "is the author's" in out
-    write_file(change, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z3\n")
-    verdict(change)
-    code, out = accept_on_verdict(change, capsys)
-    assert code == 1
-    assert "class Z3 needs a security review" in out
-    write_file(change, CHANGE + "stan.md", "# Stan\n")
-    write_file(change, CHANGE + "proposal.md", "# Logout\n")
-    verdict(change)
-    code, out = accept_on_verdict(change, capsys)
-    assert code == 1
-    assert "`**Klasa**: Z1|Z2|Z3`" in out and "`Autorka: <provider>/<model>`" in out
+    assert "names the author's model" in out
     assert not (change / CHANGE / "akceptacja.yaml").exists()
-
-
-def test_n4_u5_rechecks_the_verdict_provenance(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: N4 - an accepted verdict passes CI after the author line is changed to the reviewer's provider."""
-    verdict(change)
-    assert accept_on_verdict(change, capsys)[0] == 0
-    base = commit(change)
-    assert "U5" not in messages(change, capsys, "--base", base)
-    write_file(change, CHANGE + "stan.md", "# Stan\n\nAutorka: `google/gemini-4`\n")
-    found = messages(change, capsys, "--base", base)
-    assert any("is the author's" in message for message in found["U5"])
+    assert accept(change, capsys, "anthropic/claude-sonnet-5")[0] == 0
 
 
 def test_n8_gate_and_code_in_one_diff(change: Path, capsys: pytest.CaptureFixture[str]) -> None:

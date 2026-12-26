@@ -1,4 +1,4 @@
-"""Helpers for the process tests (N4 provenance, U9 separation, the N table): a change, a verdict, `masz check`."""
+"""Helpers for the process tests (U9 separation, the N table): a change, `masz check`."""
 
 from __future__ import annotations
 
@@ -9,12 +9,9 @@ import pytest
 from conftest import commit, requirement, write_file
 
 from maszynownia.cli import main
-from maszynownia.trace.acceptance import checksum
-from maszynownia.trace.verdict import ACCEPTED
 
 CHANGE = "openspec/changes/logout/"
 DELTA = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
-SPEC_FILES = ("proposal.md", "specs/auth/spec.md")
 
 
 def run(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:
@@ -48,33 +45,7 @@ def make_change(root: Path, klass: str = "Z2", author: str = "anthropic/claude-o
     return root
 
 
-def verdict(
-    root: Path,
-    *fields: str,
-    reviewer: str = "google",
-    model: str = "gemini-4",
-    author: str = "anthropic/claude-opus-5-5",
-    sections: str = "",
-) -> None:
-    """Write werdykt-spec.md for the current spec files.
-
-    `fields` replace the default header lines when given; `sections` is appended after the checksum table (e.g. the
-    security section of a Z3 verdict).
-    """
-    rows = "".join(f"| {n} | {checksum(n, (root / CHANGE / n).read_text(encoding='utf-8'))} |\n" for n in SPEC_FILES)
-    header = fields or (
-        f"- dostawca: {reviewer}",
-        f"- model: {model}",
-        "- data: 2026-12-19",
-        f"- autorka: {author}",
-        f"- decyzja: {ACCEPTED}",
-    )
-    table = f"## Sumy\n\n| Plik | sha256 |\n| --- | --- |\n{rows}"
-    text = "# W\n\n" + "\n".join(header) + "\n\n" + table + (f"\n{sections}" if sections else "")
-    write_file(root, CHANGE + "werdykt-spec.md", text)
-
-
-def accept_on_verdict(
-    root: Path, capsys: pytest.CaptureFixture[str], dowod: str = "werdykt-spec.md"
+def accept(
+    root: Path, capsys: pytest.CaptureFixture[str], kto: str, dowod: str = "review: ok", stage: str = "spec"
 ) -> tuple[int, str]:
-    return run(root, capsys, "akceptuj", "logout", "--etap", "spec", "--kto", "google/gemini-4", "--dowod", dowod)
+    return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", kto, "--dowod", dowod)

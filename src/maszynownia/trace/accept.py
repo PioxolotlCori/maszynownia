@@ -1,7 +1,7 @@
-"""`masz akceptuj`: records the acceptance of a change's spec or plan, with evidence (ADR 0006, 0014).
+"""`masz akceptuj`: records who accepted the spec or plan of a change, with a note (ADR 0006, 0019).
 
-Evidence is either an other-provider verdict file (`werdykt-<stage>.md`, any class; at Z3 with a security review,
-ADR 0017) or the owner's answer in the conversation (message, quote, date; needed for customer production).
+The note (`--dowod`) is any text and is not verified. The one check is a guard against a mistake: the model that wrote
+the change (its `Autorka:` line) does not accept it. CI does not repeat that check.
 """
 
 from __future__ import annotations
@@ -23,26 +23,62 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
-from maszynownia.trace.provenance import verdict_entry_problems
 from maszynownia.trace.specs import load_specs
-from maszynownia.trace.verdict import names_verdict
 
-# The evidence names the owner's message (link, numeric ID or UUID), quotes the answer and dates it.
-_MESSAGE = re.compile(
-    r"https?://\S+|(?<![\d-])\d{6,}(?![\d-])|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"
-)
-_QUOTE = re.compile(r"„[^”]+”|“[^”]+”|\"[^\"]+\"")
-_DATE = re.compile(r"(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)")
+_AUTHOR_FILES = ("stan.md", "proposal.md")
+_AUTHOR_LINE = re.compile(r"^Autorka:(.*)$", re.IGNORECASE)
+_FENCE = re.compile(r"^[ \t]*(```|~~~)")
+_SLASH = re.compile(r"\s*/\s*")
+_SEPARATORS = re.compile(r"[\s,;()\[\]`\"'*]+")
 
 
-def evidence_problems(dowod: str) -> list[str]:
-    """What the evidence of an acceptance lacks: the owner's message, a quote of the answer, its date."""
-    checks = (
-        (_MESSAGE, "the owner's message (link or ID)"),
-        (_QUOTE, "a quote of the answer („...”)"),
-        (_DATE, "the date of the answer (YYYY-MM-DD)"),
-    )
-    return [what for pattern, what in checks if not pattern.search(dowod)]
+def _author_lines(repo: Repo, change: str) -> list[str]:
+    """Values of the `Autorka:` lines outside fenced code: of stan.md, else of proposal.md."""
+    for name in _AUTHOR_FILES:
+        path = change_dir(change) + name
+        if path not in repo.files:
+            continue
+        found, fenced = [], False
+        for line in repo.read(path).splitlines():
+            if _FENCE.match(line):
+                fenced = not fenced
+            elif not fenced and (match := _AUTHOR_LINE.match(line)):
+                found.append(match[1])
+        if found:
+            return found
+    return []
+
+
+def _words(text: str) -> list[str]:
+    """Lowercase words of a name, without backticks, quotes, brackets and trailing punctuation."""
+    words = (word.strip(".:") for word in _SEPARATORS.split(_SLASH.sub("/", text.lower())))
+    return [word for word in words if word]
+
+
+def _model(word: str) -> str:
+    """The model without what stands before `/` (the provider), with `-` for `.` and `_`."""
+    return word.rpartition("/")[2].replace(".", "-").replace("_", "-")
+
+
+def _author_model(value: str) -> str | None:
+    """The one model an `Autorka:` value names: its `<provider>/<model>` word, else its only word; None for more."""
+    words = _words(value)
+    named = [word for word in words if "/" in word] or (words if len(words) == 1 else [])
+    return _model(named[0]) if len(named) == 1 and "<" not in named[0] else None
+
+
+def author_problem(repo: Repo, change: str, kto: str) -> str | None:
+    """Why `kto` may not accept the change: no readable `Autorka:` line, or `kto` names the author's model."""
+    models = [_author_model(value) for value in _author_lines(repo, change)]
+    if not models or None in models:
+        return (
+            "no readable `Autorka: <provider>/<model>` line in stan.md or proposal.md (one model per line), "
+            "so it cannot be told whether the author accepts her own change"
+        )
+    same = sorted({_model(word) for word in _words(kto)} & set(models))
+    if same:
+        return f"--kto names the author's model {same[0]!r}: another model than the author's reviews the change"
+    return None
 
 
 def _spec_problems(repo: Repo, change: str, sums: dict[str, str]) -> list[str]:
@@ -85,16 +121,11 @@ def accept(repo: Repo, change: str, stage: str, kto: str, dowod: str) -> str:
     """Record the acceptance with checksums of the accepted files; AcceptanceError when the stage is not ready."""
     if not kto.strip():
         raise AcceptanceError("--kto must not be empty")
+    if not dowod.strip():
+        raise AcceptanceError("--dowod must not be empty: note the result of the review (or the owner's answer)")
     entries = _load(repo, change)
-    if names_verdict(dowod):
-        if bad := verdict_entry_problems(repo, change, stage, dowod):
-            raise AcceptanceError("--dowod: " + "; ".join(bad))
-    elif missing := evidence_problems(dowod):
-        raise AcceptanceError(
-            "--dowod lacks "
-            + ", ".join(missing)
-            + f' (e.g. "<message ID>: „<answer>”, 2026-12-17"; or a verdict: werdykt-{stage}.md)'
-        )
+    if problem := author_problem(repo, change, kto):
+        raise AcceptanceError(problem)
     sums = current_sums(repo, change, stage)
     problems = _spec_problems(repo, change, sums) if stage == "spec" else _plan_problems(repo, change, entries, sums)
     if problems:
