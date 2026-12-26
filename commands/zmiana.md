@@ -103,6 +103,7 @@ Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „j
      zastrzeżeniach poprawiasz pliki i prosisz o ponowną recenzję. Po przyjęciu orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod "<wynik, data, uwagi>"`. Notatka to zwykły tekst,
      którego `masz` nie sprawdza; odmawia tylko, gdy `--kto` to model z linii `Autorka:` albo gdy tej linii nie ma.
+     Ponowne przyjęcie zmienionej specyfikacji usuwa przyjęcie planu: plan trzeba przyjąć jeszcze raz.
    - Z3: ta sama recenzja jest recenzją bezpieczeństwa (co sprawdziła wobec każdego wyzwalacza - w notatce albo w opisie
      PR; `masz` tego nie sprawdza). Właściciela nie pytasz.
    - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie

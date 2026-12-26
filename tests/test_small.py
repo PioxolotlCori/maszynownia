@@ -72,6 +72,7 @@ def test_one_acceptance_allows_the_code(small: Path, capsys: pytest.CaptureFixtu
         ("proposal.md", PROPOSAL + "\n```\n**Klasa**: Z3\n```\n", "exactly one class line"),
         ("proposal.md", PROPOSAL.replace("**Klasa**: Z2", "<!--\n**Klasa**: Z2\n-->"), "exactly one class line"),
         ("specs/auth/spec.md", scenarios(9), "9 scenarios"),
+        ("specs/auth/spec.md", scenarios(8) + "\n #### Scenario: AUTH-002.9 Case 9\n", "9 scenarios"),
         ("specs/auth/spec.md", DELTA + "## REMOVED Requirements\n\n### Requirement: Login\n", "no REMOVED"),
         ("specs/auth/spec.md", DELTA + "## Renamed Requirements\n\n- FROM: a\n- TO: b\n", "no REMOVED"),
         ("specs/auth/spec.md", DELTA + "Text `<!--`.\n\n## RENAMED Requirements\n\n- FROM: a\n", "no REMOVED"),
@@ -144,6 +145,18 @@ def test_small_change_takes_no_stage_and_withdraws_both(small: Path, capsys: pyt
     assert "plan:" in file.read_text(encoding="utf-8")
     assert run(small, capsys, "akceptuj", "logout", "--wycofaj")[0] == 0
     assert not file.exists()
+
+
+def test_small_change_that_grew_needs_its_plan_accepted_again(small: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a small change turned into a full Z3 one keeps the plan acceptance of the short path."""
+    assert accept(small, capsys)[0] == 0
+    write_file(small, CHANGE + "proposal.md", PROPOSAL.replace(MODE + "\n\n", "").replace("Z2", "Z3"))
+    assert accept(small, capsys, "--etap", "spec")[0] == 0
+    assert "plan:" not in (small / CHANGE / "akceptacja.yaml").read_text(encoding="utf-8")
+    build(small)
+    assert any("plan" in line for line in u5(small, capsys))
+    assert accept(small, capsys, "--etap", "plan")[0] == 0
+    assert u5(small, capsys) == []
 
 
 def test_one_failing_stage_writes_nothing(small: Path, capsys: pytest.CaptureFixture[str]) -> None:

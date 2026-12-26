@@ -163,6 +163,8 @@ def accept(repo: Repo, change: str, stage: str | None, kto: str, dowod: str) -> 
     if problems:
         raise AcceptanceError(f"{label} of {change!r} is not ready: " + "; ".join(problems))
     when = datetime.now(UTC).isoformat(timespec="seconds")
+    if stage == "spec" and "spec" in entries and entries["spec"].sha256 != sums["spec"]:
+        entries.pop("plan", None)  # a plan rests on the spec it was accepted with, also one of a former small change
     for name in stages:
         entries[name] = Entry(kto.strip(), when, dowod.strip(), sums[name])
     _save(repo, change, entries)
