@@ -28,11 +28,13 @@ GATE_FILES = [
     "sub/.gitleaksignore",
     "sub/security-ignore.toml",
     "sub/deny.toml",
+    ".deny.toml",
     "sub/.trivyignore",
     ".trivyignore.yaml",
     "sub/trivy.yaml",
     ".config/nextest.toml",
     "crates/x/.cargo/config.toml",
+    ".cargo/config",
     "g/addons/gut/gut.gd",
     "g/tests/gut_post_run.gd",
     "g/.gutconfig.json",
@@ -42,7 +44,6 @@ REVIEWED_FILES = [
     ".clippy.toml",
     "rustfmt.toml",
     "crates/x/.rustfmt.toml",
-    ".cargo/config",
     "ruff.standard.toml",
     "src/ruff.toml",
     ".ruff.toml",
@@ -184,6 +185,15 @@ def test_u9_deleted_or_renamed_gate_with_code(repo: Path, capsys: pytest.Capture
     git(repo, "mv", "deny.toml", "deny.old")
     write_file(repo, "src/app.py", "x = 1\n")
     assert u9(repo, capsys, "--base", fork) == [".woodpecker.yaml", "deny.toml"]
+
+
+def test_u9_deleting_the_config_with_code_is_an_error(
+    repo: Path, base: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Defect: a PR that removes `.masz/config.toml` counts as one that enters the rules, so its code goes unchecked."""
+    (repo / ".masz/config.toml").unlink()
+    write_file(repo, "src/app.py", "x = 2\n")
+    assert u9(repo, capsys, "--base", base) == [".masz/config.toml"]
 
 
 def _link(repo: Path, link: str, target: str) -> None:

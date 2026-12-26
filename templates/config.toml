@@ -31,8 +31,8 @@ default_branch = "main"
 [gates]
 # Extra gate files (U9: a gate file and code never change in one PR, so a loosened gate is reviewed on its own),
 # globs added to the closed list of defaults: CI pipelines (.woodpecker*, .github/workflows/**, .gitlab-ci.yml);
-# .masz/config.toml and .masz/wersje.toml; .gitleaks.toml, .gitleaksignore, security-ignore.toml, deny.toml,
-# .trivyignore*, trivy.yaml; .config/nextest.toml, .cargo/config.toml, addons/gut/**, gut_post_run.gd,
+# .masz/config.toml and .masz/wersje.toml; .gitleaks.toml, .gitleaksignore, security-ignore.toml, deny.toml, .deny.toml,
+# .trivyignore*, trivy.yaml; .config/nextest.toml, .cargo/config.toml, .cargo/config, addons/gut/**, gut_post_run.gd,
 # .gutconfig.json (in any directory). The defaults cannot be removed, and the fork point's config counts too.
 # Other control files (clippy, rustfmt, ruff*.toml, mypy, eslint, markdownlint, standard.toml, tests/docs.rs,
 # override.cfg, gdlintrc, ...) and changed lint tables of Cargo.toml or pyproject.toml are not an error: `masz check`
