@@ -54,8 +54,10 @@ Zależy od: 1.
 - Testy do usunięcia: w `test_acceptance.py` `test_stage_session_cannot_accept` i wszystkie `test_h1_*`, `test_h2_*` oraz
   `test_protected_names_ignore_letter_case`; w `test_check.py` trzy `test_l2_*`.
 - Testy do dodania: `docs/specs/x.md` = błąd L1; `masz tura` i `masz hook` = kod 2 (nieznana komenda).
-- Gotowe gdy: `grep -rnE "MASZ_SESJA_ETAPU|masz tura|masz hook|\bH[123]\b" src commands agents templates README.md` nic
-  nie znajduje.
+- Łatwo pominąć: test U8 w `tests/test_rust_pack.py`, import `is_description` w `trace/accept.py`, import `commit_guard`
+  w `cli/commands.py`, opis w `AGENTS.md`.
+- Gotowe gdy: `grep -rnE "MASZ_SESJA_ETAPU|masz tura|masz hook|\bH[123]\b" src commands agents templates README.md AGENTS.md`
+  znajduje tylko „H1 of proposal.md” (nagłówek pliku) w `trace/status.py`.
 
 ## Krok 3: zapis recenzji jako notatka
 
@@ -72,6 +74,7 @@ Zależy od: 2.
 - `commands/zmiana.md`, `plan.md`, `buduj.md`, `zamknij.md`: recenzja na innym modelu niż autorka, wynik w `--dowod`; bez
   recenzji zastępczej, zaległych recenzji i weryfikatorki po każdym zadaniu. `buduj` kończy się jedną recenzją całego
   diffu, która sprawdza też zgodność ze scenariuszami. Szablon `stan.md` i `agents/weryfikatorka-zgodnosci.md` tak samo.
+- Łatwo pominąć: werdykt w `tests/test_closing.py` i lista plików testów w ADR 0002.
 - Testy: w `test_acceptance.py` usuń `test_verdict_*` i `test_acceptance_needs_message_quote_and_date`; w `test_negative.py`
   testy `test_n4_*`, a w tabeli zostaw jeden wiersz N4 na nowy test; w `tests/process.py` pomocników `verdict`
   i `accept_on_verdict` zastąp zwykłym przyjęciem z notatką. Fixtury (`tests/process.py`, `test_closing.py`,
@@ -85,6 +88,7 @@ Zależy od: 2.
 
 Zależy od: 2 (nie od 3, ale nie rób ich równolegle: oba zmieniają ADR 0002 i `test_negative.py`).
 
+- `LINT_TABLES`, `_parse` i `_table` z `trace/separation_toml.py` przenieś do `trace/separation.py` (punkt 5 niżej).
 - Usuń `trace/separation_repair.py`, `trace/separation_toml.py`, `tests/test_separation_new_crate.py`,
   `tests/test_separation_unreadable_base.py`, `Repo.main_ref` (`common/repo.py`) i jego ustawienie w `cli/commands.py`.
 - `common/config.py`: `DEFAULT_GATES` to dokładnie lista z ADR 0019; reszta dawnej listy (bez `hooks/**`) to nowe
@@ -98,14 +102,16 @@ Zależy od: 2 (nie od 3, ale nie rób ich równolegle: oba zmieniają ADR 0002 i
   5. `notes`: zmienione pliki z `REVIEWED_GATES` oraz `Cargo.toml` i `pyproject.toml`, których tabele lintów (`lints`,
      `workspace.lints`, `tool.ruff`, `tool.mypy`) różnią się od punktu rozwidlenia albo nie dają się odczytać. Tekst:
      `U9 <ścieżka>: control file changed, the reviewer judges whether it loosens (then Z3)`.
-- `templates/config.toml`: komentarz `[gates]` według nowej listy.
+- `templates/config.toml` i `common/config.py`: komentarze o bramkach według nowej listy.
+- `agents/recenzentka-jakosci.md` i `commands/buduj.md`: recenzentka dostaje wynik `masz check` i rozstrzyga każdą
+  `note U9` w notatce recenzji (poluzowanie = Z3). Bez tego uwagi w logu zielonego CI nikt nie przeczyta.
 - Testy: z `test_separation.py` zostaw nieznany `--base`, zawężenie kodu, `[gates] paths` z rozwidlenia, usuniętą bramkę
   z kodem, wejście pod reguły, gałąź sprzed wejścia, testy jako nie-kod, poszerzenie testów w tym samym PR; usuń testy
-  dowiązań i manifestów. `test_u9_tool_configs_anywhere_are_gates`, `test_u9_godot_gates` oraz `test_n8_manifest_*`
-  i `test_n9_*` przerób na: zielone z uwagą.
-- Testy do dodania: każdy plik z listy ADR 0019 z kodem = błąd; `deny.toml` z kodem = zielone z uwagą; zepsuty `Cargo.toml`
+  dowiązań i manifestów. `test_u9_tool_configs_anywhere_are_gates` i `test_u9_godot_gates` podziel według
+  listy z ADR (błąd albo zielone z uwagą), a `test_n8_manifest_*` i `test_n9_*` przerób na: zielone z uwagą.
+- Testy do dodania: każdy plik z listy ADR 0019 z kodem = błąd; `clippy.toml` z kodem = zielone z uwagą; zepsuty `Cargo.toml`
   naprawiany razem z kodem = zielone z uwagą; zwykła zmiana zależności = bez uwagi.
-- Gotowe gdy: testy przechodzą i `masz check` na PR z samym `deny.toml` i kodem wypisuje `note U9`.
+- Gotowe gdy: testy przechodzą i `masz check` na PR z samym `clippy.toml` i kodem wypisuje `note U9`.
 
 ## Krok 5: mała zmiana
 
@@ -145,6 +151,10 @@ Zależy od: 5.
      (`- <data> <kto>: <wynik>`).
   4. Wypisz zmienione pliki, pliki spoza zmiany, które linkują do starego katalogu (nie poprawiaj ich), i przypomnij
      o `masz check`. Commita nie rób.
+- `trace/origin.py` (U7): dla archiwów z diffu porównaj treść, nie tylko ID. Blok `ADDED` albo `MODIFIED` ma być równy
+  blokowi w specyfikacji głównej (po ujednoliceniu białych znaków i linków względnych), a blok `REMOVED` ma tam nie istnieć.
+  Gdy kilka archiwów z jednego diffu zmienia to samo wymaganie, liczy się ostatnie. Testy: podmienione zdanie = U7,
+  niewykonane `REMOVED` = U7, sam inny link = zielone.
 - `cli`: `masz zamknij <id> --recenzja "<kto>: <wynik>" [--cel "<zdolność>: <zdanie>" ...] [--root]`.
 - `commands/zamknij.md`: archiwizację zastępuje to polecenie; małej zmiany nie dotyczy retrospektywa.
 - Testy (`tests/test_zamknij.py`): `ADDED`, `MODIFIED`, `REMOVED`, `REMOVED` z `ADDED` i nowa zdolność dają zielone
