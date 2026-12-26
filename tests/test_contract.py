@@ -46,7 +46,7 @@ def adr_files() -> list[dict[str, str]]:
 
 def test_process_data_matches_repository() -> None:
     """Defect: proces.json drifts from the commands, agents, ADR and code, so consumers show a process that is gone."""
-    assert PROCESS["schema"] == "masz-proces/2"
+    assert PROCESS["schema"] == "masz-proces/3"
     assert sorted(ids(PROCESS["stages"])) == sorted(p.stem for p in (ROOT / "commands").glob("*.md"))
     assert all(stage["command"] == f"commands/{stage['id']}.md" for stage in PROCESS["stages"])
     agents = sorted(role["file"] for role in PROCESS["roles"] if role["file"])

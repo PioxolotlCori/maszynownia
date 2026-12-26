@@ -19,8 +19,8 @@ Do `.masz/config.toml` repo kopiujesz tabele `[trace]` i `[repo]` z `pack.toml`.
   `#[cfg(test)] mod tests;`), katalogi `src/**/tests/` i testy integracyjne w `tests/`, także w członkach workspace.
 - Testy w `mod tests { ... }` wewnątrz `src/lib.rs`, `src/main.rs` albo `src/bin/**` też są dopasowywane, ale tylko
   po dopisaniu tych plików do `[trace] tests`. Ma to dwa skutki: każdy znacznik w kodzie poza testem w tych plikach
-  jest błędem, a U8 przestaje traktować te pliki jako kod (zmiana opisu stanu zastanego może je wtedy zmienić bez
-  błędu). Dlatego zalecane są osobne pliki `tests.rs`.
+  jest błędem, a U9 przestaje traktować te pliki jako kod (plik bramki może wtedy iść z nimi w jednym PR).
+  Dlatego zalecane są osobne pliki `tests.rs`.
 
 ## Znacznik scenariusza
 

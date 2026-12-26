@@ -1,6 +1,6 @@
 """`werdykt-<stage>.md`: an other-provider reviewer's verdict on the spec or plan of a change (ADR 0014, 0017).
 
-The orchestrator writes the file outside the stage session from the reviewer's structured answer (the reviewer only
+The orchestrator writes the file from the reviewer's structured answer (the reviewer only
 reads) using templates/change/werdykt.md; `masz akceptuj --dowod werdykt-<stage>.md` accepts the stage only when the
 verdict accepts (decision ACCEPTED below) and its checksums match the files the acceptance covers now. Whether the
 reviewer's provider differs from the author's (N4) is checked by trace/provenance.py, in `masz akceptuj` and U5.
@@ -49,14 +49,9 @@ def verdict_file(stage: str) -> str:
     return f"werdykt-{stage}.md"
 
 
-def is_verdict(name: str) -> bool:
-    """A verdict file of a change (name relative to the change directory), in any letter case."""
-    return name.lower() in (verdict_file("spec"), verdict_file("plan"))
-
-
 def names_verdict(dowod: str) -> bool:
     """The evidence points at a verdict file instead of the owner's message."""
-    return dowod.strip().lower().startswith("werdykt-")  # any letter case, like is_verdict
+    return dowod.strip().lower().startswith("werdykt-")  # any letter case
 
 
 def _closes(line: str, fence: str) -> bool:

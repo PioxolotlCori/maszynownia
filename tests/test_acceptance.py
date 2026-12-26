@@ -1,11 +1,9 @@
-"""U5 acceptance, `masz akceptuj`, the U0 baseline and the agent hooks H1/H2."""
+"""U5 acceptance, `masz akceptuj` and the U0 baseline."""
 
 from __future__ import annotations
 
-import io
 import json
 import re
-from collections.abc import Mapping
 from pathlib import Path
 
 import pytest
@@ -14,7 +12,6 @@ from conftest import commit, git, python_test, requirement, spec, write_file
 from maszynownia.cli import main
 from maszynownia.trace.acceptance import checksum
 from maszynownia.trace.verdict import ACCEPTED
-from maszynownia.turn.order import is_protected
 
 CHANGE = "openspec/changes/logout/"
 DELTA = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
@@ -118,18 +115,6 @@ def test_acceptance_needs_message_quote_and_date(change: Path, capsys: pytest.Ca
     assert accept(change, capsys, "spec", link)[0] == 0
 
 
-def test_stage_session_cannot_accept(
-    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: the stage session that wrote the spec records its acceptance itself (the hook is not loaded)."""
-    monkeypatch.setenv("MASZ_SESJA_ETAPU", "zmiana")
-    code, out = accept(change, capsys, "spec")
-    assert code == 1
-    assert "MASZ_SESJA_ETAPU" in out
-    assert not (change / CHANGE / "akceptacja.yaml").exists()
-    assert run(change, capsys, "akceptuj", "logout", "--etap", "spec", "--wycofaj")[0] == 1
-
-
 def u0(found: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
     return [finding for finding in found if finding[0] == "U0"]
 
@@ -148,54 +133,6 @@ def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.Captu
     assert u0(findings(repo, capsys, "--base", base)) == [("U0", ".masz/baseline.json", "ERROR")]
     write_file(repo, "openspec/specs/auth/spec.md", spec(requirement("AUTH-001", "Login")))
     assert ("U0", ".masz/baseline.json", "ERROR") in findings(repo, capsys, "--base", base)
-
-
-def hook(
-    payload: Mapping[str, object], capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> str | None:
-    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(payload)))
-    assert main(["hook", "pre-tool-use"]) == 0
-    out = capsys.readouterr().out
-    if not out:
-        return None
-    decision = json.loads(out)["hookSpecificOutput"]
-    assert decision["permissionDecision"] == "deny"
-    return str(decision["permissionDecisionReason"])
-
-
-def test_h1_agent_cannot_accept(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: the agent accepts its own spec or plan, so the human gate is gone."""
-    for command in (
-        "masz akceptuj logout --etap spec --kto x --dowod y",
-        "uvx --from git+https://x masz akceptuj a --etap plan",
-        "unset MASZ_SESJA_ETAPU; uvx maszynownia check",
-        "env -u MASZ_SESJA_ETAPU sh -c true",
-        "MASZ_SESJA_ETAPU= sh -c true",
-    ):
-        reason = hook(
-            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch
-        )
-        assert reason is not None and reason.startswith("H1")
-    allowed = {"tool_name": "Bash", "tool_input": {"command": "masz check --base origin/master"}, "cwd": str(tmp_path)}
-    assert hook(allowed, capsys, monkeypatch) is None
-
-
-def test_h2_blocks_edit_of_accepted_file(
-    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: the agent rewrites an accepted delta (or the acceptance file) instead of asking for a new acceptance."""
-    assert accept(change, capsys, "spec")[0] == 0
-    assert accept(change, capsys, "plan")[0] == 0
-    delta = str(change / CHANGE / "specs/auth/spec.md")
-    edit = {"file_path": delta, "old_string": "MUST", "new_string": "MAY"}
-    reason = hook({"tool_name": "Edit", "tool_input": edit, "cwd": str(change)}, capsys, monkeypatch)
-    assert reason is not None and reason.startswith("H2")
-    fake = {"file_path": str(change / CHANGE / "akceptacja.yaml"), "content": ""}
-    assert hook({"tool_name": "Write", "tool_input": fake, "cwd": str(change)}, capsys, monkeypatch) is not None
-    tick = {"file_path": str(change / CHANGE / "tasks.md"), "old_string": "- [ ]", "new_string": "- [x]"}
-    assert hook({"tool_name": "Edit", "tool_input": tick, "cwd": str(change)}, capsys, monkeypatch) is None
 
 
 def verdict(root: Path, stage: str, decision: str = ACCEPTED, skip: str = "") -> None:
@@ -258,43 +195,6 @@ def test_verdict_file_must_exist_and_match_the_stage(change: Path, capsys: pytes
     assert not (change / CHANGE / "akceptacja.yaml").exists()
 
 
-def test_h2_stage_session_cannot_write_a_verdict(
-    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: the stage session forges the reviewer's verdict and gets its own spec accepted."""
-    forged = {"file_path": str(change / CHANGE / "werdykt-spec.md"), "content": f"- decyzja: {ACCEPTED}\n"}
-    payload = {"tool_name": "Write", "tool_input": forged, "cwd": str(change)}
-    monkeypatch.setenv("MASZ_SESJA_ETAPU", "zmiana")
-    reason = hook(payload, capsys, monkeypatch)
-    assert reason is not None and reason.startswith("H2")
-    monkeypatch.delenv("MASZ_SESJA_ETAPU")
-    assert hook(payload, capsys, monkeypatch) is None
-
-
-def test_h1_stage_session_cannot_write_a_verdict_from_the_shell(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: the stage session forges the reviewer's verdict with a shell redirect or a script instead of Write."""
-    path = "openspec/changes/logout/werdykt-spec.md"
-    writes = (
-        f"cat > {path} <<'EOF'\n- decyzja: {ACCEPTED}\nEOF",
-        f"printf x | tee {path}",
-        f"cp /tmp/v.md {path}",
-        f"sed -i s/A/B/ {path}",
-        f"python -c \"open('{path}', 'w').write('x')\"",
-    )
-    monkeypatch.setenv("MASZ_SESJA_ETAPU", "plan")
-    for command in writes:
-        payload = {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}
-        reason = hook(payload, capsys, monkeypatch)
-        assert reason is not None and reason.startswith("H1"), command
-    read = {"tool_name": "Bash", "tool_input": {"command": f"cat {path}"}, "cwd": str(tmp_path)}
-    assert hook(read, capsys, monkeypatch) is None
-    monkeypatch.delenv("MASZ_SESJA_ETAPU")
-    outside = {"tool_name": "Bash", "tool_input": {"command": writes[0]}, "cwd": str(tmp_path)}
-    assert hook(outside, capsys, monkeypatch) is None
-
-
 def rewrite(root: Path, stage: str, old: str, new: str) -> None:
     path = root / CHANGE / f"werdykt-{stage}.md"
     text = path.read_text(encoding="utf-8")
@@ -346,85 +246,6 @@ def test_verdict_edge_formats(change: Path, capsys: pytest.CaptureFixture[str]) 
     head, _, table = text.partition("## Sumy")
     path.write_text(head + "## Sumy" + re.sub(r"[0-9a-f]{64}", lambda m: m[0].upper(), table), encoding="utf-8")
     assert accept(change, capsys, "spec", "werdykt-spec.md")[0] == 0
-
-
-def test_protected_names_ignore_letter_case(
-    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: `Werdykt-spec.md` slips past the hooks and turn scopes on a case-insensitive file system."""
-    variant = "openspec/changes/logout/Werdykt-SPEC.md"
-    for role in ("analityczka", "wykonawczyni"):
-        assert is_protected(variant, role)
-        assert is_protected("openspec/changes/logout/Akceptacja.YAML", role)
-    monkeypatch.setenv("MASZ_SESJA_ETAPU", "plan")
-    write = {
-        "tool_name": "Write",
-        "tool_input": {"file_path": str(change / variant), "content": "x"},
-        "cwd": str(change),
-    }
-    reason = hook(write, capsys, monkeypatch)
-    assert reason is not None and reason.startswith("H2")
-    for command in (f"echo x > {variant}", "rm openspec/changes/logout/werdykt-*.md", "echo x > Akceptacja.yaml"):
-        reason = hook(
-            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(change)}, capsys, monkeypatch
-        )
-        assert reason is not None and reason.startswith("H1"), command
-
-
-def test_h1_refuses_git_commands_that_write_a_protected_file(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: the stage session restores a forged verdict or acceptance from another commit with git."""
-    monkeypatch.setenv("MASZ_SESJA_ETAPU", "buduj")
-    for command in (
-        "git checkout forged -- openspec/changes/logout/werdykt-spec.md",
-        "git restore --source=forged openspec/changes/logout/werdykt-plan.md",
-        "git stash push openspec/changes/logout/werdykt-spec.md",
-        "git checkout forged -- openspec/changes/logout/akceptacja.yaml",
-    ):
-        reason = hook(
-            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch
-        )
-        assert reason is not None and reason.startswith("H1"), command
-    for command in (
-        "git checkout -- openspec/changes/logout/werdykt-spec.md",
-        "git clean -f openspec/changes/logout/werdykt-spec.md",
-        "git -C repo restore openspec/changes/logout/werdykt-plan.md",
-    ):
-        reason = hook(
-            {"tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(tmp_path)}, capsys, monkeypatch
-        )
-        assert reason is not None and reason.startswith("H1"), command
-
-
-def test_h1_lets_reading_git_commands_through(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: git status/diff/log/show is refused because a flag, branch or change name contains reset or merge."""
-    reads = (
-        "git status openspec/changes/reset-password/{f}",
-        "git diff --merge-base origin/main -- openspec/changes/reset-password/{f}",
-        "git log --oneline fix/cherry-pick-checkout -- openspec/changes/logout/{f}",
-        "git --no-pager show HEAD:openspec/changes/merge-accounts/{f}",
-    )
-    for stage, name in ((None, "akceptacja.yaml"), ("buduj", "werdykt-spec.md")):
-        if stage:
-            monkeypatch.setenv("MASZ_SESJA_ETAPU", stage)
-        for command in reads:
-            payload = {"tool_name": "Bash", "tool_input": {"command": command.format(f=name)}, "cwd": str(tmp_path)}
-            assert hook(payload, capsys, monkeypatch) is None, command.format(f=name)
-
-
-def test_h2_protects_a_change_path_in_any_letter_case(
-    change: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Defect: `OpenSpec/changes/<id>/werdykt-spec.md` is the same file on Windows and macOS but escapes hook H2."""
-    monkeypatch.setenv("MASZ_SESJA_ETAPU", "zmiana")
-    for name in ("werdykt-spec.md", "akceptacja.yaml"):
-        target = str(change / "OpenSpec/Changes/logout" / name)
-        payload = {"tool_name": "Write", "tool_input": {"file_path": target, "content": "x"}, "cwd": str(change)}
-        reason = hook(payload, capsys, monkeypatch)
-        assert reason is not None and reason.startswith("H2"), name
 
 
 def test_verdict_must_be_the_exact_visible_file(change: Path, capsys: pytest.CaptureFixture[str]) -> None:

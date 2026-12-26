@@ -1,11 +1,11 @@
 """U9 (N8, ADR 0002 and 0014): gate files and code do not change in the same diff.
 
-A gate is a rule that checks the agent (CI pipeline, lint and dependency policy, `.masz/config.toml`, hooks; not debt
+A gate is a rule that checks the agent (CI pipeline, lint and dependency policy, `.masz/config.toml`; not debt
 files or retrospectives). Loosening a gate is class Z3, so a gate change must be reviewable on its own: mixed with
 code, a loosened lint can hide the code it lets through. Cargo.toml and pyproject.toml hold dependencies and lint
 settings together; they count as gate files only when their lint tables change, and as code only when the rest
 changes. The code and gate globs are those of the current config and of the config where the branch forked, so a PR
-cannot narrow them for itself. Test files (`[trace] tests` of both configs) are not code, as in U8.
+cannot narrow them for itself. Test files (`[trace] tests` of both configs) are not code.
 
 A new member Cargo manifest (absent at the fork and at `--base`, no other manifest deleted in the diff, not the root
 one, no `workspace` key of its own or in `[package]`, no nested workspace above it, the root manifest has

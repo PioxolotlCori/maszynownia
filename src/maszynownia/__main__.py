@@ -1,4 +1,4 @@
-"""`python -m maszynownia` = `masz` (used by the agent hooks, which run from the plugin directory)."""
+"""`python -m maszynownia` = `masz` (used by the plugin's bin/masz)."""
 
 import sys
 

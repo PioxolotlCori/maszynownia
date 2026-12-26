@@ -12,11 +12,11 @@ name = "rust"
 extensions = [".rs"]
 
 [trace]
-# `**/` also covers workspace members (`crates/x/src/...`). Test files are not code for U8 (description changes).
+# `**/` also covers workspace members (`crates/x/src/...`). Test files are not code for U9 (gate files and code).
 code = ["**/src/**", "**/migrations/**", "**/Cargo.toml", "**/Cargo.lock"]
 # Tests live in module files `src/**/tests.rs` (or `src/**/tests/`) and in `tests/`. Tests inside src/lib.rs,
 # src/main.rs or src/bin/** are matched too, but only when you add those files here: markers in code outside tests
-# would then be errors, and U8 would no longer protect those files as code in description changes.
+# would then be errors, and U9 would no longer count those files as code.
 tests = ["**/src/**/tests.rs", "**/src/**/tests/**", "**/tests/**"]
 
 [repo]

@@ -3,7 +3,7 @@
 Pamięć zmiany między sesjami (ADR 0001 maszynowni). Tworzy ją komenda `zmiana`, a na końcu swojego kroku
 aktualizuje każda komenda (`plan`, `buduj` po każdym zadaniu, `zamknij` przed archiwizacją). Retrospektywa idzie do
 `.masz/retro/`, nie tutaj. Akceptacje przepisuje z `masz stan` następna komenda; `masz akceptuj` tego pliku nie
-zmienia. Plik nie jest objęty akceptacją, więc hak H2 go przepuszcza.
+zmienia. Plik nie jest objęty akceptacją.
 
 Klasa zmiany: Z? (z `proposal.md`, ADR 0014 maszynowni).
 
@@ -15,9 +15,9 @@ dostawcy niż tu podany. Jedna linia, bez nawiasów `<>`.
 | Etap | Stan | Kiedy | Kto |
 | --- | --- | --- | --- |
 | Propozycja i delta (`zmiana`) | w toku | RRRR-MM-DD | agent |
-| Przyjęcie specyfikacji (`werdykt-spec.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis `masz akceptuj --etap spec` poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
+| Przyjęcie specyfikacji (`werdykt-spec.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis `masz akceptuj --etap spec` przez orkiestratorkę) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
 | Plan: `design.md`, `tasks.md` (`plan`) | nie zaczęty | - | - |
-| Przyjęcie planu (`werdykt-plan.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis poza sesją etapu) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
+| Przyjęcie planu (`werdykt-plan.md`, przy Z3 z recenzją bezpieczeństwa; produkcja klienta: D3; zapis przez orkiestratorkę) | brak | - | recenzentka innego dostawcy albo właściciel (produkcja klienta) |
 | Budowa (`buduj`) | 0/N zadań | - | - |
 | Zamknięcie: archiwum, ADR, PR (`zamknij`) | - | - | - |
 
