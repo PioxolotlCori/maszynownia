@@ -4,7 +4,7 @@
 
 **Klasa**: Z2
 
-Autorka: <dostawca>/<model>
+Autorka: `<dostawca>/<model>`
 
 ## Po co
 
