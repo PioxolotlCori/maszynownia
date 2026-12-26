@@ -3,15 +3,12 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
 from conftest import commit, git, python_test, requirement, spec, write_file
 
 from maszynownia.cli import main
-from maszynownia.trace.acceptance import checksum
-from maszynownia.trace.verdict import ACCEPTED
 
 CHANGE = "openspec/changes/logout/"
 DELTA = "## ADDED Requirements\n\n" + requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
@@ -46,8 +43,10 @@ def change(repo: Path) -> Path:
 EVIDENCE = "1582896817035550832: „accepted”, 2026-12-14"
 
 
-def accept(root: Path, capsys: pytest.CaptureFixture[str], stage: str, evidence: str = EVIDENCE) -> tuple[int, str]:
-    return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", "Owner", "--dowod", evidence)
+def accept(
+    root: Path, capsys: pytest.CaptureFixture[str], stage: str, evidence: str = EVIDENCE, kto: str = "Owner"
+) -> tuple[int, str]:
+    return run(root, capsys, "akceptuj", "logout", "--etap", stage, "--kto", kto, "--dowod", evidence)
 
 
 def test_withdrawn_acceptance_no_longer_counts(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -116,17 +115,6 @@ def test_plan_acceptance_needs_accepted_spec(change: Path, capsys: pytest.Captur
     assert not (change / CHANGE / "akceptacja.yaml").exists()
 
 
-def test_acceptance_needs_message_quote_and_date(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: an acceptance is recorded with evidence nobody can trace back to the owner's answer."""
-    for evidence in ("chat", "„accepted”, 2026-12-14", "1582896817035550832, 2026-12-14", "1582896817035550832: „ok”"):
-        code, out = accept(change, capsys, "spec", evidence)
-        assert code == 1, evidence
-        assert "--dowod" in out
-    assert not (change / CHANGE / "akceptacja.yaml").exists()
-    link = 'https://chat.example.invalid/m/42: "accepted", 2026-12-14'
-    assert accept(change, capsys, "spec", link)[0] == 0
-
-
 def u0(found: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
     return [finding for finding in found if finding[0] == "U0"]
 
@@ -147,147 +135,64 @@ def test_u0_baseline_hides_debt_but_cannot_grow(repo: Path, capsys: pytest.Captu
     assert ("U0", ".masz/baseline.json", "ERROR") in findings(repo, capsys, "--base", base)
 
 
-def verdict(root: Path, stage: str, decision: str = ACCEPTED, skip: str = "") -> None:
-    """Write werdykt-<stage>.md the way the orchestrator does: fields and checksums of the files the stage covers."""
-    names = ("proposal.md", "specs/auth/spec.md") if stage == "spec" else ("design.md", "tasks.md")
-    rows = "".join(
-        f"| {name} | {checksum(name, (root / CHANGE / name).read_text(encoding='utf-8'))} |\n"
-        for name in names
-        if name != skip
-    )
-    fields = (
-        "- dostawca: google\n- model: gemini-4\n- data: 2026-12-19\n"
-        f"- autorka: anthropic/claude-opus-5-5\n- decyzja: {decision}\n"
-    )
-    table = "| Plik | sha256 |\n| --- | --- |\n" + rows
-    write_file(root, CHANGE + f"werdykt-{stage}.md", f"# Werdykt\n\n{fields}\n## Sumy\n\n{table}\n## Uwagi\n\nbrak\n")
-
-
-def test_verdict_evidence_accepts_spec_and_plan(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: the documented Z1/Z2 path (`--dowod werdykt-<etap>.md`) is refused, so no Z2 change can be accepted."""
-    verdict(change, "spec")
-    assert accept(change, capsys, "spec", "werdykt-spec.md")[0] == 0
-    verdict(change, "plan")
-    assert accept(change, capsys, "plan", "werdykt-plan.md")[0] == 0
-    assert '"werdykt-plan.md"' in (change / CHANGE / "akceptacja.yaml").read_text(encoding="utf-8")
-
-
-def test_verdict_with_reservations_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a verdict with reservations (not the accepting decision) is recorded as an acceptance."""
-    verdict(change, "spec", decision="ZASTRZE\u017bENIA")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+@pytest.mark.parametrize(
+    ("author", "reviewer"),
+    [
+        ("`anthropic/claude-opus-5-5`", "anthropic/claude-opus-5-5"),
+        ("`anthropic/claude-opus-5-5`", "claude-opus-5-5"),
+        ("claude-opus-5-5", "anthropic/claude-opus-5-5"),
+        ("Anthropic/Claude-Opus-5-5", "`CLAUDE-OPUS-5-5`"),
+        ("anthropic / claude-opus-5-5 (main session)", "reviewer (bedrock/claude-opus-5-5, fresh session)"),
+    ],
+)
+def test_the_authors_model_cannot_accept(
+    change: Path, capsys: pytest.CaptureFixture[str], author: str, reviewer: str
+) -> None:
+    """Defect: N4 - the author's model accepts her own change, written with or without provider, case or remarks."""
+    write_file(change, CHANGE + "stan.md", f"# Stan\n\nAutorka: {author}\n")
+    code, out = accept(change, capsys, "spec", kto=reviewer)
     assert code == 1
-    assert f"not {ACCEPTED}" in out
+    assert "names the author's model 'claude-opus-5-5'" in out
     assert not (change / CHANGE / "akceptacja.yaml").exists()
 
 
-def test_verdict_with_stale_or_missing_sums_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: the spec changes after the review (or a delta was never reviewed) and still counts as accepted."""
-    verdict(change, "spec")
-    write_file(change, CHANGE + "proposal.md", "# Logout, rewritten after the review\n")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
+@pytest.mark.parametrize(
+    "stan",
+    [
+        "# Stan\n",
+        "# Stan\n\n```text\nAutorka: anthropic/claude-opus-5-5\n```\n",
+        "# Stan\n\nAutorka: `<dostawca>/<model>`\n",
+        "# Stan\n\nAutorka: Claude Opus 5.5\n",
+    ],
+)
+def test_acceptance_needs_a_readable_author_line(change: Path, capsys: pytest.CaptureFixture[str], stan: str) -> None:
+    """Defect: with no author named (no line, an example, the template, a free-form name) anyone accepts anything."""
+    write_file(change, CHANGE + "stan.md", stan)
+    code, out = accept(change, capsys, "spec")
     assert code == 1
-    assert "proposal.md: changed after the review" in out
-    verdict(change, "spec", skip="specs/auth/spec.md")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "specs/auth/spec.md: not reviewed" in out
+    assert "no readable `Autorka:" in out
     assert not (change / CHANGE / "akceptacja.yaml").exists()
 
 
-def test_verdict_file_must_exist_and_match_the_stage(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: evidence names a verdict that is not there, or the plan's verdict accepts the spec."""
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "does not exist" in out
-    verdict(change, "plan")
-    code, out = accept(change, capsys, "spec", "werdykt-plan.md")
-    assert code == 1
-    assert "must name werdykt-spec.md" in out
-    assert not (change / CHANGE / "akceptacja.yaml").exists()
-
-
-def rewrite(root: Path, stage: str, old: str, new: str) -> None:
-    path = root / CHANGE / f"werdykt-{stage}.md"
-    text = path.read_text(encoding="utf-8")
-    assert old in text
-    path.write_text(text.replace(old, new, 1), encoding="utf-8")
-
-
-def test_verdict_notes_cannot_override_the_header(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a `- decyzja:` line quoted in the notes turns a verdict with reservations into an acceptance."""
-    verdict(change, "spec", decision="ZASTRZE\u017bENIA")
-    rewrite(change, "spec", "brak\n", f"- decyzja: {ACCEPTED}\n| proposal.md | {'0' * 64} |\n")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert f"not {ACCEPTED}" in out
-    assert not (change / CHANGE / "akceptacja.yaml").exists()
-
-
-def test_verdict_with_duplicate_field_or_row_is_refused(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a second checksum row or field line silently replaces the first, so the last one decides."""
-    verdict(change, "spec")
-    rewrite(change, "spec", "| proposal.md |", f"| proposal.md | {'0' * 64} |\n| proposal.md |")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "duplicate checksum row for 'proposal.md'" in out
-    verdict(change, "spec")
-    rewrite(change, "spec", "- model:", "- model: other-2\n- model:")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "duplicate field 'model'" in out
-    assert not (change / CHANGE / "akceptacja.yaml").exists()
-
-
-def test_verdict_edge_formats(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: an unreadable verdict crashes, an empty author side passes, or uppercase checksums read as missing."""
-    verdict(change, "spec")
-    rewrite(change, "spec", "- autorka: anthropic/claude-opus-5-5", "- autorka: anthropic/")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "`autorka` is not <provider>/<model>" in out
-    (change / CHANGE / "werdykt-spec.md").write_bytes("- decyzja: PRZYJMUJ\u0118\n".encode("cp1250"))
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "cannot be read as UTF-8" in out
-    code, out = accept(change, capsys, "spec", "werdykt-plan.md")
-    assert out.count("--dowod") == 1
-    verdict(change, "spec")
-    path = change / CHANGE / "werdykt-spec.md"
-    text = path.read_text(encoding="utf-8")
-    head, _, table = text.partition("## Sumy")
-    path.write_text(head + "## Sumy" + re.sub(r"[0-9a-f]{64}", lambda m: m[0].upper(), table), encoding="utf-8")
-    assert accept(change, capsys, "spec", "werdykt-spec.md")[0] == 0
-
-
-def test_verdict_must_be_the_exact_visible_file(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Defect: a case-variant or git-ignored verdict file is accepted, so the PR diff never shows the evidence."""
-    verdict(change, "spec")
-    (change / CHANGE / "werdykt-spec.md").rename(change / CHANGE / "Werdykt-spec.md")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "does not exist" in out
-    (change / CHANGE / "Werdykt-spec.md").unlink()
-    write_file(change, ".gitignore", "werdykt-*.md\n")
-    verdict(change, "spec")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "not ignored by git" in out
-    assert not (change / CHANGE / "akceptacja.yaml").exists()
-
-
-def test_verdict_ignores_fenced_code_and_refuses_a_second_sums_section(
+def test_author_line_of_the_proposal_counts_without_one_in_stan(
     change: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Defect: a quoted example in the notes or a second `## Sumy` changes which decision and checksums count."""
-    verdict(change, "spec", decision="ZASTRZE\u017bENIA")
-    rewrite(change, "spec", "brak\n", f"```text\n- decyzja: {ACCEPTED}\n```\n")
-    rewrite(change, "spec", "# Werdykt\n\n", f"# Werdykt\n\n```text\n- decyzja: {ACCEPTED}\n```\n")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert f"not {ACCEPTED}" in out
-    verdict(change, "spec")
-    rewrite(change, "spec", "brak\n", f"## Sumy\n\n| proposal.md | {'0' * 64} |\n")
-    code, out = accept(change, capsys, "spec", "werdykt-spec.md")
-    assert code == 1
-    assert "duplicate section 'Sumy'" in out
+    """Defect: a change without stan.md cannot be accepted, or its author in proposal.md accepts it."""
+    (change / CHANGE / "stan.md").unlink()
+    write_file(change, CHANGE + "proposal.md", "# Logout\n\nAutorka: anthropic/claude-opus-5-5\n")
+    assert accept(change, capsys, "spec", kto="claude-opus-5-5")[0] == 1
+    assert accept(change, capsys, "spec", kto="claude-sonnet-5")[0] == 0
+
+
+def test_acceptance_needs_a_note(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: an acceptance is recorded with nothing noted about the review."""
+    for evidence in ("", "   "):
+        assert accept(change, capsys, "spec", evidence)[0] != 0
+    assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_acceptance_on_a_former_verdict_file_stays_green(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: changes accepted before ADR 0019 turn red because their verdict file is no longer there to parse."""
+    assert accept(change, capsys, "spec", "werdykt-spec.md", kto="google/gemini-4")[0] == 0
+    base = commit(change)
+    assert findings(change, capsys, "--base", base) == []

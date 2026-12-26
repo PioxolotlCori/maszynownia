@@ -18,6 +18,10 @@ repo używa `standard`). Bez `--base` zgłaszają zastany dług całego repo, a 
 pliki z przebiegu zapisuj w `.masz/tmp/` (ignorowany), żeby drzewo zostało czyste. Czasu pełnych testów nie
 zgaduj: jeśli jest istotny, sprawdź go w README repo.
 
+Zgodność ze specyfikacją (zmiana z katalogiem w `openspec/changes/`): każdy scenariusz delty ma test ze znacznikiem
+`spec: <ID>`, który asertuje skutek z `THEN`; decyzje z `design.md` (Binds, Prevents) są w kodzie; pliki spoza planu
+to znalezisko.
+
 Szukaj:
 
 - testów, które nie mogą oblać (brak asercji, asercja tautologiczna, mock zastępuje testowany kod);

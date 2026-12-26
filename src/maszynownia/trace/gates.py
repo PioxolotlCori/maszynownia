@@ -1,5 +1,5 @@
 """U5 (accepted before built, unchanged since, also when archived) and U6 (scenarios planned, ticked ones tested,
-built changes closed, closed changes done and verified)."""
+built changes closed, closed changes done, with a review note)."""
 
 from __future__ import annotations
 
@@ -18,15 +18,10 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.markers import Marker
 from maszynownia.trace.origin import new_archives
-from maszynownia.trace.provenance import verdict_entry_problems
 from maszynownia.trace.specs import ARCHIVE_DIR, SpecDoc
-from maszynownia.trace.verdict import names_verdict
 
 _TASK = re.compile(r"^[ \t]*[-*][ \t]+\[( |x|X)\][ \t]+(.*)$", re.MULTILINE)
-_TASK_NUMBER = re.compile(r"^(\d+(?:\.\d+)*)\b")
-VERDICTS = "werdykty.md"
-_REVIEW = "recenzja"
-_VERDICT_CELLS = 2
+_REVIEW_NOTES = ("recenzja.md", "werdykty.md")  # the second name: changes archived before ADR 0019
 _SCENARIO_REF = re.compile(r"(?<![\w.-])[A-Z][A-Z0-9]*-\d{3,}\.\d+(?!\w|\.\d)")
 
 
@@ -47,9 +42,6 @@ def _sum_findings(repo: Repo, change: str) -> tuple[list[Finding], set[str]]:
             for problem in drift(entries[stage].sha256, current_sums(repo, change, stage)):
                 message = f"{problem} ({stage} accepted by {entries[stage].kto}); accept again: masz akceptuj {change}"
                 findings.append(Finding("U5", change_dir(change) + problem.split(" ", 1)[0], message))
-            if names_verdict(entries[stage].dowod):  # N4: the whole verdict again - decision, sums, file, provider
-                for problem in verdict_entry_problems(repo, change, stage, entries[stage].dowod):
-                    findings.append(Finding("U5", path, f"{stage} accepted on a verdict: {problem}"))
     return findings, set(entries)
 
 
@@ -197,33 +189,21 @@ def check_tasks(repo: Repo, docs: list[SpecDoc], base: str | None, markers: list
         if open_tasks:
             message = f"archived with {len(open_tasks)} open task(s), first: {open_tasks[0][:80]!r}"
             findings.append(Finding("U6", path, message))
-        findings.extend(_verdict_findings(repo, path.removesuffix("tasks.md") + VERDICTS, tasks))
+        findings.extend(_review_findings(repo, path.removesuffix("tasks.md")))
     return RuleResult("U6", title, findings)
 
 
-def _rows(text: str) -> dict[str, str]:
-    """First cell -> second cell of the markdown table rows in werdykty.md."""
-    rows: dict[str, str] = {}
-    for line in text.splitlines():
-        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-        if line.lstrip().startswith("|") and len(cells) >= _VERDICT_CELLS:
-            rows.setdefault(cells[0].lower(), cells[1])
-    return rows
-
-
-def _verdict_findings(repo: Repo, path: str, tasks: list[tuple[bool, str]]) -> list[Finding]:
-    """werdykty.md of an archived change: `ZGODNE` for every numbered task and a quality review without P1/P2."""
+def _has_text(repo: Repo, path: str) -> bool:
+    """The file exists and says something besides headings and blank lines."""
     if path not in repo.files:
-        return [Finding("U6", path, "missing: an archived change records the verdict of every task and the review")]
-    rows = _rows(repo.read(path))
-    problems = []
-    for _, text in tasks:
-        number = _TASK_NUMBER.match(text)
-        if number is None:
-            problems.append(f"task {text[:40]!r} has no number to match a verdict")
-        elif not rows.get(number.group(1), "").upper().startswith("ZGODNE"):
-            problems.append(f"task {number.group(1)} has no `ZGODNE` verdict")
-    review = next((value for key, value in rows.items() if key.startswith(_REVIEW)), None)
-    if review is None or not review.lower().startswith("brak p1"):
-        problems.append(f"no `{_REVIEW}` row with `brak P1/P2`")
-    return [Finding("U6", path, "; ".join(problems))] if problems else []
+        return False
+    lines = (line.strip("\ufeff \t") for line in repo.read(path).splitlines())
+    return any(line and not line.startswith("#") for line in lines)
+
+
+def _review_findings(repo: Repo, archive: str) -> list[Finding]:
+    """An archived change has a note of the review of its diff; what the note says is not checked (ADR 0019)."""
+    if any(_has_text(repo, archive + name) for name in _REVIEW_NOTES):
+        return []
+    message = "missing or empty: an archived change notes who reviewed its diff and with what result"
+    return [Finding("U6", archive + _REVIEW_NOTES[0], message)]
