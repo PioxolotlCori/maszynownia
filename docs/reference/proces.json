@@ -33,7 +33,7 @@
       "id": "zamknij",
       "command": "commands/zamknij.md",
       "who": ["glowna-sesja", "recenzentka-innego-modelu", "orkiestratorka", "czlowiek"],
-      "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł", "archiwum zmiany i obowiązująca specyfikacja", "ADR z trwałych decyzji", "PR z klasą Z1-Z3 i podstawą scalenia"],
+      "produces": ["retrospektywa w .masz/retro/ z propozycjami zmian reguł (tylko pełna zmiana)", "archiwum zmiany i obowiązująca specyfikacja (masz zamknij)", "ADR z trwałych decyzji", "PR z klasą Z1-Z3 i podstawą scalenia"],
       "closes": "archiwum w tym samym PR co budowa; scalenie PR przez agentkę wg klasy (Z3: recenzja bezpieczeństwa na innym modelu niż autorka bez P1 i P2, pole „Z3: co i dlaczego” w opisie PR, próba na sucho przy migracji danych; zgoda właściciela D3 z dowodem w PR tylko przy produkcji klienta)",
       "acceptance": null,
       "adr": ["0009", "0011", "0014", "0017"]
