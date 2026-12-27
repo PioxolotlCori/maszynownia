@@ -47,6 +47,19 @@ def _add_wersje(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> Non
     wersje.set_defaults(run=commands.wersje)
 
 
+def _add_zamknij(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    zamknij = sub.add_parser(
+        "zamknij", help="apply a built change to the main spec and archive it (ADR 0019); commits nothing"
+    )
+    zamknij.add_argument("change", help="change ID (directory under openspec/changes/)")
+    zamknij.add_argument("--recenzja", required=True, help='"<who>: <result>" of the review of the diff')
+    zamknij.add_argument(
+        "--cel", action="append", default=[], help='"<capability>: <sentence>" for a new capability (repeatable)'
+    )
+    _root(zamknij)
+    zamknij.set_defaults(run=commands.zamknij)
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="masz", description="maszynownia: SDLC rules checker")
     parser.add_argument("--version", action="version", version=f"masz {_version()}")
@@ -84,6 +97,7 @@ def _parser() -> argparse.ArgumentParser:
     _root(stan)
     stan.set_defaults(run=commands.stan)
 
+    _add_zamknij(sub)
     _add_wersje(sub)
 
     return parser

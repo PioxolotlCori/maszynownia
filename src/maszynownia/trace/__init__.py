@@ -8,6 +8,7 @@ from maszynownia.common import GatesConfig, Repo, RuleResult, TraceConfig
 from maszynownia.trace.accept import accept, withdraw
 from maszynownia.trace.acceptance import AcceptanceError
 from maszynownia.trace.baseline import BASELINE_PATH, apply_baseline, render_baseline
+from maszynownia.trace.closing import ClosingError, close
 from maszynownia.trace.contract import STATUS_SCHEMA, status_payload
 from maszynownia.trace.coverage import check_markers_known, check_results, check_scenarios_tested
 from maszynownia.trace.found import find_markers
@@ -71,7 +72,9 @@ def write_baseline(repo: Repo, config: TraceConfig) -> int:
 __all__ = [
     "STATUS_SCHEMA",
     "AcceptanceError",
+    "ClosingError",
     "accept",
+    "close",
     "load_cases",
     "render_status",
     "run_trace_rules",

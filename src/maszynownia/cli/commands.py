@@ -6,6 +6,7 @@ import argparse
 import dataclasses
 import json
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
 
 from maszynownia.cli.report import report
@@ -25,7 +26,9 @@ from maszynownia.common import (
 from maszynownia.layout import run_layout_rules
 from maszynownia.trace import (
     AcceptanceError,
+    ClosingError,
     accept,
+    close,
     load_cases,
     render_status,
     run_trace_rules,
@@ -121,6 +124,19 @@ def akceptuj(args: argparse.Namespace) -> int:
             print(accept(repo, args.change, args.etap, args.kto, args.dowod))
     except AcceptanceError as exc:
         print(f"masz akceptuj: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def zamknij(args: argparse.Namespace) -> int:
+    try:
+        repo, _ = _open(args.root)
+    except SetupError as exc:
+        return _fail(exc)
+    try:
+        print(close(repo, args.change, args.recenzja, args.cel, datetime.now(UTC).date()))
+    except ClosingError as exc:
+        print(f"masz zamknij: {exc}", file=sys.stderr)
         return 1
     return 0
 

@@ -2,16 +2,29 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 from maszynownia.common import CONFIG_PATH, Finding, GitError, Repo, RuleResult, Status
 from maszynownia.trace.acceptance import AcceptanceError, change_dir, read_acceptance
+from maszynownia.trace.links import pointed
+from maszynownia.trace.merge import (
+    ADDED,
+    MODIFIED,
+    REMOVED,
+    Block,
+    block_lines,
+    requirement_blocks,
+    same_requirement,
+)
 from maszynownia.trace.specs import ARCHIVE_DIR, SPECS_DIR, parse_spec
 
 _SECTION = re.compile(r"^##[ \t]")
 _LISTED = 3
+_ARCHIVE_DATE = re.compile(r"^(\d{4}-\d{2}-\d{2})-(.+)$")
+_RENAMED_FROM = re.compile(r"FROM:[ \t]*`?###[ \t]+Requirement:[ \t]*([^`]+?)[ \t]*`?[ \t]*$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -74,6 +87,102 @@ def _covered(block: _Block, deltas: list[str]) -> bool:
     return any((by_id is not None and by_id.search(text)) or by_name.search(text) for text in deltas)
 
 
+@dataclass(frozen=True)
+class _Claim:
+    """What one archived delta of this diff says about one requirement of a capability."""
+
+    archive: str  # `archive/<date>-<id>`
+    step: int  # order within the archive: renamed, removed, then added and modified
+    kind: str  # "renamed" (only hides older claims), REMOVED, ADDED or MODIFIED
+    rid: str | None
+    name: str
+    body: str = ""
+    delta: str = ""  # path of the delta
+
+    @property
+    def date(self) -> str:
+        match = _ARCHIVE_DATE.match(self.archive.removeprefix("archive/"))
+        return match[1] if match else ""
+
+    def same(self, other: _Claim) -> bool:
+        if self.rid and other.rid:
+            return self.rid == other.rid
+        return self.name == other.name
+
+    def hides(self, older: _Claim) -> bool:
+        """Later wins: by the date of the archive, within one archive by the order of the operations."""
+        later = self.date > older.date or (self.archive == older.archive and self.step > older.step)
+        return later and self.same(older)
+
+
+def _claims(repo: Repo, change: str, path: str) -> list[_Claim]:
+    text = repo.read(path).removeprefix("\ufeff")
+    claims = [_Claim(change, 0, "renamed", None, name) for name in _RENAMED_FROM.findall(text)]
+    for block in requirement_blocks(text):
+        if block.section in (ADDED, MODIFIED, REMOVED):
+            step = 1 if block.section == REMOVED else 2
+            body = "\n".join(block_lines(text, block))
+            claims.append(_Claim(change, step, block.section, block.rid, block.name, body, path))
+    return claims
+
+
+def _archived_claims(repo: Repo, base: str) -> dict[str, list[_Claim]]:
+    """Claims of the archives of this diff by capability."""
+    found: dict[str, list[_Claim]] = {}
+    for change in new_archives(repo, base):
+        prefix = change_dir(change) + "specs/"
+        for path in repo.files:
+            if path.startswith(prefix) and path.endswith("/spec.md"):
+                capability = path.removeprefix(prefix).removesuffix("/spec.md")
+                found.setdefault(capability, []).extend(_claims(repo, change, path))
+    return found
+
+
+def _same_text(claim: _Claim, main: str, body: str) -> bool:
+    """Equal up to white space at line ends, blank lines and relative links that point at the same file.
+
+    A link of the delta may be written for the archive, for the change before it moved, or for the main spec.
+    """
+
+    def words(text: str, directory: str) -> list[str]:
+        return [line.rstrip() for line in pointed(text, directory).splitlines() if line.strip()]
+
+    name = claim.archive.removeprefix("archive/")
+    match = _ARCHIVE_DATE.match(name)
+    delta = posixpath.dirname(claim.delta)
+    opened = delta.replace(f"changes/{claim.archive}/", f"changes/{match[2] if match else name}/", 1)
+    wanted = words(body, posixpath.dirname(main))
+    return any(words(claim.body, directory) == wanted for directory in (delta, opened, posixpath.dirname(main)))
+
+
+def _holds(claim: _Claim, main: str, text: str, blocks: list[Block]) -> bool:
+    if claim.kind == "renamed":
+        return True
+    if claim.kind == REMOVED:
+        return not any(block.rid == claim.rid if claim.rid else block.name == claim.name for block in blocks)
+    found = [block for block in blocks if any(same_requirement(block, claim.rid, claim.name))]
+    return any(_same_text(claim, main, "\n".join(block_lines(text, block))) for block in found)
+
+
+def _content_findings(repo: Repo, base: str) -> list[Finding]:
+    """The main spec says what the deltas archived in this diff say, the last one per requirement."""
+    findings: list[Finding] = []
+    for capability, claims in sorted(_archived_claims(repo, base).items()):
+        main = f"{SPECS_DIR}{capability}/spec.md"
+        text = repo.read(main) if main in repo.files else ""
+        blocks = requirement_blocks(text)
+        kept = [claim for claim in claims if not any(other.hides(claim) for other in claims)]
+        wrong = {}
+        for claim in kept:
+            # Archives of one day have no order between them: any of them may be the last.
+            if not any(_holds(other, main, text, blocks) for other in kept if other.same(claim)):
+                label = claim.rid or claim.name
+                what = "is still there" if claim.kind == REMOVED else "is missing or differs"
+                wrong[label] = f"{label} {what} although {claim.archive} {claim.kind.split()[0]} it"
+        findings.extend(Finding("U7", main, message) for message in wrong.values())
+    return findings
+
+
 def _file_findings(repo: Repo, base: str, path: str) -> list[Finding]:
     old_text = repo.read_at(base, path)
     old = _blocks(path, old_text) if old_text is not None else {}
@@ -107,6 +216,7 @@ def check_origin(repo: Repo, base: str | None) -> RuleResult:
             return RuleResult("U7", title)  # the repo enters the rules in this diff: its specs are the starting point
         before = {path for path in repo.files_at(base, SPECS_DIR) if path.endswith("/spec.md")}
         findings = [finding for path in sorted(before | set(current)) for finding in _file_findings(repo, base, path)]
+        findings.extend(_content_findings(repo, base))
     except GitError as exc:
         return RuleResult(
             "U7", title, [Finding("U7", SPECS_DIR, f"cannot read base {base!r}: {exc}", Status.UNMEASURED)]

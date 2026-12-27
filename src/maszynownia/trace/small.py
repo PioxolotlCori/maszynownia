@@ -45,7 +45,7 @@ def _uncommented(line: str, comment: bool) -> tuple[str, bool]:
     return kept, False
 
 
-def _prose(text: str) -> list[str]:
+def prose(text: str) -> list[str]:
     """Lines outside fenced code and HTML comments."""
     lines, fence, comment = [], "", False
     for line in text.splitlines():
@@ -61,7 +61,7 @@ def _prose(text: str) -> list[str]:
     return lines
 
 
-def _fences_unclear(text: str) -> bool:
+def fences_unclear(text: str) -> bool:
     """A fence is left open, or the spec parser (which toggles on any fence line) sees other code than markdown does."""
     fence, toggled = "", False
     for line in text.splitlines():
@@ -80,7 +80,7 @@ def _fences_unclear(text: str) -> bool:
 def _mode_lines(repo: Repo, change: str) -> list[str]:
     path = change_dir(change) + "proposal.md"
     text = _text(repo, path) if path in repo.files else None
-    return [line for line in _prose(text or "") if _MODE.match(line)]
+    return [line for line in prose(text or "") if _MODE.match(line)]
 
 
 def is_small(repo: Repo, change: str) -> bool:
@@ -116,7 +116,7 @@ def only_adds(repo: Repo, change: str) -> bool:
     """Every delta is readable and does nothing but add requirements."""
     for doc in delta_docs(repo, change):
         text = _text(repo, doc.path)
-        if text is None or _fences_unclear(text):
+        if text is None or fences_unclear(text):
             return False
         if any(_DROPPED.search(name) or "modified" in name.lower() for name in _headings(text)):
             return False
@@ -132,14 +132,14 @@ def _class_problems(repo: Repo, change: str) -> list[str]:
     if text is None:
         return ["proposal.md is missing or not UTF-8"]
     found = [line.rstrip() for line in text.splitlines() if _CLASS.match(line)]
-    if len(found) == 1 and _SMALL_CLASS.fullmatch(found[0]) and found[0] in _prose(text):
+    if len(found) == 1 and _SMALL_CLASS.fullmatch(found[0]) and found[0] in prose(text):
         return []
     return ["a small change has exactly one class line, `**Klasa**: Z1` or `**Klasa**: Z2` (Z3 takes the full path)"]
 
 
 def _delta_problems(repo: Repo, doc: SpecDoc) -> list[str]:
     text = _text(repo, doc.path)
-    if text is None or _fences_unclear(text):
+    if text is None or fences_unclear(text):
         return [f"{doc.path} cannot be read reliably (not UTF-8, or unclear code fences)"]
     dropped = any(_DROPPED.search(name) for name in _headings(text))
     if dropped or any(req.section not in _KEPT for req in doc.requirements):
