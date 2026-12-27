@@ -220,8 +220,11 @@ def _collect(targets: list[str], target: str) -> str:
 def _write(repo: Repo, plan: _Plan) -> None:
     """Move the directory and write; on an operating system error put everything back."""
     source, target = repo.root / plan.source, repo.root / plan.target
-    target.parent.mkdir(parents=True, exist_ok=True)
-    source.rename(target)
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        source.rename(target)
+    except OSError as exc:
+        raise ClosingError(f"cannot move {plan.source}: {exc}") from exc
     before: dict[Path, bytes | None] = {}
     try:
         for name, content in plan.writes.items():
