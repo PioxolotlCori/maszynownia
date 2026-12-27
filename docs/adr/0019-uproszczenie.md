@@ -69,7 +69,8 @@ wymuszała
 ponowne przyjęcie. U7 porównuje potem w CI treść: blok wymagania w specyfikacji głównej ma być taki jak w delcie z
 archiwum
 (poza linkami), a usunięte wymaganie ma zniknąć. Dotąd sprawdzało tylko, czy delta wymienia jego ID. Nowa zdolność
-wymaga `--cel "<zdanie>"` (`## Purpose`). `openspec archive` nadal wolno użyć.
+wymaga `--cel "<zdolność>: <zdanie>"` (`## Purpose`). `openspec archive` nadal wolno użyć i jest
+potrzebne przy `RENAMED`, którego `masz zamknij` nie obsługuje.
 
 ### Zapis recenzji
 

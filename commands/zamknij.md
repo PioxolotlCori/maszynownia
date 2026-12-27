@@ -1,5 +1,5 @@
 ---
-description: Zamknięcie zbudowanej zmiany - retrospektywa z propozycjami, archiwizacja OpenSpec, ADR z trwałych decyzji, PR z klasą zmiany, scalenie wg klasy (Z3 po recenzji bezpieczeństwa na innym modelu niż autorka; produkcja klienta po zgodzie D3)
+description: Zamknięcie zbudowanej zmiany - retrospektywa z propozycjami (tylko pełna zmiana), archiwizacja przez masz zamknij, ADR z trwałych decyzji, PR z klasą zmiany, scalenie wg klasy (Z3 po recenzji bezpieczeństwa na innym modelu niż autorka; produkcja klienta po zgodzie D3)
 argument-hint: <id zmiany>
 ---
 
@@ -11,17 +11,18 @@ Komendę prowadzi główna sesja sama. `masz` jak w komendzie `zmiana` (z `bin/`
 kopii wg README maszynowni). Do człowieka idą tylko pytania `[D3]` (ADR 0009, 0014 i 0017 maszynowni); D3 bez
 odpowiedzi = czekasz, nigdy nie zakładasz zgody.
 
-Mała zmiana (`**Tryb**: mała` w `proposal.md`) nie ma `stan.md` ani `design.md`: to, co niżej ich dotyczy, pomijasz,
-a `recenzja.md` zapisujesz jak przy pełnej.
+Mała zmiana (`**Tryb**: mała` w `proposal.md`) nie ma `stan.md`, `design.md` ani retrospektywy: to, co niżej ich
+dotyczy, pomijasz (kroki 3 i 5 w całości). Jej archiwum to `proposal.md`, delta, `tasks.md`, `akceptacja.yaml`
+i `recenzja.md`.
 
-1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, `recenzja.md` w katalogu zmiany zapisuje wynik recenzji
-   całego diffu na innym modelu niż autorka, bez P1/P2 (`buduj`, krok 4),
+1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, recenzja całego diffu na innym modelu niż autorka nie
+   ma P1/P2 (`buduj`, krok 4; jej wynik podasz w kroku 7),
    a tabela „Pytania do człowieka” w `stan.md` nie ma otwartych D3. Inaczej przerwij i wypisz, czego brakuje.
    Zamknięcie idzie w tym samym PR co budowa, przed scaleniem: zbudowana, niezamknięta zmiana oblewa U6.
 2. Sprzeczność `proposal.md` i `design.md` (zakres, zachowanie, klasa): wygrywa `design.md` tylko wtedy, gdy zapisuje
    decyzję z datą (kto, kiedy, co rozstrzygnął), przyjętą razem z planem. Inaczej zatrzymaj się i zadaj pytanie `[D3]` z obiema
    wersjami; zamknięcie czeka na odpowiedź.
-3. Retrospektywa: utwórz `.masz/retro/<RRRR-MM-DD>-<id>.md` z szablonu
+3. Retrospektywa (tylko pełna zmiana): utwórz `.masz/retro/<RRRR-MM-DD>-<id>.md` z szablonu
    `${CLAUDE_PLUGIN_ROOT}/templates/retro.md` (data zamknięcia). Pięć linii: rundy poprawek po przeglądzie, co
    wykryła bramka, co dopiero człowiek, co było niejasne w specyfikacji, ile trwało. Potem propozycje zmian reguł
    repo albo komend maszynowni, każda z polami: propozycja, uzasadnienie, właściciel, status `proponowane`.
@@ -36,11 +37,17 @@ a `recenzja.md` zapisujesz jak przy pełnej.
    plik jest historią i archiwizuje się razem ze zmianą.
 6. Decyzje z `design.md`, które mają obowiązywać dłużej niż zmiana, przenieś do nowych ADR w `docs/adr/` (MADR,
    `enforced-by`). Uzupełnij `docs/` tylko tam, gdzie zmiana dotyka opisanego zachowania.
-7. Zarchiwizuj: `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo).
-   - Nowa zdolność: OpenSpec wpisuje w `## Purpose` tekst „TBD - created by archiving ...”. Zastąp go celem
-     zdolności z `proposal.md` (sekcja Why, jedno-dwa zdania). `masz check` (L5) oblewa, gdy tekst zostanie.
-   - Sprawdź, że linie `**ID**:` przetrwały w `openspec/specs/`.
-   - Uruchom ponownie `masz check --base --junit <raport>` (L5, U1, U2, U5, U6, U7). Raport z kroku 4 wolno
+7. Zarchiwizuj: `masz zamknij <id> --recenzja "<dostawca/model>: <wynik>"`, przy nowej zdolności z
+   `--cel "<zdolność>: <jedno zdanie o jej celu>"` (z `proposal.md`, sekcja Why; po jednym `--cel` na zdolność).
+   - Polecenie nakłada deltę na `openspec/specs/` (`REMOVED`, `MODIFIED` w miejscu, `ADDED` na końcu), przenosi
+     katalog do `openspec/changes/archive/<data>-<id>/`, poprawia linki względne, liczy sumy w `akceptacja.yaml`
+     od nowa i dopisuje do `recenzja.md` linię `- <data> <kto>: <wynik>`. Commita nie robi.
+   - Odmawia i niczego nie zapisuje, gdy brakuje przyjęcia albo jest nieaktualne, zadanie nie jest odhaczone,
+     scenariusz nie ma zadania albo testu lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
+   - Pliki wymienione jako „still points at” linkują do starego katalogu: popraw je sama.
+   - Delta z `RENAMED`: tylko `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo), a `recenzja.md`
+     zapisz wcześniej sama; przy nowej zdolności zastąp `TBD - created by archiving ...` jej celem.
+   - Uruchom `masz check --base --junit <raport>` (L5, U1, U2, U5, U6, U7). Raport z kroku 4 wolno
      użyć tylko, gdy od jego commita zmieniły się wyłącznie pliki w `openspec/` i `docs/`:
      `git diff --name-only <sha raportu> -- . ':!openspec/' ':!docs/'` i
      `git status --porcelain --untracked-files=all -- . ':!openspec/' ':!docs/'` są puste. Inaczej uruchom testy
@@ -50,8 +57,8 @@ a `recenzja.md` zapisujesz jak przy pełnej.
    `Z3: co i dlaczego` (który wyzwalacz, co się zmienia, dlaczego; jedno, dwa zdania), żeby właściciel mógł takie PR-y
    odszukać (ADR 0017). Opis: podsumowanie w 6 liniach z `proposal.md`,
    klasa zmiany z wyzwalaczami, autorka (dostawca i model), przyjęcia (kto, kiedy, notatka z `akceptacja.yaml`),
-   recenzja diffu z `recenzja.md`, lista scenariuszy z testami (`masz stan`), plik retrospektywy
-   z liczbą propozycji, wynik kontroli klasy wobec diffu, znaleziska recenzji bezpieczeństwa (Z3, Z2 z siecią lub
+   recenzja diffu z `recenzja.md`, lista scenariuszy z testami (`masz stan`), przy pełnej zmianie plik
+   retrospektywy z liczbą propozycji, wynik kontroli klasy wobec diffu, znaleziska recenzji bezpieczeństwa (Z3, Z2 z siecią lub
    danymi osobowymi, każda zmiana CI, wdrożenia albo bramek) i podstawa scalenia (recenzje na innym modelu niż
    autorka; przy produkcji klienta zgoda D3, ADR 0011 maszynowni).
 9. Scalenie. Dowód „zielone CI” dotyczy konkretnego commita: liczy się tylko przebieg CI na ostatnim commicie PR;

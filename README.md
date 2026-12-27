@@ -96,6 +96,10 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
 - Mała zmiana ([ADR 0019](docs/adr/0019-uproszczenie.md)): linia `**Tryb**: mała` w `proposal.md`, klasa Z1 albo Z2,
   najwyżej 8 scenariuszy, bez `REMOVED` i `RENAMED`; ma `proposal.md`
   ([szablon](templates/change/mala.md)), deltę i `tasks.md`, a przyjmuje ją jedno `masz akceptuj` bez `--etap`.
+- `masz zamknij <zmiana> --recenzja "<kto>: <wynik>" [--cel "<zdolność>: <zdanie>"]` - zamknięcie zbudowanej zmiany
+  ([ADR 0019](docs/adr/0019-uproszczenie.md)): nakłada deltę na specyfikację główną, przenosi zmianę do archiwum,
+  poprawia linki względne, przelicza sumy i zapisuje `recenzja.md`. Odmawia bez zapisu, gdy zmiana nie jest gotowa;
+  commita nie robi. `--cel` jest potrzebne dla nowej zdolności, a delta z `RENAMED` wymaga `openspec archive`.
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
@@ -112,8 +116,8 @@ Znacznik scenariusza w teście: `spec: ABC-123.1` ([ADR 0005](docs/adr/0005-iden
 ## Plugin
 
 - Komendy: `/maszynownia:zmiana` (wywiad albo brief, propozycja, delta), `/maszynownia:plan` (design i zadania),
-  `/maszynownia:buduj` (zadanie po zadaniu), `/maszynownia:zamknij` (retrospektywa, archiwizacja, PR i scalenie wg
-  klasy). Każda aktualizuje `stan.md` zmiany.
+  `/maszynownia:buduj` (zadanie po zadaniu), `/maszynownia:zamknij` (retrospektywa przy pełnej zmianie, `masz zamknij`, PR
+  i scalenie wg klasy). Każda aktualizuje `stan.md` zmiany.
 - Agentki: `analityczka` (propozycja i delta w `zmiana`), `wykonawczyni`, `weryfikatorka-zgodnosci`,
   `recenzentka-jakosci` (zawsze klasa wobec diffu; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI,
   wdrożenia albo bramek także recenzja bezpieczeństwa). Wywiad prowadzi główna sesja, bo podagent
