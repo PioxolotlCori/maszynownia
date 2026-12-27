@@ -7,14 +7,13 @@ from __future__ import annotations
 
 import os
 import re
-import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
 
-from maszynownia.common import ConfigError, Repo, load_config
+from maszynownia.common import ConfigError, GitError, Repo, git, load_config
 from maszynownia.trace.acceptance import (
     ACCEPTANCE,
     STAGES,
@@ -32,7 +31,7 @@ from maszynownia.trace.acceptance import (
 from maszynownia.trace.found import find_markers
 from maszynownia.trace.gates import task_progress, uncovered_scenarios, untested_scenarios
 from maszynownia.trace.links import map_links, resolve, retarget
-from maszynownia.trace.merge import MergeError, merge
+from maszynownia.trace.merge import MergeError, changed_requirements, merge
 from maszynownia.trace.specs import ARCHIVE_DIR, CHANGES_DIR, SPECS_DIR, load_specs
 
 _CHANGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -125,7 +124,39 @@ def _exists(repo: Repo) -> Callable[[str], bool]:
     return lambda path: (repo.root / path).exists()
 
 
-def _merge_specs(repo: Repo, plan: _Plan, cel: dict[str, str]) -> None:
+def _accepted_revision(repo: Repo, change: str) -> str:
+    """The last commit that changed akceptacja.yaml; HEAD when the acceptance is not committed yet."""
+    path = change_dir(change) + ACCEPTANCE
+    try:
+        if git(repo.root, "rev-parse", "--is-shallow-repository").strip() != "false":
+            raise ClosingError("shallow clone: cannot tell what the main spec said at acceptance; fetch the history")
+        if git(repo.root, "status", "--porcelain", "--untracked-files=all", "--", path).strip():
+            return git(repo.root, "rev-parse", "--verify", "HEAD").strip()
+        found = git(repo.root, "log", "-1", "--format=%H", "--", path).strip()
+    except GitError as exc:
+        raise ClosingError(f"cannot read the history of the acceptance: {exc}") from exc
+    if not found:
+        raise ClosingError(f"no commit holds {path}: cannot tell what the main spec said at acceptance")
+    return found
+
+
+def _unchanged(repo: Repo, change: str, main: str, old: str | None, delta: str) -> None:
+    """MODIFIED and REMOVED must not undo what happened to the requirement since the acceptance."""
+    if old is None or not changed_requirements(delta, "", old):
+        return  # nothing is replaced or removed, so no history is needed
+    revision = _accepted_revision(repo, change)
+    try:
+        before = repo.read_at(revision, main) or ""
+    except GitError as exc:
+        raise ClosingError(f"cannot read {main} at {revision}: {exc}") from exc
+    if stale := changed_requirements(delta, before, old):
+        raise ClosingError(
+            f"requirement {', '.join(stale)} of {main} changed after the acceptance ({revision[:12]}): "
+            "bring the delta up to date and accept again"
+        )
+
+
+def _merge_specs(repo: Repo, change: str, plan: _Plan, cel: dict[str, str]) -> None:
     prefix = plan.source + "/specs/"
     deltas = [path for path in repo.files if path.startswith(prefix) and path.endswith("/spec.md")]
     if not deltas:
@@ -144,6 +175,7 @@ def _merge_specs(repo: Repo, plan: _Plan, cel: dict[str, str]) -> None:
         old = _text(repo, main) if (repo.root / main).exists() else None
         purpose = cel.pop(capability, None)
         try:
+            _unchanged(repo, change, main, old, text)
             merged = merge(old, text, None if purpose is None else (capability, purpose))
         except MergeError as exc:
             raise ClosingError(f"{capability}: {exc}") from exc
@@ -217,6 +249,27 @@ def _collect(targets: list[str], target: str) -> str:
     return target
 
 
+def _undo(repo: Repo, plan: _Plan, before: dict[Path, bytes | None]) -> list[str]:
+    """Put back what `_write` did, each path on its own; returns what could not be put back."""
+    source, target = repo.root / plan.source, repo.root / plan.target
+    left = []
+    for path, old in before.items():
+        try:
+            if old is not None:
+                path.write_bytes(old)
+            elif path.parent.is_dir():  # otherwise nothing was created there
+                path.unlink(missing_ok=True)
+                if not path.is_relative_to(target) and not any(path.parent.iterdir()):
+                    path.parent.rmdir()
+        except OSError:
+            left.append(path.relative_to(repo.root).as_posix())
+    try:
+        target.rename(source)
+    except OSError:
+        left.append(f"{plan.target}/ (still the archive)")
+    return left
+
+
 def _write(repo: Repo, plan: _Plan) -> None:
     """Move the directory and write; on an operating system error put everything back."""
     source, target = repo.root / plan.source, repo.root / plan.target
@@ -233,15 +286,10 @@ def _write(repo: Repo, plan: _Plan) -> None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
     except OSError as exc:
-        for path, old in before.items():
-            if old is None:
-                path.unlink(missing_ok=True)
-                if not path.is_relative_to(target) and not any(path.parent.iterdir()):
-                    shutil.rmtree(path.parent)
-            else:
-                path.write_bytes(old)
-        target.rename(source)
-        raise ClosingError(f"cannot write: {exc}") from exc
+        message = f"cannot write: {exc}"
+        if left := _undo(repo, plan, before):
+            message += f"; NOT put back, restore with git: {', '.join(left)}"
+        raise ClosingError(message) from exc
 
 
 def _start(repo: Repo, change: str, today: date) -> _Plan:
@@ -263,7 +311,7 @@ def close(repo: Repo, change: str, note: str, cel: list[str], today: date) -> st
         raise ClosingError('--recenzja is "<who>: <result>" of the review of the diff')
     entries = _accepted(repo, change)
     _built(repo, change)
-    _merge_specs(repo, plan, _purposes(cel))
+    _merge_specs(repo, change, plan, _purposes(cel))
     specs = sorted(plan.writes)
     texts = _move_files(repo, plan, f"- {today.isoformat()} {note}")
     _new_sums(repo, plan, entries, texts)

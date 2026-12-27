@@ -16,7 +16,8 @@ dotyczy, pomijasz (kroki 3 i 5 w całości). Jej archiwum to `proposal.md`, delt
 i `recenzja.md`.
 
 1. Sprawdź, że wszystkie zadania w `tasks.md` są odhaczone, recenzja całego diffu na innym modelu niż autorka nie
-   ma P1/P2 (`buduj`, krok 4; jej wynik podasz w kroku 7),
+   ma P1/P2 (`buduj`, krok 4; jej wynik podasz w kroku 7). Zadanie typu „zamknięcie” albo „archiwizacja” w `tasks.md` odhacz przed
+   `masz zamknij`, inaczej polecenie odmówi,
    a tabela „Pytania do człowieka” w `stan.md` nie ma otwartych D3. Inaczej przerwij i wypisz, czego brakuje.
    Zamknięcie idzie w tym samym PR co budowa, przed scaleniem: zbudowana, niezamknięta zmiana oblewa U6.
 2. Sprzeczność `proposal.md` i `design.md` (zakres, zachowanie, klasa): wygrywa `design.md` tylko wtedy, gdy zapisuje

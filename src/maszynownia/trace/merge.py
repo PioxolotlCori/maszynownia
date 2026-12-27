@@ -198,6 +198,19 @@ def _new_spec(delta: str, blocks: list[Block], cel: tuple[str, str]) -> str:
     return head + "".join("\n" + "\n".join(block_lines(delta, block)) + "\n" for block in blocks)
 
 
+def changed_requirements(delta: str, before: str, now: str) -> list[str]:
+    """Requirements the delta modifies or removes whose block in the main spec is not the same in both texts."""
+    changed = []
+    for block in _operations(delta):
+        if block.section != ADDED:
+            then, today = (
+                [block_lines(text, found) for found in _find(text, block.rid, block.name)] for text in (before, now)
+            )
+            if then != today:
+                changed.append(block.rid or block.name)
+    return changed
+
+
 def merge(main: str | None, delta: str, cel: tuple[str, str] | None) -> str:
     """The main spec with the delta applied; for a new capability (`main` None) `cel` is (capability, purpose)."""
     blocks = _operations(delta)

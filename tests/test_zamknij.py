@@ -309,3 +309,73 @@ def test_u7_last_archive_wins(managed: Path, capsys: pytest.CaptureFixture[str])
     assert "AUTH-001 is missing" not in check(managed, capsys, base)
     write_file(managed, older + "specs/auth/spec.md", "## REMOVED Requirements\n\n### Requirement: Login\n")
     assert "is still there" not in check(managed, capsys, base)
+
+
+def test_failed_write_is_undone(managed: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: the directory of a new capability cannot be made, and the change stays archived but not applied."""
+    write_file(managed, "openspec/specs/billing", "a file where the capability goes\n")
+    build(managed, capsys, BILLING, "BILL-001.1")
+    code, out = run(managed, capsys, "zamknij", "logout", *REVIEW, "--cel", "billing: Invoices.")
+    assert code == 1
+    assert "cannot write" in out
+    assert "NOT put back" not in out
+    assert (managed / CHANGE / "akceptacja.yaml").exists()
+    assert not (managed / archived()).exists()
+    assert git(managed, "status", "--porcelain") == ""
+
+
+def accept_both(root: Path, capsys: pytest.CaptureFixture[str], change: str) -> None:
+    for stage in ("spec", "plan"):
+        args = ("akceptuj", change, "--etap", stage, "--kto", "Owner", "--dowod", "ok")
+        code, out = run(root, capsys, *args)
+        assert code == 0, out
+
+
+@pytest.mark.parametrize("delta", [MODIFIED, "## REMOVED Requirements\n\n### Requirement: Login\n"])
+def test_older_delta_does_not_undo_a_newer_one(managed: Path, capsys: pytest.CaptureFixture[str], delta: str) -> None:
+    """Defect: change A, accepted before B was closed, is closed after it and B's sentence silently disappears."""
+    build(managed, capsys, delta, "AUTH-001.1" if "MODIFIED" in delta else None)
+    other = "openspec/changes/second/"
+    write_file(managed, other + "proposal.md", PROPOSAL)
+    write_file(managed, other + "specs/auth/spec.md", MODIFIED.replace("twice", "thrice"))
+    write_file(managed, other + "tasks.md", "- [ ] 1.1 Build (AUTH-001.1)\n")
+    accept_both(managed, capsys, "second")
+    write_file(managed, other + "tasks.md", "- [x] 1.1 Build (AUTH-001.1)\n")
+    commit(managed)
+    assert run(managed, capsys, "zamknij", "second", *REVIEW)[0] == 0
+    commit(managed)
+    code, out = run(managed, capsys, "zamknij", "logout", *REVIEW)
+    assert code == 1
+    assert "changed after the acceptance" in out
+    assert git(managed, "status", "--porcelain") == ""
+    if "MODIFIED" not in delta:
+        return
+    write_file(managed, CHANGE + "specs/auth/spec.md", MODIFIED.replace("twice", "thrice and twice"))
+    accept_both(managed, capsys, "logout")  # not committed yet: compared with HEAD
+    assert run(managed, capsys, "zamknij", "logout", *REVIEW)[0] == 0
+    assert "thrice and twice" in (managed / MAIN).read_text(encoding="utf-8")
+
+
+def test_shallow_clone_cannot_close(
+    managed: Path, capsys: pytest.CaptureFixture[str], tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Defect: without the history nobody knows what the spec said at acceptance, and the change closes anyway."""
+    build(managed, capsys, MODIFIED, "AUTH-001.1")
+    clone = tmp_path_factory.mktemp("shallow") / "repo"
+    git(managed, "clone", "-q", "--depth", "1", managed.as_uri(), str(clone))
+    code, out = run(clone, capsys, "zamknij", "logout", *REVIEW)
+    assert code == 1
+    assert "shallow clone" in out
+    assert git(clone, "status", "--porcelain") == ""
+
+
+def test_u7_removal_hidden_by_the_replacement(managed: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: REMOVED by name and ADDED under that name with a new ID leaves the old block, and U7 is green."""
+    replacement = RESET.replace("AUTH-002", "AUTH-003")
+    base = build(managed, capsys, REMOVED + "\n## ADDED Requirements\n\n" + replacement, "AUTH-003.1")
+    (managed / "tests/test_reset.py").unlink()
+    commit(managed)
+    assert run(managed, capsys, "zamknij", "logout", *REVIEW)[0] == 0
+    assert "U7" not in check(managed, capsys, base)
+    write_file(managed, MAIN, spec(LOGIN, RESET, replacement))
+    assert f"U7 {MAIN}: Reset is still there" in check(managed, capsys, base)

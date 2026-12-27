@@ -164,6 +164,18 @@ def _holds(claim: _Claim, main: str, text: str, blocks: list[Block]) -> bool:
     return any(_same_text(claim, main, "\n".join(block_lines(text, block))) for block in found)
 
 
+def _left_beside_its_replacement(claim: _Claim, claims: list[_Claim], blocks: list[Block]) -> bool:
+    """A removal by name is not done while a block of that name is not the one ADDED under a new ID."""
+    if claim.kind != REMOVED or claim.rid:
+        return False
+    new = {
+        other.rid
+        for other in claims
+        if other.kind == ADDED and other.rid and other.same(claim) and (other.hides(claim) or other.date == claim.date)
+    }
+    return bool(new) and any(block.name == claim.name and block.rid not in new for block in blocks)
+
+
 def _content_findings(repo: Repo, base: str) -> list[Finding]:
     """The main spec says what the deltas archived in this diff say, the last one per requirement."""
     findings: list[Finding] = []
@@ -173,6 +185,9 @@ def _content_findings(repo: Repo, base: str) -> list[Finding]:
         blocks = requirement_blocks(text)
         kept = [claim for claim in claims if not any(other.hides(claim) for other in claims)]
         wrong = {}
+        for claim in claims:
+            if _left_beside_its_replacement(claim, claims, blocks):
+                wrong[claim.name] = f"{claim.name} is still there although {claim.archive} REMOVED it"
         for claim in kept:
             # Archives of one day have no order between them: any of them may be the last.
             if not any(_holds(other, main, text, blocks) for other in kept if other.same(claim)):
