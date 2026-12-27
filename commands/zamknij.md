@@ -59,7 +59,8 @@ i `recenzja.md`.
    odszukać (ADR 0017). Opis: podsumowanie w 6 liniach z `proposal.md`,
    klasa zmiany z wyzwalaczami, autorka (dostawca i model), przyjęcia (kto, kiedy, notatka z `akceptacja.yaml`),
    recenzja diffu z `recenzja.md`, lista scenariuszy z testami (`masz stan`), przy pełnej zmianie plik
-   retrospektywy z liczbą propozycji, wynik kontroli klasy wobec diffu, znaleziska recenzji bezpieczeństwa (Z3, Z2 z siecią lub
+   retrospektywy z liczbą propozycji, wynik kontroli klasy wobec diffu, znaleziska recenzji
+   bezpieczeństwa (Z3, Z2 z siecią lub
    danymi osobowymi, każda zmiana CI, wdrożenia albo bramek) i podstawa scalenia (recenzje na innym modelu niż
    autorka; przy produkcji klienta zgoda D3, ADR 0011 maszynowni).
 9. Scalenie. Dowód „zielone CI” dotyczy konkretnego commita: liczy się tylko przebieg CI na ostatnim commicie PR;
