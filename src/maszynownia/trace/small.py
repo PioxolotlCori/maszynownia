@@ -22,6 +22,7 @@ _ANY_FENCE = re.compile(r"^[ \t]*(```|~~~)")
 _COMMENT = re.compile(r"<!--.*?-->")
 _HEADING = re.compile(r"^ {0,3}##[ \t]+(.+?)[ \t]*$")
 _DROPPED = re.compile(r"removed|renamed", re.IGNORECASE)
+_SCENARIO = re.compile(r"^[ \t>]*####[ \t]+Scenario:", re.MULTILINE)
 _KEPT = ("ADDED Requirements", "MODIFIED Requirements")
 
 
@@ -153,7 +154,8 @@ def small_problems(repo: Repo, change: str, docs: list[SpecDoc]) -> list[str]:
     own = [doc for doc in docs if doc.change == change]
     for doc in own:
         problems.extend(_delta_problems(repo, doc))
-    count = sum(len(req.scenarios) for doc in own for req in doc.with_content())
+    # From the raw text, so an indented or quoted heading, which the spec parser skips, does not hide a scenario.
+    count = sum(len(_SCENARIO.findall(_text(repo, doc.path) or "")) for doc in own)
     if count > SMALL_SCENARIOS:
         problems.append(f"{count} scenarios in the delta, a small change has at most {SMALL_SCENARIOS}")
     return problems
