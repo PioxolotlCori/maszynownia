@@ -96,6 +96,30 @@ def test_archive_without_tasks_needs_only_the_spec_acceptance(
     assert ("U5", ARCHIVED, "ERROR") in check(managed, capsys, "--base", base)
 
 
+@pytest.mark.parametrize(
+    ("delta", "code"),
+    [
+        ("## ADDED Requirements\n\n" + LOGOUT, "src/app.py"),
+        ("## MODIFIED Requirements\n\n" + LOGIN, None),
+        ("## REMOVED Requirements\n\n### Requirement: Login\n", None),
+    ],
+)
+def test_u5_archive_without_tasks_cannot_skip_the_plan(
+    managed: Path, capsys: pytest.CaptureFixture[str], delta: str, code: str | None
+) -> None:
+    """Defect: a change that builds code, or changes behaviour, is archived without tasks.md and no plan acceptance."""
+    base = git(managed, "rev-parse", "HEAD")
+    write_file(managed, CHANGE + "proposal.md", PROPOSAL)
+    write_file(managed, CHANGE + "specs/auth/spec.md", delta)
+    accept(managed, capsys, "spec")
+    if code:
+        write_file(managed, code, "x = 1\n")
+    archive(managed, review=None)
+    assert ("U5", ARCHIVED, "ERROR") in check(managed, capsys, "--base", base)
+    commit(managed)
+    assert ("U5", ARCHIVED, "ERROR") not in check(managed, capsys, "--base", "HEAD")  # an old archive stays green
+
+
 def u7(found: list[tuple[str, str, str]]) -> list[tuple[str, str, str]]:
     return [finding for finding in found if finding[0] == "U7"]
 

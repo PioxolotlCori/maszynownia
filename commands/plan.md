@@ -12,6 +12,9 @@ człowieka idą tylko pytania `[D3]` (ADR 0009, 0014 i 0017 maszynowni); decyzje
 specyfikacji i założenia to D1: zapisujesz je w `design.md`, a recenzentka (przy produkcji klienta człowiek) widzi je przy
 przyjęciu planu.
 
+Mała zmiana (`**Tryb**: mała` w `proposal.md`, ADR 0019 maszynowni) nie ma planu: `tasks.md` powstał razem z deltą,
+a przyjęcie jest jedno (komenda `zmiana`). Powiedz to i skończ.
+
 1. `masz stan`: jeśli zmiana nie ma etapu `spec accepted` albo ma problemy z sumami, przerwij i powiedz, czego brakuje.
 2. Przeczytaj `proposal.md`, `stan.md`, delty w `specs/`, dotknięty kod, testy i ADR.
 3. Napisz `openspec/changes/<id>/design.md` z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/design.md`, wszystkie

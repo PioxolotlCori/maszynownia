@@ -86,13 +86,16 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
   daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
   nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów. `--local` (tylko
   lokalnie, nigdy w CI) działa jak `[trace] junit = "optional"`: bez `--junit` pomija U4 zamiast oblewać.
-- `masz akceptuj <zmiana> --etap spec|plan --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
-  specyfikacji albo planu z sumami plików ([ADR 0006](docs/adr/0006-akceptacja.md),
+- `masz akceptuj <zmiana> [--etap spec|plan] --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
+  specyfikacji albo planu z sumami plików (mała zmiana: bez `--etap`, oba naraz) ([ADR 0006](docs/adr/0006-akceptacja.md),
   [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
   `--kto <dostawca/model> --dowod "<notatka>"` po recenzji na innym modelu niż autorka
   ([ADR 0019](docs/adr/0019-uproszczenie.md)). Notatka to dowolny niepusty tekst i nikt jej nie sprawdza. `masz
   akceptuj` odmawia tylko, gdy nie ma linii `Autorka:` (w `stan.md` albo `proposal.md`) albo `--kto` to ten sam model;
   CI tego nie powtarza. Produkcja klienta: `--kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.
+- Mała zmiana ([ADR 0019](docs/adr/0019-uproszczenie.md)): linia `**Tryb**: mała` w `proposal.md`, klasa Z1 albo Z2,
+  najwyżej 8 scenariuszy, bez `REMOVED` i `RENAMED`; ma `proposal.md`
+  ([szablon](templates/change/mala.md)), deltę i `tasks.md`, a przyjmuje ją jedno `masz akceptuj` bez `--etap`.
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
