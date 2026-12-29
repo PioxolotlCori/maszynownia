@@ -140,7 +140,10 @@ def test_commits_without_a_merge(step: Step, tmp_path: Path) -> None:
     assert step.base(root, "push") == a
     c = new_commit(root, "c")
     d = new_commit(root, "d")
-    assert step.base(root, "push", a) == a
+    code, out, base = step.run(root, "push", a)
+    assert (code, base) == (0, a) and "base widened" in out, out
+    code, out, base = step.run(root, "push", "0" * 40)
+    assert (code, base) == (0, c) and "only the last commit is compared" in out, out
     assert step.base(root, "push") == c
     assert step.base(root, "manual", d) == c
     git(root, "commit", "-q", "--allow-empty", "-m", "e", "-m", f"parent {a}")
@@ -168,6 +171,17 @@ def test_branches_are_compared_with_main(step: Step, tmp_path: Path) -> None:
     assert step.base(root, "manual", branch="feature") == fork
     git(root, "checkout", "-q", "main")
     assert step.base(root, "manual", branch="old-main") == a
+
+
+def test_branch_without_a_common_base_with_main_is_red(step: Step, tmp_path: Path) -> None:
+    """Defect: a manual run on a branch that cannot be compared with main checks its last commit only and is green."""
+    root = tmp_path / "repo"
+    new_repo(root)
+    git(root, "checkout", "-qb", "feature")
+    new_commit(root, "p1")
+    new_commit(root, "p2")
+    code, out, base = step.run(root, "manual", branch="feature")
+    assert code != 0 and base is None and "no common base with main" in out, out
 
 
 def test_shallow_clone_without_the_parent_is_red(step: Step, tmp_path: Path) -> None:
