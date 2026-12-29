@@ -21,4 +21,6 @@ def test_child_cannot_approve() -> None:
   działającego testu nie jest pokryty.
 - Testy klasowe (`class TestX`) działają, bo JUnit podaje nazwę metody i moduł w `classname`.
 - `--junitxml` w kroku CI, który uruchamia testy; `masz check` czyta ten sam plik, bez drugiego przebiegu testów.
+- Testy pytest w repo innego języka (np. testy przeglądarki w usłudze w Rust): drugi `--junit`, opis w
+  [paczce rust](../rust/wzorce.md).
 - Lint i typy: ruff i mypy w trybie `strict`, jak w standardzie kodu repo; paczka nie dubluje jego reguł.

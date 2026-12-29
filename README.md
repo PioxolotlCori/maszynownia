@@ -86,7 +86,9 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
   ustaleń U0-U7 i U9
   ([ADR 0002](docs/adr/0002-reguly-masz-check.md)). Wypisuje linie `KOD ścieżka: opis` i podsumowanie; `--json`
   daje wynik maszynowy. Kod wyjścia 1 przy każdym błędzie i przy każdej regule `UNMEASURED` - „nie zmierzono”
-  nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów. `--local` (tylko
+  nigdy nie znaczy „zaliczono”. W CI zawsze z `--base` i `--junit` z przebiegu testów; `--junit` można powtarzać
+  (np. testy Rusta z nextest i testy przeglądarki z pytest), a test ze znacznikiem musi przejść w raporcie swojego
+  języka. `--local` (tylko
   lokalnie, nigdy w CI) działa jak `[trace] junit = "optional"`: bez `--junit` pomija U4 zamiast oblewać.
 - `masz akceptuj <zmiana> [--etap spec|plan] --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
   specyfikacji albo planu z sumami plików (mała zmiana: bez `--etap`, oba naraz) ([ADR 0006](docs/adr/0006-akceptacja.md),
