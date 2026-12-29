@@ -37,6 +37,52 @@ variables:
           exit 0
         fi ;;
     esac
+  # Sets `base` for the diff rules of the `standard` and `masz` steps (tests: tests/test_ci_base.py).
+  # PR: the merge base with the target branch (empty when there is none; each step then has its own fallback).
+  # push, cron, manual on main: the first parent of this commit (main before the merge). CI_PREV_COMMIT_SHA alone is
+  # not a base: it is the commit of the previous pipeline of the branch and can be the head of the merged PR, whose tree
+  # is the same as the merge commit, so the diff rules would see nothing.
+  # Manual run on another branch: what the branch adds to main.
+  - &diff_base |
+    set -eu
+    git config --global --add safe.directory "$PWD"
+    base=""
+    if [ "$CI_PIPELINE_EVENT" = pull_request ]; then
+      base="$(git merge-base "origin/$CI_COMMIT_TARGET_BRANCH" HEAD || true)"
+    else
+      head_sha="$(git rev-parse HEAD)"
+      if [ "${CI_COMMIT_BRANCH:-main}" != main ]; then
+        git fetch origin +main:refs/remotes/origin/main 2>/dev/null || true
+        base="$(git merge-base origin/main HEAD)" || { echo "no common base with main: nothing to compare against"; exit 1; }
+        # the branch adds nothing to main: compare the commit with its parent, as on main
+        if [ "$base" = "$head_sha" ]; then base=""; fi
+      fi
+      if [ -z "$base" ]; then
+        # the parent is read from the commit object: a shallow clone hides it from `git rev-parse HEAD^1`
+        head_object="$(git cat-file commit HEAD)"
+        parent="$(printf '%s\n' "$head_object" | sed -n '/^$/q;s/^parent //p' | sed -n 1p)"
+        if [ -z "$parent" ]; then
+          # the first commit of the repository: the tree against itself
+          base="$head_sha"
+        else
+          git cat-file -e "$parent^{commit}" ||
+            { echo "the parent $parent of this commit is not in the clone (shallow?): no base to compare against"; exit 1; }
+          base="$parent"
+          # several commits pushed without a merge commit: the previous pipeline commit widens the diff, but only
+          # when it lies further back on the first-parent line (so it was the tip of this branch, not of a merged one)
+          prev="${CI_PREV_COMMIT_SHA:-}"
+          if [ -n "$prev" ]; then
+            first_parents="$(git rev-list --first-parent "$parent")"
+            if printf '%s\n' "$first_parents" | grep -qx -- "$prev"; then
+              if [ "$prev" != "$parent" ]; then echo "base widened from the parent $parent to the previous pipeline commit"; fi
+              base="$prev"
+            elif ! git rev-parse -q --verify "HEAD^2" >/dev/null; then
+              echo "warning: not a merge commit and $prev is not on the first-parent line: only the last commit is compared"
+            fi
+          fi
+        fi
+      fi
+    fi
 
 steps:
   # Code standard gate (PioxolotlHermes/standard): checker + diff guard, then ruff / ruff format / mypy when adopted.
@@ -50,16 +96,11 @@ steps:
       # own venv outside the shared workspace: a .venv left here breaks later steps
       UV_PROJECT_ENVIRONMENT: /tmp/standard-venv
     commands:
+      - *diff_base
       - |
-        set -eu
         src="git+https://github.com/PioxolotlHermes/standard@$STANDARD_REF"
-        if [ "$CI_PIPELINE_EVENT" = pull_request ]; then
-          base="$(git merge-base "origin/$CI_COMMIT_TARGET_BRANCH" HEAD || true)"
-        else
-          base="${CI_PREV_COMMIT_SHA:-}"
-        fi
-        # new branch / manual run (empty or all-zero sha) or unknown commit after a force push: what the branch adds to main
-        if [ -z "$(printf %s "$base" | tr -d 0)" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+        # only a PR without a common base with its target gets here with an empty base
+        if [ -z "$base" ]; then
           git fetch origin +main:refs/remotes/origin/main 2>/dev/null || true
           base="$(git merge-base origin/main HEAD || git rev-parse HEAD)"
         fi
@@ -89,8 +130,7 @@ steps:
       # the JUnit report is read by the `masz` step (U4), so the tests run once
       - uv run pytest -q -p no:cacheprovider --junitxml=.masz/tmp/junit.xml
 
-  # The repo checks itself with its own rules on the JUnit report of `test`; the base is the previous commit (or
-  # main for a PR).
+  # The repo checks itself with its own rules on the JUnit report of `test`; the base: see `diff_base` above.
   - name: masz
     image: *uv_image
     depends_on: [test]
@@ -101,17 +141,11 @@ steps:
       UV_PROJECT_ENVIRONMENT: /tmp/masz-venv
       PYTHONDONTWRITEBYTECODE: "1"
     commands:
+      - *diff_base
       - |
-        set -eu
-        git config --global --add safe.directory "$PWD"
-        if [ "$CI_PIPELINE_EVENT" = pull_request ]; then
-          base="$(git merge-base "origin/$CI_COMMIT_TARGET_BRANCH" HEAD || true)"
-        else
-          base="${CI_PREV_COMMIT_SHA:-}"
-        fi
-        if [ -z "$(printf %s "$base" | tr -d 0)" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
-          base="$(git rev-parse HEAD)"
-        fi
+        # only a PR without a common base with its target gets here with an empty base
+        if [ -z "$base" ]; then base="$(git rev-parse HEAD)"; fi
+        echo "masz check against $base"
         uv sync --frozen
         uv run masz check --base "$base" --junit .masz/tmp/junit.xml
 

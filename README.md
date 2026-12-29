@@ -33,7 +33,9 @@ uvx --from git+https://github.com/PioxolotlCori/maszynownia@<sha> masz check --b
 ```
 
 `--base` bez wartości porównuje z `origin/<gałąź>` z `[repo] default_branch` w `.masz/config.toml` (domyślnie
-`main`); w CI podaj konkretną bazę (poprzedni commit albo gałąź docelową PR).
+`main`); w CI podaj konkretną bazę. W PR to `git merge-base` gałęzi docelowej i `HEAD`, a po wypchnięciu na gałąź
+główną pierwszy rodzic commita (`HEAD^1`). Sam „poprzedni commit” z systemu CI (commit poprzedniego potoku) bywa głową
+scalonego PR o tym samym drzewie co scalenie; różnica jest wtedy pusta i reguły o zmianach nic nie widzą.
 
 Z przypiętej kopii repo maszynowni (np. podmoduł albo klon na sha z CI) przez `uv run --project`. Środowisko
 wirtualne trzymaj poza kopią, w ignorowanym `.masz/tmp/venv` repo docelowego: bez `UV_PROJECT_ENVIRONMENT` uv
@@ -170,9 +172,9 @@ uv sync
 uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest -q && uv run masz check
 ```
 
-Repo stosuje własne reguły: CI uruchamia `masz check --base <poprzedni commit albo main> --junit
-.masz/tmp/junit.xml` na raporcie z kroku testów. Zmiana zachowania samego narzędzia to zwykły PR z testem czerwonym
-przed kodem.
+Repo stosuje własne reguły: CI uruchamia `masz check --base <baza> --junit .masz/tmp/junit.xml` na raporcie z kroku
+testów. Baza: w PR punkt wspólny z gałęzią docelową, na `main` pierwszy rodzic commita (`.woodpecker.yaml`, `diff_base`;
+test `tests/test_ci_base.py`). Zmiana zachowania samego narzędzia to zwykły PR z testem czerwonym przed kodem.
 
 ### Znane błędy lokalne
 
