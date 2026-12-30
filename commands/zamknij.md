@@ -47,7 +47,8 @@ i `recenzja.md`.
      katalog do `openspec/changes/archive/<data>-<id>/`, poprawia linki względne, liczy sumy w `akceptacja.yaml`
      od nowa i dopisuje do `recenzja.md` linię `- <data> <kto>: <wynik>` i drugą o podglądzie. Commita nie robi.
    - Odmawia i niczego nie zapisuje, gdy brakuje przyjęcia albo jest nieaktualne, zadanie nie jest odhaczone,
-     scenariusz nie ma zadania albo testu, notatka nie mówi, co znaleziono (przy Z3 także wyniku recenzji bezpieczeństwa), brak `--podglad` przy zmianie z podglądem lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
+     scenariusz nie ma zadania albo testu, notatka nie mówi, co znaleziono (przy Z3 także wyniku recenzji bezpieczeństwa), recenzentka to model z linii `Autorka:`, tej linii nie ma
+     (dopisz ją w `stan.md`), brak `--podglad` przy zmianie z podglądem lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
    - Pliki wymienione jako „still points at” linkują do starego katalogu: popraw je sama.
    - Delta z `RENAMED`: tylko `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo), a `recenzja.md`
      zapisz wcześniej sama; przy nowej zdolności zastąp `TBD - created by archiving ...` jej celem.

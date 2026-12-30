@@ -31,13 +31,16 @@ się recenzja bezpieczeństwa (notatka mogła o niej nie wspomnieć).
 - **Zaległe recenzje.** `.masz/zalegle-recenzje.md` jest dozwolony i `masz` go nie czyta. Istniejącego pliku nie kasuje się: zaległe
   recenzje robi się w miarę limitu, a przejrzana zmiana znika z listy. Nowych wpisów nikt nie wymaga.
 - **Stare przyjęcia** (`werdykt-*.md` z polami `niezaleznosc` i `proba`) pozostają ważne; `masz check` ich nie ocenia.
-- **Ten sam model.** `masz akceptuj` odmawia przy modelu autorki także wtedy, gdy nazwa ma inny zapis: bez marki, bez dostawcy
-  albo z innym, z kropką, spacją, datą, rozmiarem kontekstu, dopiskiem, w innej kolejności, z niewidocznym znakiem albo literą z innego
-  alfabetu. Nazwa, z której tego nie widać (`opus`, `Claude Opus 5.6`), też jest odmową: pisz `<dostawca>/<model>`.
+- **Ten sam model.** `masz akceptuj` (`--kto`) i `masz zamknij` (`<kto>` w `--recenzja`) odmawiają przy modelu autorki także przy
+  częstych innych zapisach nazwy: bez dostawcy albo z innym, bez marki, z kropką zamiast myślnika, z datą, z rozmiarem
+  kontekstu, ze słownym dopiskiem. Nie jest to pełna lista zapisów: nietypowy dopisek liczbowy może przejść. Nazwa
+  niejednoznaczna (`opus`, `Claude Sonnet 5.5`) też jest odmową: pisz `<dostawca>/<model>`. Starsza zmiana bez linii `Autorka:`
+  dostaje ją w `stan.md`, którego przyjęcie nie obejmuje.
   Inna wersja tej samej linii (`opus-5-6` wobec `opus-5-5`) pozostaje innym modelem, jak w ADR 0019.
-- **Z3.** `--dowod` w `masz akceptuj` i `--recenzja` w `masz zamknij` zawierają `bezpieczeństwo: <co sprawdzono i wynik>`; samo „brak”
-  albo „ok” nie wystarcza. Dotyczy to też produkcji klienta, którą przyjmuje właściciel. Klasa nieczytelna albo pominięta
-  w `proposal.md` liczy się jak Z3 (wątpliwość = wyższa klasa, ADR 0014).
+- **Z3.** `--dowod` w `masz akceptuj` i `--recenzja` w `masz zamknij` zawierają `bezpieczeństwo: <co sprawdzono i wynik>` własnymi
+  słowami; wzór w `<...>`, samo „brak”, „ok” albo „nie sprawdzono” nie wystarcza. Dotyczy to też produkcji klienta, którą
+  przyjmuje właściciel. Każde Z3 w linii zaczynającej się od „Klasa” w `proposal.md` (`Z2/Z3`, `Z2 (nie Z3)`, także w komentarzu)
+  liczy się jak Z3, tak samo klasa nieczytelna albo pominięta (wątpliwość = wyższa klasa, ADR 0014).
 - **Notatka recenzji diffu** bez zmian: co znaleziono i co poprawiono (ADR 0020).
 
 ### Consequences

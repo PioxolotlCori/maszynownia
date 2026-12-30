@@ -75,6 +75,16 @@ def test_former_substitute_acceptance_stays_green(change: Path, capsys: pytest.C
         f"{SECURITY}: ; the rest is fine",
         f"{SECURITY}: <co>",
         f"{SECURITY}: nie dotyczy.",
+        f"{SECURITY}: <wynik recenzji>",
+        f"{SECURITY}: <what was checked and the result>",
+        f"{SECURITY}: **<anything>**",
+        f"{SECURITY}: **brak**",
+        f"{SECURITY}: - ok",
+        f"{SECURITY}: nie sprawdzono",
+        f"{SECURITY}: none",
+        f"{SECURITY}: n.d.",
+        f"{SECURITY}: TODO",
+        f"{SECURITY}: x",
     ],
 )
 def test_z3_needs_a_security_review(change: Path, capsys: pytest.CaptureFixture[str], note: str) -> None:
@@ -101,6 +111,19 @@ def test_z3_closing_still_says_what_was_found(change: Path, capsys: pytest.Captu
         ("**Klasa**: Z2", 0),
         ("- **Klasa zmiany:** Z1: no behaviour", 0),
         ("**Klasa**: Z2 - a table is added", 0),
+        ("**Klasa**: Z2\n\nThe change goes without Z3 triggers.", 0),
+        ("## Klasa i ryzyko\n\n**Klasa**: Z2", 0),
+        ("**Klasa**: Z2/Z3", 1),
+        ("**Klasa**: Z2 -> Z3", 1),
+        ("**Klasa**: Z1|Z2|Z3", 1),
+        ("**Klasa**: Z2 (Z3: data migration)", 1),
+        ("**Klasa**: Z2\n\nKlasa ryzyka: Z3", 1),
+        ("**Klasa**: Z2\n\nKlasa zmiany po recenzji: Z3", 1),
+        ("**Klasa**: Z2\n\n**Klasa** Z3", 1),
+        ("**Klasa**: Z2\n\n__Klasa__: _Z3_", 1),
+        ("**Klasa**: Z2\n\n| Klasa | Z3 |", 1),
+        ("**Klasa**: Z2\n\n<!-- raised:\n**Klasa**: Z3\n-->", 1),
+        ("**Klasa**: Z2\n\n```text\n**Klasa**: Z3\n```", 1),
         ("Why.", 1),
         ("Klasa zmiany: Z3, two checks are loosened", 1),
         ("**klasa** : `z3`", 1),
@@ -130,6 +153,7 @@ def test_unclear_class_counts_as_the_highest(
         "claude-5-5-opus",
         "claude-opus-5-5-20261101",
         "claude-opus-5-5@2026-11-01",
+        "claude-opus-5-5-2026.11.01",
         "claude-opus-5-5-latest",
         "claude-opus-5-5[1m]",
         "claude-opus-5-5-1m",
@@ -153,8 +177,52 @@ def test_unclear_class_counts_as_the_highest(
 def test_the_authors_model_under_another_name(change: Path, capsys: pytest.CaptureFixture[str], who: str) -> None:
     """Defect: N4 - the author's model accepts her own change because its name is written in another way."""
     code, out = accept(change, capsys, who, SAFE)
-    assert (code, "names the author's model" in out) == (1, True)
+    assert (code, "author's model" in out) == (1, True)
     assert not (change / CHANGE / "akceptacja.yaml").exists()
+
+
+def test_unclear_name_is_not_called_the_authors(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: another model named in part is refused as if it were the author's, so nobody knows what to correct."""
+    code, out = accept(change, capsys, "Claude Sonnet 5.5", SAFE)
+    assert (code, "names the author's model" in out, "<provider>/<model>" in out) == (1, False, True)
+
+
+def test_z3_in_the_class_line_says_what_to_correct(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: a Z2 change that mentions Z3 in its class line is refused with no hint which line did it."""
+    propose(change, "**Klasa**: Z2 (not Z3, no data is touched)")
+    assert "Z2 (not Z3, no data is touched)" in accept(change, capsys, OTHER, "no remarks")[1]
+
+
+@pytest.mark.parametrize(
+    "result", ["1. roles checked in the API", "- **tokens** checked, <5 s", "brak sekret\u00f3w w logach"]
+)
+def test_real_security_notes_pass(change: Path, capsys: pytest.CaptureFixture[str], result: str) -> None:
+    """Defect: a real result that starts with a number, formatting or a common word is refused as empty."""
+    assert accept(change, capsys, OTHER, f"{SECURITY}: {result}")[0] == 0
+
+
+@pytest.mark.parametrize("who", [AUTHOR, "opus-5-5", "Claude Opus 5.5"])
+def test_the_author_does_not_review_her_diff(change: Path, capsys: pytest.CaptureFixture[str], who: str) -> None:
+    """Defect: the author's model writes the review of the whole diff and closes her own change."""
+    built(change, capsys)
+    result = f"znaleziono: nic; sprawdzono: the diff; {SECURITY}: tokens, no findings"
+    code, out = run(change, capsys, "zamknij", "logout", "--recenzja", f"{who}: {result}")
+    assert (code, "--recenzja" in out, "author's model" in out) == (1, True, True)
+    assert (change / CHANGE).is_dir()
+    code, out = run(change, capsys, "zamknij", "logout", "--recenzja", f"Owner: {result}")
+    assert code == 0, out
+
+
+def test_closing_without_an_author_line_has_a_way_out(change: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Defect: an older change with no `Autorka:` line cannot be closed, or only by accepting it again."""
+    built(change, capsys)
+    review = ("zamknij", "logout", "--recenzja", f"{FOUND}; {SECURITY}: tokens, no findings")
+    (change / CHANGE / "stan.md").unlink()
+    code, out = run(change, capsys, *review)
+    assert (code, "add `Autorka: <provider>/<model>` to stan.md" in out) == (1, True)
+    write_file(change, CHANGE + "stan.md", f"Autorka: {AUTHOR}\n")
+    code, out = run(change, capsys, *review)
+    assert code == 0, out
 
 
 @pytest.mark.parametrize(

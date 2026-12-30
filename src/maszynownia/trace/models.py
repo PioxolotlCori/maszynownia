@@ -12,10 +12,12 @@ import unicodedata
 from dataclasses import dataclass
 
 _SPLIT = re.compile(r"[^\w.:/@\-\u2010-\u2015\u2212]+")
-_DATE = re.compile(r"(?<!\d)20\d\d-?\d\d-?\d\d(?!\d)")
+_DATE = re.compile(r"(?<!\d)20\d\d[-.]?\d\d[-.]?\d\d(?!\d)")
 _SIZE = re.compile(r"(?<![a-z\d])\d+[kmb](?![a-z\d])")  # a context or model size: 1m, 32k, 32b
 _VENDOR = re.compile(r"^(?:[a-z]+\.)+(?=[a-z])")  # us.anthropic.<model>
 _TOKEN = re.compile(r"[^\W\d_]+|\d+")
+
+SAME, UNCLEAR = "same", "unclear"
 
 
 @dataclass(frozen=True)
@@ -70,15 +72,24 @@ def _mixed(word: str) -> bool:
     return len(latin) > 1
 
 
-def names_model(text: str, author: str) -> bool:
-    """`text` (who accepts) names the model `author` (`<provider>/<model>`), or names it too vaguely to tell."""
+def _exactly(author: _Name, other: _Name) -> bool:
+    """Both names have the same version, so nothing is left to guess."""
+    return bool(author.version) and other.version == author.version
+
+
+def names_model(text: str, author: str) -> str | None:
+    """Does `text` (who accepts) name the model `author` (`<provider>/<model>`)?
+
+    `SAME` when it does, `UNCLEAR` when the name is too vague to tell, None when it names nobody or another model.
+    """
     if any(_mixed(word) for word in _normal(text).split()):
-        return True
+        return UNCLEAR
     own, others = _parse(_normal(author).rpartition("/")[2]), _names(text)
-    if any(_same(own, other) for other in others):
-        return True
-    # Only the brand: `claude-5-5`, or a bare `claude` with no other model named in full.
+    # Next to the author's line of models: only her brand, `claude-5-5` or a bare `claude`.
     brand = [other for other in others if set(other.words) <= set(own.words)]
-    if any(other.version == own.version for other in brand):
-        return True
-    return any(not other.version for other in brand) and not any(other.version for other in others)
+    alike = [other for other in others if _same(own, other)]
+    if any(_exactly(own, other) for other in alike + brand):
+        return SAME
+    if alike or (any(not other.version for other in brand) and not any(other.version for other in others)):
+        return UNCLEAR
+    return None

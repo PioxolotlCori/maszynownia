@@ -14,6 +14,7 @@ from functools import partial
 from pathlib import Path
 
 from maszynownia.common import ConfigError, GitError, Repo, git, load_config
+from maszynownia.trace.accept import author_problem
 from maszynownia.trace.acceptance import (
     ACCEPTANCE,
     STAGES,
@@ -32,7 +33,7 @@ from maszynownia.trace.found import find_markers
 from maszynownia.trace.gates import task_progress, uncovered_scenarios, untested_scenarios
 from maszynownia.trace.links import map_links, resolve, retarget
 from maszynownia.trace.merge import MergeError, changed_requirements, merge
-from maszynownia.trace.owner import closing_note, review_problem
+from maszynownia.trace.owner import closing_note, review_problem, reviewer
 from maszynownia.trace.security import security_problem
 from maszynownia.trace.specs import ARCHIVE_DIR, CHANGES_DIR, SPECS_DIR, load_specs
 
@@ -317,7 +318,12 @@ def close(repo: Repo, change: str, notes: Notes, cel: list[str], today: date) ->
     """Close a built change and return the report for the caller; ClosingError writes nothing."""
     plan = _start(repo, change, today)
     note = " ".join(notes.review.split())
-    if problem := review_problem(note) or security_problem(repo, change, note):
+    problem = (
+        review_problem(note)
+        or author_problem(repo, change, reviewer(note), "--recenzja")
+        or security_problem(repo, change, note)
+    )
+    if problem:
         raise ClosingError(problem)
     shown, problem = closing_note(repo, change, notes.preview)
     if problem:

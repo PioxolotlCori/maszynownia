@@ -118,7 +118,7 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
   ([szablon](templates/change/mala.md)), deltę i `tasks.md`, a przyjmuje ją jedno `masz akceptuj` bez `--etap`.
 - `masz zamknij <zmiana> --recenzja "<kto>: znaleziono: <co>; poprawiono: <co>" [--podglad "<notatka>"] [--cel "<zdolność>: <zdanie>"]` - zamknięcie zbudowanej zmiany
   ([ADR 0019](docs/adr/0019-uproszczenie.md)): nakłada deltę na specyfikację główną, przenosi zmianę do archiwum,
-  poprawia linki względne, przelicza sumy i zapisuje `recenzja.md`. Odmawia bez zapisu, gdy zmiana nie jest gotowa;
+  poprawia linki względne, przelicza sumy i zapisuje `recenzja.md`. Odmawia bez zapisu, gdy zmiana nie jest gotowa albo `<kto>` to model autorki;
   commita nie robi. Przy Z3 `--recenzja` kończy się `; bezpieczeństwo: <co sprawdzono i wynik>`. `--cel` jest potrzebne dla nowej zdolności, a delta z `RENAMED` wymaga `openspec archive`.
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to

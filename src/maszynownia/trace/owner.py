@@ -102,6 +102,11 @@ def review_problem(note: str) -> str | None:
     )
 
 
+def reviewer(note: str) -> str:
+    """Who reviewed the diff: what stands before the findings in a note that `review_problem` lets through."""
+    return re.split(": znaleziono:", note, maxsplit=1, flags=re.IGNORECASE)[0]
+
+
 def closing_note(repo: Repo, change: str, preview: str) -> tuple[str, str | None]:
     """The line on the preview for the review note, and why the change cannot be closed without it."""
     task, preview = preview_task(repo, change), " ".join(preview.split())

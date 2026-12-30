@@ -26,7 +26,7 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
-from maszynownia.trace.models import names_model
+from maszynownia.trace.models import SAME, UNCLEAR, names_model
 from maszynownia.trace.owner import plan_problems, spec_problems
 from maszynownia.trace.security import security_problem
 from maszynownia.trace.small import MODE_LINE, is_small, mode_problems, small_problems
@@ -74,20 +74,26 @@ def _author_name(value: str) -> str | None:
     return named[0] if len(named) == 1 and "<" not in named[0] else None
 
 
-def author_problem(repo: Repo, change: str, kto: str) -> str | None:
+def author_problem(repo: Repo, change: str, kto: str, option: str = "--kto") -> str | None:
     """Why `kto` may not accept the change: no readable `Autorka:` line, or `kto` names the author's model."""
     authors = [_author_name(value) for value in _author_lines(repo, change)]
     if not authors or None in authors:
         return (
             "no readable `Autorka: <provider>/<model>` line in stan.md or proposal.md (one model per line), "
-            "so it cannot be told whether the author accepts her own change"
+            "so it cannot be told whether the author accepts her own change: add `Autorka: <provider>/<model>` to "
+            "stan.md of the change (no acceptance covers that file)"
         )
     named = {_model(word) for word in _words(kto)}
-    if same := sorted({_model(name) for name in authors if name and (_model(name) in named or names_model(kto, name))}):
-        return (
-            f"--kto names the author's model {same[0]!r}, or a model that cannot be told from it: another model than "
-            "the author's reviews the change (write its whole name, as <provider>/<model>)"
-        )
+    for author in filter(None, authors):
+        model = _model(author)
+        found = SAME if model in named else names_model(kto, author)
+        if found == SAME:
+            return f"{option} names the author's model {model!r}: another model than the author's reviews the change"
+        if found == UNCLEAR:
+            return (
+                f"{option} cannot be told from the author's model {model!r}: write the whole name of the reviewing "
+                "model in one word, as <provider>/<model>"
+            )
     return None
 
 
