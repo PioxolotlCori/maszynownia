@@ -56,8 +56,9 @@ Plik modułu pod `src/` przypisuję bibliotece, gdy pakiet ją ma, inaczej binar
 
 ## Testy przeglądarki obok testów Rusta
 
-Scenariusz widoczny tylko w przeglądarce pokrywa test pytest (Playwright) ze znacznikiem w treści, jak w
-[paczce python](../python/wzorce.md). `masz check` dostaje oba raporty:
+Scenariusz widoczny tylko w przeglądarce pokrywa test pytest (Playwright), jak w [paczce python](../python/wzorce.md).
+Znacznik w teście Pythona stoi w treści testu (w docstringu albo w komentarzu), nie nad definicją ani nad dekoratorem.
+`masz check` dostaje oba raporty:
 
 ```sh
 pytest tests/browser --junitxml=target/browser/junit.xml
