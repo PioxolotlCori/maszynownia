@@ -35,8 +35,9 @@ pomijasz (decyzje bierzesz z `proposal.md`, a w kroku 1 nic nie zapisujesz), a j
       test ze znacznikiem (U6); bez testu zostaje nieodhaczone. Zaktualizuj w `stan.md` licznik zadań i następny krok
       i zacommituj te pliki.
    5. Po zadaniu z linii `**Podgląd**` w `proposal.md` orkiestratorka pokazuje właścicielowi zrzut albo działający podgląd,
-      z jednym pytaniem, co zmienić. Na odpowiedź nie czekasz, jeśli dalsze zadania od niej nie zależą; uwagi do wyglądu
-      wchodzą do planu (krok 5 niżej), zanim powstanie reszta ekranów. Datę i odpowiedź podasz przy zamknięciu.
+      z jednym pytaniem, co zmienić. Zadania, które nie zależą od wyglądu, robisz dalej; na kolejne ekrany czekasz
+      na odpowiedź, a uwagi wchodzą do planu (krok 5 niżej). Datę i odpowiedź zapisz od razu w `stan.md` (mała zmiana:
+      w `recenzja.md`); podasz je przy zamknięciu.
 4. Po ostatnim zadaniu uruchom jedną recenzję całego diffu: agentkę `recenzentka-jakosci` (tylko czyta) na innym
    modelu niż autorka (model podany wprost; inny dostawca mile widziany, nie wymagany). Sprawdza zgodność kodu i testów
    ze scenariuszami i planem, klasę wobec diffu (wyzwalacz spoza propozycji albo za niska klasa = P1) i, gdy diff

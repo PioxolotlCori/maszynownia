@@ -116,7 +116,7 @@ Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „j
      którego `masz` nie sprawdza; odmawia tylko, gdy `--kto` to model z linii `Autorka:` albo gdy tej linii nie ma.
      Ponowne przyjęcie zmienionej specyfikacji usuwa przyjęcie planu: plan trzeba przyjąć jeszcze raz.
    - Z3: ta sama recenzja jest recenzją bezpieczeństwa (co sprawdziła wobec każdego wyzwalacza - w notatce albo w opisie
-     PR; `masz` tego nie sprawdza). Właściciela nie pytasz.
+     PR; `masz` tego nie sprawdza). O przyjęcie właściciela nie pytasz.
    - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie
      specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.

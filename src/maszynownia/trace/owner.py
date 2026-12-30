@@ -22,27 +22,34 @@ _ASKED = re.compile(r"zapytano \d{4}-\d{2}-\d{2}: \S.*")
 _NOT_ASKED = re.compile(r"bez pyta\u0144: \S.*")
 _PREVIEW = re.compile(r"po zadaniu (1\.\d+)")
 _NO_PREVIEW = re.compile(r"nie dotyczy: \S.*")
-_TASK = re.compile(r"^[ \t]*[-*][ \t]+\[[ xX]\][ \t]+(\d+(?:\.\d+)*)\b", re.MULTILINE)
+_TASK = re.compile(r"^[ \t]*[-*][ \t]+\[[ xX]\][ \t]+(?:\*\*)?(\d+(?:\.\d+)*)\b")
 _REVIEW = re.compile(
-    r"[^:]*[^:\s][^:]*: znaleziono: (?:nic; sprawdzono: \S.*|(?!nic\b|brak\b)\S.*; poprawiono: \S.*)", re.IGNORECASE
+    r"\S.*?: znaleziono: (?:nic; sprawdzono: \S.*|(?!(?:nic|brak)\s*[;.,])\S.*; poprawiono: \S.*)", re.IGNORECASE
+)
+_SHOWN = re.compile(r"\d{4}-\d{2}-\d{2}: \S.*")
+# Text left from a template or a command, not any `<...>`: a question may name a tag or compare numbers.
+_TEMPLATE = re.compile(
+    r"<(?:RRRR-MM-DD|data|pytanie|gdzie|pow\u00f3d|notatka|dostawca|kto|co|n)\b[^>]*>", re.IGNORECASE
 )
 
 
 def _values(repo: Repo, change: str, name: str) -> list[str]:
-    """Values of the `<name>: ` lines of proposal.md outside code and comments; template text (`<...>`) is no value."""
+    """Values of the `<name>: ` lines of proposal.md outside code and comments; template text is no value."""
     path = change_dir(change) + "proposal.md"
     if path not in repo.files:
         return []
     start = name + ":"
-    found = [line[len(start) :].strip() for line in prose(repo.read(path)) if line.startswith(start)]
-    return ["" if re.search(r"<[^>]*>", value) else value for value in found]
+    lines = (line.replace("<!>", "") for line in prose(repo.read(path)))
+    found = [line[len(start) :].strip().strip("`").strip() for line in lines if line.startswith(start)]
+    return ["" if _TEMPLATE.search(value) else value for value in found]
 
 
 def _one_of(repo: Repo, change: str, name: str, allowed: tuple[re.Pattern[str], ...], hint: str) -> list[str]:
     values = _values(repo, change, name)
     if len(values) == 1 and any(pattern.fullmatch(values[0]) for pattern in allowed):
         return []
-    return [f"proposal.md needs exactly one line `{name}: ...`: {hint}"]
+    found = "no such line" if not values else "more than one" if len(values) > 1 else f"found {values[0]!r}"
+    return [f"proposal.md needs exactly one line `{name}: ...` ({found}): {hint}"]
 
 
 def spec_problems(repo: Repo, change: str) -> list[str]:
@@ -80,14 +87,16 @@ def preview_task(repo: Repo, change: str) -> str | None:
 
 def plan_problems(repo: Repo, change: str) -> list[str]:
     task, path = preview_task(repo, change), change_dir(change) + "tasks.md"
-    if task is None or path not in repo.files or task in _TASK.findall(repo.read(path)):
+    if task is None or path not in repo.files:
+        return []
+    if task in [match[1] for line in prose(repo.read(path)) if (match := _TASK.match(line))]:
         return []
     return [f"the preview is due after task {task} (`{PREVIEW_LINE}` in proposal.md), but tasks.md has no such task"]
 
 
 def review_problem(note: str) -> str | None:
     """Why the note on the review of the diff does not say what the review found."""
-    if _REVIEW.fullmatch(note):
+    if _REVIEW.fullmatch(note) and not _TEMPLATE.search(note):
         return None
     return (
         '--recenzja is "<who>: znaleziono: <what>; poprawiono: <what>" '
@@ -98,6 +107,9 @@ def review_problem(note: str) -> str | None:
 def closing_note(repo: Repo, change: str, preview: str) -> tuple[str, str | None]:
     """The line on the preview for the review note, and why the change cannot be closed without it."""
     task, preview = preview_task(repo, change), " ".join(preview.split())
-    if task is not None and not preview:
-        return "", f'the owner sees this change after task {task}: say when and the answer, --podglad "<note>"'
-    return (f"{PREVIEW_LINE}: {preview}" if preview else ""), None
+    if preview and _SHOWN.fullmatch(preview) and not _TEMPLATE.search(preview):
+        return f"{PREVIEW_LINE}: {preview}", None
+    if task is None and not preview:
+        return "", None
+    why = f"the owner sees this change after task {task}; " if task else ""
+    return "", why + 'say when it was shown and the answer: --podglad "<YYYY-MM-DD>: <answer>"'

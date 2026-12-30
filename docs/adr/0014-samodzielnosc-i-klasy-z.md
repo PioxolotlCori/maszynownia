@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0015, ADR-0017, ADR-0019
+status: amended by ADR-0015, ADR-0017, ADR-0019, ADR-0020
 date: 2026-12-18
 decision-makers: [Piotr Maszlanka]
 consulted: []

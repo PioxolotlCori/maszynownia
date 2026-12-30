@@ -20,7 +20,7 @@ zamknięciu.
 | [0011](0011-zgoda-i-scalanie.md) | Zgoda człowieka oddzielona od scalenia | amended by ADR-0014, ADR-0017 |
 | [0012](0012-role-i-sesja-etapu.md) | Role agentek, analityczka i sesja etapu | amended by ADR-0019 |
 | [0013](0013-opis-stanu-zastanego.md) | Opis stanu zastanego - specyfikacja istniejących zdolności | superseded by ADR-0019 |
-| [0014](0014-samodzielnosc-i-klasy-z.md) | Samodzielność i klasy Z1-Z3 | amended by ADR-0015, ADR-0017, ADR-0019 |
+| [0014](0014-samodzielnosc-i-klasy-z.md) | Samodzielność i klasy Z1-Z3 | amended by ADR-0015, ADR-0017, ADR-0019, ADR-0020 |
 | [0015](0015-recenzja-zastepcza.md) | Recenzja zastępcza, gdy innego dostawcy nie ma | superseded by ADR-0019 |
 | [0016](0016-wersje-zasad.md) | Wersje zasad przypięte w repo, „dirty” przy nowszych | accepted |
 | [0017](0017-z3-przyjmuje-agentka.md) | Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić | amended by ADR-0019 |
