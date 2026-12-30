@@ -54,6 +54,24 @@ Dokładne, nigdy po prefiksie. nextest podaje binarkę testową w `classname` i 
 
 Plik modułu pod `src/` przypisuję bibliotece, gdy pakiet ją ma, inaczej binarce z `src/main.rs`.
 
+## Testy przeglądarki obok testów Rusta
+
+Scenariusz widoczny tylko w przeglądarce pokrywa test pytest (Playwright), jak w [paczce python](../python/wzorce.md).
+Znacznik w teście Pythona stoi w treści testu (w docstringu albo w komentarzu), nie nad definicją ani nad dekoratorem.
+`masz check` dostaje oba raporty:
+
+```sh
+pytest tests/browser --junitxml=target/browser/junit.xml
+masz check --base --junit target/nextest/ci/junit.xml --junit target/browser/junit.xml
+```
+
+- Krok `masz` w potoku czeka na krok testów Rusta i na krok przeglądarki (`depends_on`).
+- Brak któregoś pliku to U4 `UNMEASURED`; test, którego nie ma w raportach, pominięty albo oblany (także tylko
+  w jednej z przeglądarek) to U4 czerwone.
+- `masz` nie wie, jakie przeglądarki miały być w raporcie: pilnuje tego polecenie testów w potoku.
+- Własne sprawdzenie pokrycia w repo (np. `tests/docs.rs`), jeśli czyta tylko `.rs`, trzeba rozszerzyć o testy
+  Pythona.
+
 ## Pułapki
 
 - `#[ignore]` (też `#[ignore = "powód"]` i `#[cfg_attr(..., ignore)]`) w teście ze znacznikiem daje U4 czerwone
