@@ -100,6 +100,7 @@ _KEYS = {
     "trace": {"code", "tests", "junit", "test_def"},
     "repo": {"default_branch"},
     "gates": {"paths"},
+    "architecture": {"enabled", "doc", "connections", "components_heading", "flow_heading"},
 }
 
 # A branch name usable as `origin/<name>`: no spaces, no leading `-` or `/`, no `..` or `//`, nothing after the end
@@ -153,11 +154,24 @@ class GatesConfig:
 
 
 @dataclass(frozen=True)
+class ArchitectureConfig:
+    """Rule L7: off unless the repo turns it on. The headings are matched by their beginning."""
+
+    enabled: bool = False
+    doc: str = "docs/arch.md"
+    connections: str = "service.app.yaml"
+    # Polish section names of the documentation this rule reads, escaped because code is English only.
+    components_heading: str = "Sk\u0142adniki"
+    flow_heading: str = "Przep\u0142yw"
+
+
+@dataclass(frozen=True)
 class Config:
     layout: LayoutConfig = field(default_factory=LayoutConfig)
     trace: TraceConfig = field(default_factory=TraceConfig)
     repo: RepoConfig = field(default_factory=RepoConfig)
     gates: GatesConfig = field(default_factory=GatesConfig)
+    architecture: ArchitectureConfig = field(default_factory=ArchitectureConfig)
 
 
 def _strings(table: dict[str, object], name: str, key: str) -> tuple[str, ...] | None:
@@ -224,6 +238,28 @@ def _gates(raw: dict[str, object]) -> GatesConfig:
     return GatesConfig(paths=DEFAULT_GATES + (_strings(table, "gates", "paths") or ()))
 
 
+def _architecture(raw: dict[str, object]) -> ArchitectureConfig:
+    table = _table(raw, "architecture")
+    default = ArchitectureConfig()
+    enabled = table.get("enabled", default.enabled)
+    if not isinstance(enabled, bool):
+        raise ConfigError("[architecture] enabled must be true or false")
+
+    def text(key: str, fallback: str) -> str:
+        value = table.get(key, fallback)
+        if not isinstance(value, str) or not value.strip():
+            raise ConfigError(f"[architecture] {key} must be a non-empty string")
+        return value
+
+    return ArchitectureConfig(
+        enabled=enabled,
+        doc=text("doc", default.doc),
+        connections=text("connections", default.connections),
+        components_heading=text("components_heading", default.components_heading),
+        flow_heading=text("flow_heading", default.flow_heading),
+    )
+
+
 def load_config(root: Path) -> Config:
     """Load the repo config; a missing file means defaults, a broken one raises ConfigError."""
     path = root / CONFIG_PATH
@@ -248,4 +284,6 @@ def parse_config(text: str) -> Config:
     unknown = sorted(set(raw) - set(_KEYS))
     if unknown:
         raise ConfigError(f"unknown tables: {', '.join(unknown)}")
-    return Config(layout=_layout(raw), trace=_trace(raw), repo=_repo(raw), gates=_gates(raw))
+    return Config(
+        layout=_layout(raw), trace=_trace(raw), repo=_repo(raw), gates=_gates(raw), architecture=_architecture(raw)
+    )

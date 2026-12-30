@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
-from maszynownia.common import GatesConfig, Repo, RuleResult, TraceConfig
+from maszynownia.common import Config, Repo, RuleResult, TraceConfig
 from maszynownia.trace.accept import accept, withdraw
 from maszynownia.trace.acceptance import AcceptanceError
 from maszynownia.trace.baseline import BASELINE_PATH, apply_baseline, render_baseline
@@ -52,16 +53,19 @@ def _raw_rules(repo: Repo, config: TraceConfig, base: str | None, junit: list[Pa
 
 
 def run_trace_rules(
-    repo: Repo, config: TraceConfig, base: str | None, junit: list[Path], gates: GatesConfig | None = None
+    repo: Repo, config: Config, base: str | None, junit: list[Path], baselined: Sequence[RuleResult] = ()
 ) -> list[RuleResult]:
-    """Run U1-U7 and U9 with the baseline applied (U0 reports the baseline itself)."""
-    results = apply_baseline(repo, _raw_rules(repo, config, base, junit), base)
-    return [*results, check_separation(repo, config, gates or GatesConfig(), base)]
+    """Run U1-U7 and U9 with the baseline applied (U0 reports the baseline itself).
+
+    `baselined` are results of other modules that may hold baseline debt too; they are returned with the rest.
+    """
+    results = apply_baseline(repo, [*baselined, *_raw_rules(repo, config.trace, base, junit)], base)
+    return [*results, check_separation(repo, config.trace, config.gates, base)]
 
 
-def write_baseline(repo: Repo, config: TraceConfig) -> int:
-    """Record the current U2/U3 findings as the baseline; returns the number of entries."""
-    results = _raw_rules(repo, config, None, [])
+def write_baseline(repo: Repo, config: TraceConfig, baselined: Sequence[RuleResult] = ()) -> int:
+    """Record the current U2/U3 findings and those of `baselined` as the baseline; returns the number of entries."""
+    results = [*baselined, *_raw_rules(repo, config, None, [])]
     findings = [finding for result in results for finding in result.findings]
     text = render_baseline(findings)
     (repo.root / BASELINE_PATH).parent.mkdir(parents=True, exist_ok=True)

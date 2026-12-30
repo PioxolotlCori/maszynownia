@@ -23,7 +23,7 @@ from maszynownia.common import (
     load_config,
     open_repo,
 )
-from maszynownia.layout import run_layout_rules
+from maszynownia.layout import check_architecture, run_layout_rules
 from maszynownia.trace import (
     AcceptanceError,
     ClosingError,
@@ -75,7 +75,8 @@ def check(args: argparse.Namespace) -> int:
         base = config.repo.default_base if args.base == DEFAULT_BASE else args.base
         results = _default_base_readable(repo, base) if args.base == DEFAULT_BASE else []
         results += run_layout_rules(repo, config.layout)
-        results += run_trace_rules(repo, config.trace, base, args.junit, config.gates)
+        architecture = check_architecture(repo, config.architecture)
+        results += run_trace_rules(repo, config, base, args.junit, architecture)
     report(results, args.json)
     return 0 if all(result.passed for result in results) else 1
 
@@ -104,7 +105,7 @@ def baseline(args: argparse.Namespace) -> int:
         repo, config = _open(args.root)
     except SetupError as exc:
         return _fail(exc)
-    count = write_baseline(repo, config.trace)
+    count = write_baseline(repo, config.trace, check_architecture(repo, config.architecture))
     print(f"masz baseline: {count} entries written to .masz/baseline.json (it may only shrink from now on)")
     return 0
 

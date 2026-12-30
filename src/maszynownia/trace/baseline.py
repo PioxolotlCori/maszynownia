@@ -1,20 +1,29 @@
-"""`.masz/baseline.json`: initial U2/U3 debt that may only shrink (ADR 0002)."""
+"""`.masz/baseline.json`: initial U2/U3/L7 debt that may only shrink (ADR 0002)."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import replace
 
-from maszynownia.common import CONFIG_PATH, Finding, GitError, Repo, RuleResult, Status
+from maszynownia.common import (
+    CONFIG_PATH,
+    ConfigError,
+    Finding,
+    GitError,
+    Repo,
+    RuleResult,
+    Status,
+    parse_config,
+)
 
 BASELINE_PATH = ".masz/baseline.json"
-BASELINE_RULES = ("U2", "U3")
+BASELINE_RULES = ("U2", "U3", "L7")
 
 type Key = tuple[str, str, str]
 
 
 class BaselineError(Exception):
-    """The baseline file is not a JSON list of {code, path, key} entries for U2/U3."""
+    """The baseline file is not a JSON list of {code, path, key} entries for U2/U3/L7."""
 
 
 def parse_baseline(text: str) -> set[Key]:
@@ -34,8 +43,13 @@ def parse_baseline(text: str) -> set[Key]:
     return keys
 
 
+def _is_debt(finding: Finding) -> bool:
+    """Only a measured violation can be debt: what was not measured can never be hidden."""
+    return finding.code in BASELINE_RULES and finding.status is Status.ERROR
+
+
 def render_baseline(findings: list[Finding]) -> str:
-    entries = sorted({(f.code, f.path, f.key) for f in findings if f.code in BASELINE_RULES})
+    entries = sorted({(f.code, f.path, f.key) for f in findings if _is_debt(f)})
     payload = [{"code": code, "path": path, "key": key} for code, path, key in entries]
     return json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
 
@@ -59,14 +73,28 @@ def _growth(repo: Repo, current: set[Key], base: str | None) -> list[Finding]:
     if adopting:
         return []  # adoption: the repo comes under the rules in this diff, the first baseline records its debt
     old = old or set()  # already under the rules without a baseline: every entry is new debt
+    try:
+        new = _without_adopted_rules(repo, current - old, base)
+    except (GitError, ConfigError) as exc:
+        return [Finding("U0", BASELINE_PATH, f"cannot read the config at {base!r}: {exc}", Status.UNMEASURED)]
     return [
         Finding("U0", BASELINE_PATH, f"baseline grew: new entry {code} {path} {key}; fix it instead")
-        for code, path, key in sorted(current - old)
+        for code, path, key in sorted(new)
     ]
 
 
+def _without_adopted_rules(repo: Repo, new: set[Key], base: str) -> set[Key]:
+    """L7 is opt-in: the diff that turns it on records its debt, as adoption of the whole rule set does."""
+    if not any(code == "L7" for code, _, _ in new):
+        return new
+    text = repo.read_at(base, CONFIG_PATH)
+    if text is not None and parse_config(text).architecture.enabled:
+        return new
+    return {entry for entry in new if entry[0] != "L7"}
+
+
 def apply_baseline(repo: Repo, results: list[RuleResult], base: str | None) -> list[RuleResult]:
-    """Drop baselined U2/U3 findings; add U0 for a broken, grown or stale baseline."""
+    """Drop baselined U2/U3/L7 findings; add U0 for a broken, grown or stale baseline."""
     title = "baseline only shrinks"
     if BASELINE_PATH not in repo.files:
         return [RuleResult("U0", title), *results]
@@ -74,15 +102,23 @@ def apply_baseline(repo: Repo, results: list[RuleResult], base: str | None) -> l
         baseline = parse_baseline(repo.read(BASELINE_PATH))
     except BaselineError as exc:
         return [RuleResult("U0", title, [Finding("U0", BASELINE_PATH, str(exc))]), *results]
-    findings = [f for result in results if result.code in BASELINE_RULES for f in result.findings]
-    live = {_key(finding) for finding in findings}
+    findings = [f for result in results for f in result.findings]
+    live = {_key(finding) for finding in findings if _is_debt(finding)}
+    # a rule that could not measure cannot say that an entry is fixed
+    unknown = {finding.code for finding in findings if finding.status is Status.UNMEASURED}
     own = [
-        Finding("U0", BASELINE_PATH, f"{code} {path} {key} is no longer violated; remove it from the baseline")
+        Finding(
+            "U0",
+            BASELINE_PATH,
+            f"{code} {path} {key} is no longer violated; remove it from the baseline "
+            f"(delete its entry from {BASELINE_PATH})",
+        )
         for code, path, key in sorted(baseline - live)
+        if code not in unknown
     ]
     own.extend(_growth(repo, baseline, base))
     kept = [
-        replace(result, findings=[f for f in result.findings if _key(f) not in baseline])
+        replace(result, findings=[f for f in result.findings if not (_is_debt(f) and _key(f) in baseline)])
         if result.code in BASELINE_RULES
         else result
         for result in results
