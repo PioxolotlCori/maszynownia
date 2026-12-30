@@ -3,6 +3,7 @@
 from maszynownia.common.config import (
     CONFIG_PATH,
     REVIEWED_GATES,
+    ArchitectureConfig,
     Config,
     ConfigError,
     GatesConfig,
@@ -10,6 +11,7 @@ from maszynownia.common.config import (
     RepoConfig,
     TraceConfig,
     load_config,
+    parse_architecture,
     parse_config,
 )
 from maszynownia.common.findings import Finding, RuleResult, Status
@@ -19,6 +21,7 @@ from maszynownia.common.repo import GitError, Repo, git, open_repo
 __all__ = [
     "CONFIG_PATH",
     "REVIEWED_GATES",
+    "ArchitectureConfig",
     "Config",
     "ConfigError",
     "Finding",
@@ -34,5 +37,6 @@ __all__ = [
     "load_config",
     "matches",
     "open_repo",
+    "parse_architecture",
     "parse_config",
 ]

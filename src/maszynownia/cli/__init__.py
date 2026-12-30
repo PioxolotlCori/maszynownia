@@ -73,7 +73,7 @@ def _parser() -> argparse.ArgumentParser:
     _root(check)
     check.set_defaults(run=commands.check)
 
-    baseline = sub.add_parser("baseline", help="record current U2/U3 violations in .masz/baseline.json")
+    baseline = sub.add_parser("baseline", help="record current U2/U3/L7 violations in .masz/baseline.json")
     baseline.add_argument("--write", action="store_true", required=True, help="write the file")
     _root(baseline)
     baseline.set_defaults(run=commands.baseline)

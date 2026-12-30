@@ -4,7 +4,7 @@ date: 2026-12-14
 decision-makers: [Piotr Maszlanka]
 consulted: []
 informed: []
-enforced-by: masz check L0, L1, L3-L6, U0-U7, U9
+enforced-by: masz check L0, L1, L3-L7, U0-U7, U9
 ---
 
 # ADR 0002: Reguły `masz check` - układ (L) i śledzenie ustaleń (U)
@@ -34,7 +34,7 @@ zmierzyć?
 
 ## Decision Outcome
 
-Wybrana opcja: L0, L1, L3-L6 (E0), U0-U6 (E1), U7 (E2.2) i U9 (N8, [ADR 0014](0014-samodzielnosc-i-klasy-z.md)), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
+Wybrana opcja: L0, L1, L3-L6 (E0), L7 (diagramy architektury, tylko po włączeniu), U0-U6 (E1), U7 (E2.2) i U9 (N8, [ADR 0014](0014-samodzielnosc-i-klasy-z.md)), `UNMEASURED` oblewa. Zasada: „nie zmierzono” nigdy nie znaczy „zaliczono”.
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
@@ -44,9 +44,13 @@ Wybrana opcja: L0, L1, L3-L6 (E0), U0-U6 (E1), U7 (E2.2) i U9 (N8, [ADR 0014](00
 | L4 | wyciekiem pamięci roboczej sesji do git | brak plików `.masz/tmp/**` w indeksie git i `git check-ignore --no-index` dla `.masz/tmp/` |
 | L5 | mieszaniem obowiązującego kontraktu z deltami i plikami pobocznymi oraz specyfikacją bez celu po archiwizacji | w `openspec/specs/` tylko pliki `<capability>/**/spec.md`. Nagłówek `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` w głównej specyfikacji to błąd. Błędem jest też tekst zastępczy `TBD - created by archiving`, który `openspec archive` wpisuje w `## Purpose` nowej zdolności. |
 | L6 | ADR-ami, do których nie da się odwołać ani ufać | nazwa `NNNN-slug.md`, numer unikalny, `status:` z MADR (`proposed`, `rejected`, `accepted`, `deprecated`, `superseded by ADR-NNNN`, `amended by ADR-NNNN` przy częściowej zmianie) we frontmatter |
+| L7 | dokumentem architektury bez diagramów albo z diagramem, który nie pokazuje, z czym usługa się łączy | tylko gdy `[architecture] enabled = true` (domyślnie wyłączona i wtedy nie ma jej w wyniku). Jest plik architektury (`doc`, domyślnie `docs/arch.md`); w sekcji składników (`components_heading`, razem z podsekcjami) co najmniej jeden `mermaid` typu `flowchart` albo `graph` z węzłem; w sekcji przepływu (`flow_heading`) `flowchart`/`graph` z węzłem albo `sequenceDiagram` z co najmniej jedną linią treści; nagłówek poziomu 2 lub niższego dopasowany po początku, bez wielkości liter. Każdy koniec połączenia z listy `connections` pliku `connections` (domyślnie `service.app.yaml`; `to` wymagane, `from` opcjonalne; `stos/składnik` to `składnik`, `ext:x` i `host:x` to `x`) widać na węźle lub ramce któregoś diagramu sekcji składników: w etykiecie, a w identyfikatorze tylko, gdy węzeł nie ma etykiety; jako całe słowo (`-` i kropka w środku należą do słowa), bez wielkości liter; opisy strzałek i komentarze się nie liczą. Gdy ten sam składnik jest w kilku końcach, węzeł albo ramka wokół niego nazywa też stos. Brak pliku połączeń: przy jawnym kluczu `connections` `UNMEASURED`; przy domyślnej ścieżce uwaga `note L7`, a błąd, gdy plik był w punkcie rozwidlenia z `--base`. Nieczytelny albo niezrozumiany plik połączeń, nieznany typ lub składnia diagramu (także w sekcji przepływu dla `flowchart`) i niezamknięty blok, komentarz albo ramka: `UNMEASURED`. Z `--base`: reguła włączona w punkcie rozwidlenia, a teraz wyłączona = błąd; zmienione `doc`, `connections` albo nagłówki = uwaga. Więcej niż 15 węzłów w diagramie to uwaga, nie błąd |
 
 Doprecyzowania względem pierwszej propozycji:
 
+- L7 czyta wycinek Mermaid i YAML własnymi czytnikami (zero zależności). Czytnik YAML rozumie mapy i listy blokowe i w
+  klamrach, zwykłe, cytowane i blokowe wartości oraz komentarze; kotwice, aliasy, znaczniki, kolejne dokumenty, klucz
+  `<<`, para w klamrach bez `: ` i zbyt głębokie zagnieżdżenie to `UNMEASURED`, jak wszystko inne spoza wycinka. Nagłówki sekcji i ścieżki są ustawieniami, bo zależą od repo.
 - L3 dopasowuje słowa ścieżki (podział na znakach innych niż litery i cyfry), a nie podciągi: `*todo*` jako podciąg
   trafia w „metodologia”, `*budowa*` w zwykłe howto o budowaniu obrazu. Dziennik budowy łapie `dziennik*`.
 - L5 łapie zastępczy cel nowej zdolności, bo pierwsze zamknięcie zostawiło go w obowiązującej specyfikacji;
@@ -59,7 +63,7 @@ Reguły śledzenia ustaleń (E1; konfiguracja w `[trace]` w `.masz/config.toml`)
 
 | Kod | Chroni przed | Mierzone |
 | --- | --- | --- |
-| U0 | długiem, który rośnie albo udaje, że jest | `.masz/baseline.json`: poprawny format, tylko U2/U3, brak nieaktualnych wpisów, brak nowych wpisów względem pliku w `--base` (niepusty plik bez `--base`: `UNMEASURED`); brak pliku w `--base` to wejście pod reguły tylko wtedy, gdy w `--base` nie ma też `.masz/config.toml` (jak w U7), a w repo już objętym regułami każdy wpis nowego pliku jest wzrostem |
+| U0 | długiem, który rośnie albo udaje, że jest | `.masz/baseline.json`: poprawny format, tylko U2/U3/L7, brak nieaktualnych wpisów, brak nowych wpisów względem pliku w `--base` (niepusty plik bez `--base`: `UNMEASURED`); brak pliku w `--base` to wejście pod reguły tylko wtedy, gdy w `--base` nie ma też `.masz/config.toml` (jak w U7), a w repo już objętym regułami każdy wpis nowego pliku jest wzrostem |
 | U1 | specyfikacją bez identyfikatorów i literówkami w formacie | w `openspec/specs/**/spec.md` i deltach otwartych zmian (`ADDED`, `MODIFIED`): dokładnie jedna linia `**ID**: PREFIKS-NNN` na wymaganie, co najmniej jeden scenariusz na wymaganie (OpenSpec odrzuca wymaganie bez scenariusza), ID unikalne, scenariusze `ID.n` należące do swojego wymagania i unikalne; `MODIFIED` powtarza ID wymagania z głównej specyfikacji (ADR 0004); dwie otwarte zmiany nie dodają tego samego ID; prefiks ID należy do jednej zdolności (dwie różne `specs/<cap>` z tym samym prefiksem = błąd) |
 | U2 | ustaleniem bez testu | każdy scenariusz z `openspec/specs/` ma znacznik `spec: ID` w plikach `[trace] tests` |
 | U3 | testem osieroconym po usunięciu lub zmianie wymagania | każdy znacznik wskazuje scenariusz z głównej specyfikacji albo z delty otwartej zmiany |
@@ -76,11 +80,16 @@ z `[repo] default_branch` (domyślnie `main`); gdy git jej nie czyta, L0 (`UNMEA
 
 ### Dług początkowy
 
-Repo, które wchodzi pod reguły z istniejącymi naruszeniami U2 lub U3, zapisuje je w pliku bazowym
+Repo, które wchodzi pod reguły z istniejącymi naruszeniami U2, U3 lub L7, zapisuje je w pliku bazowym
 `.masz/baseline.json` (`masz baseline --write`): lista wpisów `{"code", "path", "key"}`, gdzie `key` to identyfikator
-scenariusza. `masz check` nie zgłasza znalezisk z pliku bazowego, ale U0 zgłasza błąd, gdy plik bazowy rośnie
+scenariusza, a przy L7 brak: `file`, `components`, `flow` albo `connection:<koniec tak, jak zapisany w pliku połączeń>`. `masz check` nie zgłasza znalezisk z pliku bazowego, ale U0 zgłasza błąd, gdy plik bazowy rośnie
 względem `--base` (nowy wpis) albo zawiera wpis, którego naruszenie już nie występuje (trzeba go usunąć). Plik może
-więc tylko maleć. Inne reguły i `UNMEASURED` nie mogą trafić do pliku bazowego.
+więc tylko maleć. Inne reguły i `UNMEASURED` nie mogą trafić do pliku bazowego; wpisu reguły, która w tym przebiegu
+czegoś nie zmierzyła, `masz check` nie uznaje za naprawiony.
+
+L7 włącza się osobno, więc jej wejście liczy się tak samo jak wejście pod reguły: gdy konfiguracja w `--base` nie ma
+L7 włączonej, nowe wpisy L7 nie są wzrostem, a U0 wypisuje uwagę `note U0` z ich liczbą dla recenzenta. Wyłączenie włączonej reguły jest
+błędem L7; `.masz/config.toml` to plik bramki (U9), więc zmiana ustawień nie idzie razem z kodem.
 
 Pierwsze dodanie pliku razem z `.masz/config.toml` (w `--base` nie ma żadnego z nich) jest wejściem pod reguły
 i nie jest wzrostem; w repo, które ma już `.masz/config.toml`, nowy plik bazowy z wpisami jest wzrostem. Usunięcie pliku
@@ -94,7 +103,7 @@ w jednym PR i dodanie większego w następnym obchodzi tę zasadę; taki PR zmie
 
 ### Confirmation
 
-Testy w `tests/test_check.py` (L0, L1, L3-L6), `tests/test_trace.py` (U1-U4, U6), `tests/test_acceptance.py` (U0, U5)
+Testy w `tests/test_check.py` (L0, L1, L3-L6), `tests/test_architecture.py` (L7 i jej wpisy w pliku bazowym), `tests/test_trace.py` (U1-U4, U6), `tests/test_acceptance.py` (U0, U5)
 `tests/test_closing.py` (U1 bez scenariusza, U5 w archiwum, U6 zbudowana zmiana i notatka recenzji, U7),
 `tests/test_small.py` (U5 i `masz akceptuj` przy małej zmianie),
 `tests/test_zamknij.py` (`masz zamknij` i treść w U7)
