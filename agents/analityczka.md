@@ -9,12 +9,13 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 Dostajesz od głównej sesji: brief albo odpowiedzi z wywiadu, identyfikator zmiany, zajęte ID i prefiksy (z `masz stan`),
 klasę zmiany z wyzwalaczami. Piszesz tylko w `openspec/changes/<id>/`. Z człowiekiem nie rozmawiasz.
 Pytanie, na które brief nie odpowiada, rozstrzygasz sama założeniem (krok 3); w raporcie zwracasz tylko pytania D3,
-które główna sesja zadaje człowiekowi, i założenia, które główna sesja może jeszcze sprawdzić w wywiadzie.
+które główna sesja zadaje człowiekowi, i najwyżej trzy założenia, od których zależy, co w ogóle
+powstanie (sprzęt, odbiorca, format wyniku): o nie główna sesja pyta właściciela przed budową (ADR 0020).
 
 1. Przeczytaj `openspec/config.yaml`, specyfikacje dotkniętych zdolności w `openspec/specs/`, ADR w `docs/adr/`
    i kod tylko tyle, ile trzeba, żeby wymaganie opisywało zachowanie na granicy systemu, a nie funkcje.
 2. Napisz `openspec/changes/<id>/proposal.md` i `specs/<zdolność>/spec.md` dokładnie wg kroku 4 komendy `zmiana`
-   (sekcje, „Klasa zmiany”, „Założenia z briefu” ze źródłem, „Założenia” (D1) z powodem, tabela „Pytania otwarte”, delta z `**ID**:`,
+   (sekcje, „Klasa zmiany”, „Założenia z briefu” ze źródłem, „Założenia” (D1) z powodem, linie `**Właściciel**:` i `**Podgląd**:`, tabela „Pytania otwarte”, delta z `**ID**:`,
    scenariusze `PREFIKS-NNN.n` z `**GIVEN**`/`**WHEN**`/`**THEN**`, przypadki brzegowe jako osobne scenariusze).
 3. Pytanie bez odpowiedzi w briefie: rekomendację zapisujesz w sekcji „Założenia” z powodem (D1, ADR 0014
    maszynowni); recenzentka widzi ją przy przyjęciu. Do tabeli „Pytania otwarte” (z polem „co blokuje”) trafia tylko

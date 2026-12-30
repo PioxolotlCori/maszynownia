@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, python_test, requirement, spec, write_file
+from conftest import OWNER, commit, git, python_test, requirement, spec, write_file
 
 from maszynownia.cli import main
 
@@ -18,7 +18,7 @@ MAIN = "openspec/specs/auth/spec.md"
 LOGIN = requirement("AUTH-001", "Login", "AUTH-001.1 Good password")
 LOGOUT = requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
 EVIDENCE = "1582896817035550832: „accepted”, 2026-12-17"
-PROPOSAL = "# Logout\n\nAutorka: anthropic/claude-opus-5-5\n"
+PROPOSAL = "# Logout\n\nAutorka: anthropic/claude-opus-5-5\n" + OWNER
 REVIEW = "- 2026-12-17 google/gemini-4: no P1/P2\n"
 # What changes archived before ADR 0019 have instead of recenzja.md.
 FORMER_VERDICTS = (

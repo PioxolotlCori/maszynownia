@@ -24,6 +24,10 @@ a przyjęcie jest jedno (komenda `zmiana`). Powiedz to i skończ.
 4. Napisz `tasks.md`: pola wyboru `- [ ] 1.1 ...`. Każde zadanie podaje pliki, identyfikatory scenariuszy, które
    pokrywa (np. `(ABC-001.1, ABC-001.2)`), i polecenie, które sprawdza wynik. Każdy scenariusz delty musi wystąpić
    w co najmniej jednym zadaniu (U6). Najpierw test, potem kod.
+   - Zadanie z linii `**Podgląd**: po zadaniu 1.<n>` w `proposal.md` musi istnieć i dawać coś do obejrzenia (działająca
+     strona albo zrzut), a kolejność pierwszego kroku układasz pod nie (ADR 0020 maszynowni).
+   - Sprawdzenie ręczne (telefon, przeglądarki, klawiatura, wydruk) to zadanie w tym kroku, którego dotyczy, nie jedno
+     zbiorcze na końcu.
    - Identyfikatory scenariuszy stoją w linii zadania (`- [ ] ...`), nigdy w podpunkcie ani w opisie pod nim:
      U6 liczy tylko linie zadań, a identyfikator poza nimi zgłasza jako błąd.
 5. Klasa (ADR 0014 maszynowni): plan ma tylko zmiana Z2 albo Z3. Jeśli plan zmiany Z2 dokłada wyzwalacz Z3,

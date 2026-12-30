@@ -22,6 +22,11 @@ Zgodność ze specyfikacją (zmiana z katalogiem w `openspec/changes/`): każdy 
 `spec: <ID>`, który asertuje skutek z `THEN`; decyzje z `design.md` (Binds, Prevents) są w kodzie; pliki spoza planu
 to znalezisko.
 
+Przy recenzji specyfikacji i planu (ADR 0020 maszynowni) sprawdź też: czy `**Właściciel**: bez pytań` jest prawdą (założenie
+o sprzęcie, odbiorcy albo formacie wyniku bez źródła w briefie = P1), czy zmiana widoczna na ekranie ma `**Podgląd**`
+(„nie dotyczy” przy zmianie wyglądu = P1), czy powód w `**Podział**` jest prawdziwy i czy sprawdzenia ręczne nie czekają
+na koniec.
+
 Szukaj:
 
 - testów, które nie mogą oblać (brak asercji, asercja tautologiczna, mock zastępuje testowany kod);
@@ -51,4 +56,5 @@ opisano, to P1; migracja danych bez wyniku próby na sucho w opisie PR to P1; pr
 z dowodem w PR to P1.
 
 Każde znalezisko: priorytet (P1 - blokuje PR, P2 - poprawić w tej zmianie, P3 - do rozważenia), `plik:linia`, co
-jest nie tak, propozycja poprawki, oznaczenie [P] sprawdzone albo [H] hipoteza. Bez znalezisk: napisz „brak P1/P2”.
+jest nie tak, propozycja poprawki, oznaczenie [P] sprawdzone albo [H] hipoteza. Bez znalezisk: napisz „brak P1/P2” i co
+sprawdziłaś. Na końcu daj gotową notatkę: `znaleziono: ...; poprawiono: ...` albo `znaleziono: nic; sprawdzono: ...`.

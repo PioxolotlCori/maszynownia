@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, python_test, requirement, spec, write_file
+from conftest import OWNER, commit, git, python_test, requirement, spec, write_file
 from process import CHANGE, run
 
 from maszynownia.trace.merge import MergeError, merge
@@ -24,13 +24,16 @@ LOGIN = requirement("AUTH-001", "Login", "AUTH-001.1 Good password")
 RESET = requirement("AUTH-002", "Reset", "AUTH-002.1 Link is sent")
 LOGOUT = requirement("AUTH-003", "Logout", "AUTH-003.1 Session ends")
 STRICT = LOGIN.replace("MUST do Login", "MUST do Login twice")
-PROPOSAL = "# Change\n\n**Klasa**: Z2\n\nAutorka: anthropic/claude-opus-5-5\n\nSee [notes](../../../docs/howto/x.md).\n"
+PROPOSAL = (
+    "# Change\n\n**Klasa**: Z2\n\nAutorka: anthropic/claude-opus-5-5\n\nSee [notes](../../../docs/howto/x.md).\n"
+    + OWNER
+)
 SMALL = PROPOSAL.replace("**Klasa**", "**Tryb**: ma\u0142a\n\n**Klasa**")
 ADDED = "## ADDED Requirements\n\n" + LOGOUT
 MODIFIED = "## MODIFIED Requirements\n\n" + STRICT
 REMOVED = "## REMOVED Requirements\n\n### Requirement: Reset\n\n**Reason**: unused\n"
 BILLING = "## ADDED Requirements\n\n" + requirement("BILL-001", "Invoice", "BILL-001.1 Sent")
-REVIEW = ("--recenzja", "google/gemini-4: no P1/P2")
+REVIEW = ("--recenzja", "google/gemini-4: znaleziono: nic; sprawdzono: the whole diff")
 
 
 def today() -> str:
@@ -117,7 +120,7 @@ def test_closed_change_is_applied_and_green(
     assert not (managed / CHANGE).exists()
     assert blocks((managed / MAIN).read_text(encoding="utf-8")) == blocks(expected)
     note = (managed / archived() / "recenzja.md").read_text(encoding="utf-8")
-    assert f"- {today()} google/gemini-4: no P1/P2\n" in note
+    assert f"- {today()} {REVIEW[1]}\n" in note
     assert "[notes](../../../../docs/howto/x.md)" in (managed / archived() / "proposal.md").read_text(encoding="utf-8")
     assert check(managed, capsys, base) == ""
 

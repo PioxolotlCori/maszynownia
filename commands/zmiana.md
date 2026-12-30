@@ -31,7 +31,8 @@ każdy wyzwalacz Z3 = droga pełna), najwyżej 8 scenariuszy w delcie (`MODIFIED
 Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „jedno przyjęcie”:
 
 - `proposal.md` powstaje z szablonu `${CLAUDE_PLUGIN_ROOT}/templates/change/mala.md` (do 25 linii): po co, co się
-  zmienia, poza zakresem, dokładnie `**Tryb**: mała`, jedna linia `**Klasa**: Z2` (albo `Z1`) i `Autorka:`.
+  zmienia, poza zakresem, dokładnie `**Tryb**: mała`, jedna linia `**Klasa**: Z2` (albo `Z1`), `Autorka:`,
+  `**Właściciel**:` i `**Podgląd**:` (krok 2).
   Sekcji z kroku 4 nie dodajesz, linii zaczynającej się od `Klasa:` nie powtarzasz.
 - `tasks.md` (pola wyboru z identyfikatorami scenariuszy, jak w komendzie `plan` krok 4) powstaje razem z deltą.
   Bez `design.md`, `stan.md`, komendy `plan` i retrospektywy.
@@ -60,6 +61,16 @@ Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „j
      w `proposal.md` z powodem, a recenzentka widzi ją przy przyjęciu. `[D3]` tylko wtedy, gdy żadna odpowiedź
      nie jest bezpieczna bez człowieka (produkcja klienta albo krok, którego agentka nie może zrobić); takie pytanie idzie do tabeli „Pytania otwarte” z polem
      „co blokuje” (ID wymagania).
+   - Pytanie do właściciela przed budową (ADR 0020): wybierz założenia, od których zależy, co w ogóle powstanie (sprzęt,
+     odbiorca, format wyniku, rzecz droga do odwrócenia), i zadaj je jedną krótką wiadomością: najwyżej trzy pytania, każde
+     z rekomendacją. Założenia ze starej wersji programu sprawdź tak samo: to, że funkcja była, nie znaczy, że jest potrzebna.
+     W `proposal.md` zapisz dokładnie jedną linię `**Właściciel**: zapytano <RRRR-MM-DD>: <pytanie - odpowiedź>` albo
+     `**Właściciel**: bez pytań: <gdzie brief to rozstrzyga>`. Bez odpowiedzi rób części, które od niej nie zależą, a gdy takich nie ma,
+     idź za rekomendacją i wpisz „bez odpowiedzi, przyjęto ...”.
+   - Zmiana, którą właściciel zobaczy na ekranie: `**Podgląd**: po zadaniu 1.<n>` (zadanie z pierwszego kroku planu), inaczej
+     `**Podgląd**: nie dotyczy: <powód>`.
+   - Ponad 30 scenariuszy w delcie: podziel na mniejsze zmiany, każda osobno używalna i sprawdzona ręcznie przed zamknięciem.
+     Gdy się nie da: linia `**Podział**: <powód>`. `masz akceptuj` pilnuje tych linii.
    - Zakończ podsumowaniem w 6 liniach: problem, kogo dotyczy, co się zmienia, poza zakresem, ryzyko, jak sprawdzimy.
      Idź dalej od razu (D1); potwierdzeniem jest przyjęcie specyfikacji w kroku 6.
    - Zdolność, która nie ma specyfikacji w `openspec/specs/`, dostaje w delcie `ADDED` dla zachowania, którego
@@ -75,7 +86,7 @@ Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „j
    sesji i uruchom agentkę `analityczka` z briefem albo odpowiedziami z wywiadu, klasą z kroku 3 oraz zajętymi ID
    i prefiksami; agentka pisze pliki i sama je commituje. Pytania z jej raportu, na które człowiek może odpowiedzieć
    teraz, zadaj mu (krok 2) i uruchom ją ponownie. Pliki mają mieć:
-   - `proposal.md`: Why, What Changes, Capabilities, Impact; do tego podsumowanie z kroku 2, założenia z briefu
+   - `proposal.md`: Why, What Changes, Capabilities, Impact; linie `**Właściciel**:` i `**Podgląd**:` z kroku 2; do tego podsumowanie z kroku 2, założenia z briefu
      (jeśli były), „Założenia” (odpowiedzi D1 na pytania bez odpowiedzi, każda z powodem), „Klasa zmiany” (pierwsza linia sekcji
      dokładnie `**Klasa**: Z2` albo `**Klasa**: Z3`; dalej klasa,
      spełnione wyzwalacze, przy pliku bramki ocena „zaostrza, zmienia czy luzuje”, co podniosłoby klasę), poza
@@ -105,7 +116,7 @@ Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „j
      którego `masz` nie sprawdza; odmawia tylko, gdy `--kto` to model z linii `Autorka:` albo gdy tej linii nie ma.
      Ponowne przyjęcie zmienionej specyfikacji usuwa przyjęcie planu: plan trzeba przyjąć jeszcze raz.
    - Z3: ta sama recenzja jest recenzją bezpieczeństwa (co sprawdziła wobec każdego wyzwalacza - w notatce albo w opisie
-     PR; `masz` tego nie sprawdza). Właściciela nie pytasz.
+     PR; `masz` tego nie sprawdza). O przyjęcie właściciela nie pytasz.
    - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie
      specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
      `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.

@@ -34,6 +34,10 @@ pomijasz (decyzje bierzesz z `proposal.md`, a w kroku 1 nic nie zapisujesz), a j
    4. Odhacz zadanie w `tasks.md` (`- [x]`; odhaczenie nie zmienia sumy planu) dopiero, gdy każdy jego scenariusz ma
       test ze znacznikiem (U6); bez testu zostaje nieodhaczone. Zaktualizuj w `stan.md` licznik zadań i następny krok
       i zacommituj te pliki.
+   5. Po zadaniu z linii `**Podgląd**` w `proposal.md` orkiestratorka pokazuje właścicielowi zrzut albo działający podgląd,
+      z jednym pytaniem, co zmienić. Zadania, które nie zależą od wyglądu, robisz dalej; na kolejne ekrany czekasz
+      na odpowiedź, a uwagi wchodzą do planu (krok 5 niżej). Datę i odpowiedź zapisz od razu w `stan.md` (mała zmiana:
+      w `recenzja.md`); podasz je przy zamknięciu.
 4. Po ostatnim zadaniu uruchom jedną recenzję całego diffu: agentkę `recenzentka-jakosci` (tylko czyta) na innym
    modelu niż autorka (model podany wprost; inny dostawca mile widziany, nie wymagany). Sprawdza zgodność kodu i testów
    ze scenariuszami i planem, klasę wobec diffu (wyzwalacz spoza propozycji albo za niska klasa = P1) i, gdy diff
@@ -41,7 +45,7 @@ pomijasz (decyzje bierzesz z `proposal.md`, a w kroku 1 nic nie zapisujesz), a j
    osobowymi i przy każdej zmianie CI, wdrożenia albo bramek (ADR 0014). Recenzentka dostaje wynik `masz check --base`
    i rozstrzyga każdą linię `note U9` w notatce recenzji (poluzowanie = Z3). Znaleziska P1 i P2 popraw przez wykonawczynię
    (D1), o P3 zdecyduj sama i zapisz decyzję (D1). Wynik zapisz w `recenzja.md` w katalogu zmiany, np.
-   `- <RRRR-MM-DD> <dostawca/model>: brak P1/P2, <commit>` z rozstrzygnięciem każdej uwagi `note U9`
+   `- <RRRR-MM-DD> <dostawca/model>: znaleziono: <co>; poprawiono: <co>, <commit>` z rozstrzygnięciem każdej uwagi `note U9`
    (zwykła notatka; `masz` przy archiwum sprawdza tylko, że nie jest pusta). W `stan.md` zapisz budowę jako zakończoną.
    Zmiana z kompletem zadań jest zbudowana (`masz stan`: built) i `masz check` (U6) jest czerwone, dopóki nie
    zostanie zamknięta: `zamknij` idzie w tym samym PR, przed scaleniem.

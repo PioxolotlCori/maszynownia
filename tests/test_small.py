@@ -6,12 +6,12 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, python_test, requirement, spec, write_file
+from conftest import OWNER, commit, git, python_test, requirement, spec, write_file
 from process import CHANGE, DELTA, messages, run
 
 SMALL = "ma\u0142a"  # the Polish word of the mode line
 MODE = f"**Tryb**: {SMALL}"
-PROPOSAL = f"# Logout\n\n{MODE}\n\n**Klasa**: Z2\n\nAutorka: anthropic/claude-opus-5-5\n"
+PROPOSAL = f"# Logout\n\n{MODE}\n\n**Klasa**: Z2\n\nAutorka: anthropic/claude-opus-5-5\n{OWNER}"
 TASKS = "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n- [ ] 1.2 Docs\n"  # 1.2 keeps the change open
 # What a hand-written akceptacja.yaml looks like; the checksums do not matter for the conditions.
 FORGED = "".join(
