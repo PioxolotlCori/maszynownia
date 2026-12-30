@@ -32,10 +32,19 @@ from maszynownia.trace.found import find_markers
 from maszynownia.trace.gates import task_progress, uncovered_scenarios, untested_scenarios
 from maszynownia.trace.links import map_links, resolve, retarget
 from maszynownia.trace.merge import MergeError, changed_requirements, merge
+from maszynownia.trace.owner import closing_note, review_problem
 from maszynownia.trace.specs import ARCHIVE_DIR, CHANGES_DIR, SPECS_DIR, load_specs
 
 _CHANGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _REVIEW = "recenzja.md"
+
+
+@dataclass(frozen=True)
+class Notes:
+    """What the caller says about the review of the diff and about the preview for the owner (ADR 0020)."""
+
+    review: str
+    preview: str = ""
 
 
 class ClosingError(Exception):
@@ -303,17 +312,20 @@ def _start(repo: Repo, change: str, today: date) -> _Plan:
     return plan
 
 
-def close(repo: Repo, change: str, note: str, cel: list[str], today: date) -> str:
+def close(repo: Repo, change: str, notes: Notes, cel: list[str], today: date) -> str:
     """Close a built change and return the report for the caller; ClosingError writes nothing."""
     plan = _start(repo, change, today)
-    note = " ".join(note.split())
-    if not note:
-        raise ClosingError('--recenzja is "<who>: <result>" of the review of the diff')
+    note = " ".join(notes.review.split())
+    if problem := review_problem(note):
+        raise ClosingError(problem)
+    shown, problem = closing_note(repo, change, notes.preview)
+    if problem:
+        raise ClosingError(problem)
     entries = _accepted(repo, change)
     _built(repo, change)
     _merge_specs(repo, change, plan, _purposes(cel))
     specs = sorted(plan.writes)
-    texts = _move_files(repo, plan, f"- {today.isoformat()} {note}")
+    texts = _move_files(repo, plan, "\n".join(f"- {today.isoformat()} {line}" for line in (note, shown) if line))
     _new_sums(repo, plan, entries, texts)
     linkers = _linkers(repo, plan)
     _write(repo, plan)

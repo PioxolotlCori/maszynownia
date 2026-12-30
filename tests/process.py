@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import commit, requirement, write_file
+from conftest import OWNER, commit, requirement, write_file
 
 from maszynownia.cli import main
 
@@ -37,7 +37,7 @@ def messages(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> dict
 def make_change(root: Path, klass: str = "Z2", author: str = "anthropic/claude-opus-5-5") -> Path:
     """A change by `author` with proposal, delta and tasks, committed, nothing accepted yet."""
     write_file(root, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    write_file(root, CHANGE + "proposal.md", f"# Logout\n\n**Klasa**: {klass}\n")
+    write_file(root, CHANGE + "proposal.md", f"# Logout\n\n**Klasa**: {klass}\n{OWNER}")
     write_file(root, CHANGE + "stan.md", f"# Stan\n\nAutorka: `{author}`\n")
     write_file(root, CHANGE + "specs/auth/spec.md", DELTA)
     write_file(root, CHANGE + "tasks.md", "- [ ] 1.1 Logout endpoint (AUTH-002.1)\n")

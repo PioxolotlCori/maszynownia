@@ -19,6 +19,8 @@ i `recenzja.md`.
    ma P1/P2 (`buduj`, krok 4; jej wynik podasz w kroku 7), a tabela „Pytania do człowieka” w `stan.md` nie ma
    otwartych D3. Inaczej przerwij i wypisz, czego brakuje. Zadanie typu „zamknięcie” albo „archiwizacja”
    w `tasks.md` odhacz przed `masz zamknij`, inaczej polecenie odmówi.
+   Sprawdzenia ręcznego nie przenosisz do następnej zmiany: robisz je teraz albo wycofujesz przyjęcie i zmniejszasz
+   zakres (ADR 0020 maszynowni).
    Zamknięcie idzie w tym samym PR co budowa, przed scaleniem: zbudowana, niezamknięta zmiana oblewa U6.
 2. Sprzeczność `proposal.md` i `design.md` (zakres, zachowanie, klasa): wygrywa `design.md` tylko wtedy, gdy zapisuje
    decyzję z datą (kto, kiedy, co rozstrzygnął), przyjętą razem z planem. Inaczej zatrzymaj się i zadaj pytanie `[D3]` z obiema
@@ -38,13 +40,14 @@ i `recenzja.md`.
    plik jest historią i archiwizuje się razem ze zmianą.
 6. Decyzje z `design.md`, które mają obowiązywać dłużej niż zmiana, przenieś do nowych ADR w `docs/adr/` (MADR,
    `enforced-by`). Uzupełnij `docs/` tylko tam, gdzie zmiana dotyka opisanego zachowania.
-7. Zarchiwizuj: `masz zamknij <id> --recenzja "<dostawca/model>: <wynik>"`, przy nowej zdolności z
+7. Zarchiwizuj: `masz zamknij <id> --recenzja "<dostawca/model>: znaleziono: <co>; poprawiono: <co>"` (bez uwag:
+   `znaleziono: nic; sprawdzono: <co>`), przy zmianie z podglądem `--podglad "<data>: <co odpowiedział właściciel>"`, przy nowej zdolności z
    `--cel "<zdolność>: <jedno zdanie o jej celu>"` (z `proposal.md`, sekcja Why; po jednym `--cel` na zdolność).
    - Polecenie nakłada deltę na `openspec/specs/` (`REMOVED`, `MODIFIED` w miejscu, `ADDED` na końcu), przenosi
      katalog do `openspec/changes/archive/<data>-<id>/`, poprawia linki względne, liczy sumy w `akceptacja.yaml`
-     od nowa i dopisuje do `recenzja.md` linię `- <data> <kto>: <wynik>`. Commita nie robi.
+     od nowa i dopisuje do `recenzja.md` linię `- <data> <kto>: <wynik>` i drugą o podglądzie. Commita nie robi.
    - Odmawia i niczego nie zapisuje, gdy brakuje przyjęcia albo jest nieaktualne, zadanie nie jest odhaczone,
-     scenariusz nie ma zadania albo testu lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
+     scenariusz nie ma zadania albo testu, notatka nie mówi, co znaleziono, brak `--podglad` przy zmianie z podglądem lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
    - Pliki wymienione jako „still points at” linkują do starego katalogu: popraw je sama.
    - Delta z `RENAMED`: tylko `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo), a `recenzja.md`
      zapisz wcześniej sama; przy nowej zdolności zastąp `TBD - created by archiving ...` jej celem.

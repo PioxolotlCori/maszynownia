@@ -36,6 +36,10 @@ def repo(tmp_path: Path) -> Path:
     return tmp_path
 
 
+# Lines every proposal needs before it is accepted (ADR 0020).
+OWNER = "\n**W\u0142a\u015bciciel**: bez pyta\u0144: the brief says it\n\n**Podgl\u0105d**: nie dotyczy: no page\n"
+
+
 def write_file(root: Path, name: str, text: str = "x\n") -> None:
     path = root / name
     path.parent.mkdir(parents=True, exist_ok=True)

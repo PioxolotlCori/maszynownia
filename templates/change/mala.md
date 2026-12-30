@@ -6,6 +6,10 @@
 
 Autorka: `<dostawca>/<model>`
 
+**Właściciel**: `zapytano <RRRR-MM-DD>: <pytanie - odpowiedź>` albo `bez pytań: <gdzie brief to rozstrzyga>`
+
+**Podgląd**: `po zadaniu 1.<n>` albo `nie dotyczy: <powód>`
+
 ## Po co
 
 Jedno, dwa zdania: problem i kogo dotyczy.

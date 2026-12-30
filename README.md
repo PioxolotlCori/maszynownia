@@ -114,7 +114,7 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
 - Mała zmiana ([ADR 0019](docs/adr/0019-uproszczenie.md)): linia `**Tryb**: mała` w `proposal.md`, klasa Z1 albo Z2,
   najwyżej 8 scenariuszy, bez `REMOVED` i `RENAMED`; ma `proposal.md`
   ([szablon](templates/change/mala.md)), deltę i `tasks.md`, a przyjmuje ją jedno `masz akceptuj` bez `--etap`.
-- `masz zamknij <zmiana> --recenzja "<kto>: <wynik>" [--cel "<zdolność>: <zdanie>"]` - zamknięcie zbudowanej zmiany
+- `masz zamknij <zmiana> --recenzja "<kto>: znaleziono: <co>; poprawiono: <co>" [--podglad "<notatka>"] [--cel "<zdolność>: <zdanie>"]` - zamknięcie zbudowanej zmiany
   ([ADR 0019](docs/adr/0019-uproszczenie.md)): nakłada deltę na specyfikację główną, przenosi zmianę do archiwum,
   poprawia linki względne, przelicza sumy i zapisuje `recenzja.md`. Odmawia bez zapisu, gdy zmiana nie jest gotowa;
   commita nie robi. `--cel` jest potrzebne dla nowej zdolności, a delta z `RENAMED` wymaga `openspec archive`.

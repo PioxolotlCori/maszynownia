@@ -52,7 +52,13 @@ def _add_zamknij(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> No
         "zamknij", help="apply a built change to the main spec and archive it (ADR 0019); commits nothing"
     )
     zamknij.add_argument("change", help="change ID (directory under openspec/changes/)")
-    zamknij.add_argument("--recenzja", required=True, help='"<who>: <result>" of the review of the diff')
+    zamknij.add_argument(
+        "--recenzja",
+        required=True,
+        help='review of the diff: "<who>: znaleziono: <what>; poprawiono: <what>", '
+        'or "<who>: znaleziono: nic; sprawdzono: <what>"',
+    )
+    zamknij.add_argument("--podglad", default="", help="when the owner saw the change and the answer (ADR 0020)")
     zamknij.add_argument(
         "--cel", action="append", default=[], help='"<capability>: <sentence>" for a new capability (repeatable)'
     )

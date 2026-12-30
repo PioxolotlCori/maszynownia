@@ -9,7 +9,7 @@ from maszynownia.common import Config, Repo, RuleResult, TraceConfig
 from maszynownia.trace.accept import accept, withdraw
 from maszynownia.trace.acceptance import AcceptanceError
 from maszynownia.trace.baseline import BASELINE_PATH, apply_baseline, render_baseline
-from maszynownia.trace.closing import ClosingError, close
+from maszynownia.trace.closing import ClosingError, Notes, close
 from maszynownia.trace.contract import STATUS_SCHEMA, status_payload
 from maszynownia.trace.coverage import check_markers_known, check_results, check_scenarios_tested
 from maszynownia.trace.found import find_markers
@@ -77,6 +77,7 @@ __all__ = [
     "STATUS_SCHEMA",
     "AcceptanceError",
     "ClosingError",
+    "Notes",
     "accept",
     "close",
     "load_cases",

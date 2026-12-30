@@ -1,7 +1,8 @@
 """`masz akceptuj`: records who accepted the spec or plan of a change, with a note (ADR 0006, 0019).
 
-The note (`--dowod`) is any text and is not verified. The one check is a guard against a mistake: the model that wrote
-the change (its `Autorka:` line) does not accept it. CI does not repeat that check.
+The note (`--dowod`) is any text and is not verified. The checks guard against a mistake: the model that wrote the
+change (its `Autorka:` line) does not accept it, and proposal.md says what the owner was asked and when the change
+is shown (ADR 0020). CI does not repeat them.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
+from maszynownia.trace.owner import plan_problems, spec_problems
 from maszynownia.trace.small import MODE_LINE, is_small, mode_problems, small_problems
 from maszynownia.trace.specs import load_specs
 
@@ -87,6 +89,8 @@ def _spec_problems(repo: Repo, change: str, sums: dict[str, str]) -> list[str]:
     problems = []
     if "proposal.md" not in sums:
         problems.append("proposal.md is missing")
+    else:
+        problems.extend(spec_problems(repo, change))
     if not any(name.startswith("specs/") for name in sums):
         problems.append("no delta spec under specs/<capability>/spec.md")
     docs = load_specs(repo)
@@ -99,6 +103,7 @@ def _plan_problems(repo: Repo, change: str, sums: dict[str, str]) -> list[str]:
     problems = []
     if "tasks.md" not in sums:
         problems.append("tasks.md is missing")
+    problems.extend(plan_problems(repo, change))
     problems.extend(f.line() for f in uncovered_scenarios(repo, change, load_specs(repo)))
     return problems
 

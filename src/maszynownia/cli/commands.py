@@ -27,6 +27,7 @@ from maszynownia.layout import check_architecture, run_layout_rules
 from maszynownia.trace import (
     AcceptanceError,
     ClosingError,
+    Notes,
     accept,
     close,
     load_cases,
@@ -135,7 +136,7 @@ def zamknij(args: argparse.Namespace) -> int:
     except SetupError as exc:
         return _fail(exc)
     try:
-        print(close(repo, args.change, args.recenzja, args.cel, datetime.now(UTC).date()))
+        print(close(repo, args.change, Notes(args.recenzja, args.podglad), args.cel, datetime.now(UTC).date()))
     except ClosingError as exc:
         print(f"masz zamknij: {exc}", file=sys.stderr)
         return 1

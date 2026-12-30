@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
-from conftest import commit, git, python_test, requirement, spec, write_file
+from conftest import OWNER, commit, git, python_test, requirement, spec, write_file
 
 from maszynownia.cli import main
 
@@ -31,7 +31,7 @@ def findings(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> list
 def change(repo: Path) -> Path:
     """A change with proposal, delta, design and tasks, committed (nothing accepted yet)."""
     write_file(repo, ".masz/config.toml", '[trace]\njunit = "optional"\n')
-    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z2\n")
+    write_file(repo, CHANGE + "proposal.md", "# Logout\n\n**Klasa**: Z2\n" + OWNER)
     write_file(repo, CHANGE + "stan.md", "# Stan\n\nAutorka: `anthropic/claude-opus-5-5`\n")
     write_file(repo, CHANGE + "specs/auth/spec.md", DELTA)
     write_file(repo, CHANGE + "design.md", "# Design\n")
@@ -181,7 +181,7 @@ def test_author_line_of_the_proposal_counts_without_one_in_stan(
 ) -> None:
     """Defect: a change without stan.md cannot be accepted, or its author in proposal.md accepts it."""
     (change / CHANGE / "stan.md").unlink()
-    write_file(change, CHANGE + "proposal.md", "# Logout\n\nAutorka: anthropic/claude-opus-5-5\n")
+    write_file(change, CHANGE + "proposal.md", "# Logout\n\nAutorka: anthropic/claude-opus-5-5\n" + OWNER)
     assert accept(change, capsys, "spec", kto="claude-opus-5-5")[0] == 1
     assert accept(change, capsys, "spec", kto="claude-sonnet-5")[0] == 0
 

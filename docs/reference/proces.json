@@ -9,7 +9,7 @@
       "produces": ["proposal.md (klasa Z1-Z3, założenia, pytania otwarte)", "delta specyfikacji z ID wymagań i scenariuszy", "stan.md (z linią Autorka: dostawca i model)", "mała zmiana: proposal.md z linią Tryb: mała, delta i tasks.md, bez stan.md"],
       "closes": "przyjęcie specyfikacji: recenzja na innym modelu niż autorka, przy Z3 bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis z notatką przez orkiestratorkę; mała zmiana: jedno przyjęcie specyfikacji i planu (masz akceptuj bez --etap), bez etapu plan",
       "acceptance": "spec",
-      "adr": ["0004", "0006", "0012", "0014", "0017", "0019"]
+      "adr": ["0004", "0006", "0012", "0014", "0017", "0019", "0020"]
     },
     {
       "id": "plan",
@@ -18,7 +18,7 @@
       "produces": ["design.md (decyzje, pliki, ryzyka, wycofanie)", "tasks.md (zadania z ID scenariuszy)"],
       "closes": "przyjęcie planu: recenzja na innym modelu niż autorka, przy Z3 bezpieczeństwa, przy produkcji klienta odpowiedź właściciela (D3); zapis z notatką przez orkiestratorkę",
       "acceptance": "plan",
-      "adr": ["0006", "0009", "0014", "0017", "0019"]
+      "adr": ["0006", "0009", "0014", "0017", "0019", "0020"]
     },
     {
       "id": "buduj",
@@ -27,7 +27,7 @@
       "produces": ["testy ze znacznikiem spec: i kod, zadanie po zadaniu, commit agentki", "recenzja całego diffu na innym modelu niż autorka (recenzja.md): zgodność ze scenariuszami, zawsze klasa wobec diffu i pliki CI, wdrożenia i bramek; przy Z3, Z2 z siecią lub danymi osobowymi i zmianach CI, wdrożenia albo bramek także bezpieczeństwo"],
       "closes": "wszystkie zadania odhaczone (zmiana zbudowana: masz stan built), recenzja diffu bez P1 i P2",
       "acceptance": null,
-      "adr": ["0005", "0014", "0019"]
+      "adr": ["0005", "0014", "0019", "0020"]
     },
     {
       "id": "zamknij",
@@ -108,6 +108,7 @@
     {"number": "0016", "file": "docs/adr/0016-wersje-zasad.md", "title": "Wersje zasad przypięte w repo, „dirty” przy nowszych", "status": "accepted"},
     {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "amended by ADR-0019"},
     {"number": "0018", "file": "docs/adr/0018-godot-gut-i-skaner-gdscript.md", "title": "Godot - GUT i własny skaner GDScript", "status": "amended by ADR-0019"},
-    {"number": "0019", "file": "docs/adr/0019-uproszczenie.md", "title": "Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad", "status": "accepted"}
+    {"number": "0019", "file": "docs/adr/0019-uproszczenie.md", "title": "Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad", "status": "amended by ADR-0020"},
+    {"number": "0020", "file": "docs/adr/0020-pytanie-i-podglad.md", "title": "Właściciel pytany przed budową, wczesny podgląd, treściwa notatka recenzji", "status": "accepted"}
   ]
 }

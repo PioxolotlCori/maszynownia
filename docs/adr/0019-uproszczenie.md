@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: amended by ADR-0020
 date: 2026-12-26
 decision-makers: [Piotr Maszlanka]
 consulted: []
