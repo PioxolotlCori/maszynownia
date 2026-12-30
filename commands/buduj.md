@@ -39,13 +39,13 @@ pomijasz (decyzje bierzesz z `proposal.md`, a w kroku 1 nic nie zapisujesz), a j
       na odpowiedź, a uwagi wchodzą do planu (krok 5 niżej). Datę i odpowiedź zapisz od razu w `stan.md` (mała zmiana:
       w `recenzja.md`); podasz je przy zamknięciu.
 4. Po ostatnim zadaniu uruchom jedną recenzję całego diffu: agentkę `recenzentka-jakosci` (tylko czyta) na innym
-   modelu niż autorka (model podany wprost; inny dostawca mile widziany, nie wymagany). Sprawdza zgodność kodu i testów
+   modelu niż autorka (model podany wprost; inny dostawca, dopóki jest jego limit; jego brak niczego nie wstrzymuje). Sprawdza zgodność kodu i testów
    ze scenariuszami i planem, klasę wobec diffu (wyzwalacz spoza propozycji albo za niska klasa = P1) i, gdy diff
    dotyka CI, wdrożenia albo bramek, czy nie luzują reguł; tryb bezpieczeństwa przy Z3, przy Z2 z siecią lub danymi
    osobowymi i przy każdej zmianie CI, wdrożenia albo bramek (ADR 0014). Recenzentka dostaje wynik `masz check --base`
    i rozstrzyga każdą linię `note U9` w notatce recenzji (poluzowanie = Z3). Znaleziska P1 i P2 popraw przez wykonawczynię
    (D1), o P3 zdecyduj sama i zapisz decyzję (D1). Wynik zapisz w `recenzja.md` w katalogu zmiany, np.
-   `- <RRRR-MM-DD> <dostawca/model>: znaleziono: <co>; poprawiono: <co>, <commit>` z rozstrzygnięciem każdej uwagi `note U9`
+   `- <RRRR-MM-DD> <dostawca/model>: znaleziono: <co>; poprawiono: <co>, <commit>` (przy Z3 także `; bezpieczeństwo: <co sprawdzono i wynik>`) z rozstrzygnięciem każdej uwagi `note U9`
    (zwykła notatka; `masz` przy archiwum sprawdza tylko, że nie jest pusta). W `stan.md` zapisz budowę jako zakończoną.
    Zmiana z kompletem zadań jest zbudowana (`masz stan`: built) i `masz check` (U6) jest czerwone, dopóki nie
    zostanie zamknięta: `zamknij` idzie w tym samym PR, przed scaleniem.

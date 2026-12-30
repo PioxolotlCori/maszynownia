@@ -41,13 +41,13 @@ i `recenzja.md`.
 6. Decyzje z `design.md`, które mają obowiązywać dłużej niż zmiana, przenieś do nowych ADR w `docs/adr/` (MADR,
    `enforced-by`). Uzupełnij `docs/` tylko tam, gdzie zmiana dotyka opisanego zachowania.
 7. Zarchiwizuj: `masz zamknij <id> --recenzja "<dostawca/model>: znaleziono: <co>; poprawiono: <co>"` (bez uwag:
-   `znaleziono: nic; sprawdzono: <co>`), przy zmianie z podglądem `--podglad "<data>: <co odpowiedział właściciel>"`, przy nowej zdolności z
+   `znaleziono: nic; sprawdzono: <co>`), przy Z3 z dopiskiem `; bezpieczeństwo: <co sprawdzono i wynik>`, przy zmianie z podglądem `--podglad "<data>: <co odpowiedział właściciel>"`, przy nowej zdolności z
    `--cel "<zdolność>: <jedno zdanie o jej celu>"` (z `proposal.md`, sekcja Why; po jednym `--cel` na zdolność).
    - Polecenie nakłada deltę na `openspec/specs/` (`REMOVED`, `MODIFIED` w miejscu, `ADDED` na końcu), przenosi
      katalog do `openspec/changes/archive/<data>-<id>/`, poprawia linki względne, liczy sumy w `akceptacja.yaml`
      od nowa i dopisuje do `recenzja.md` linię `- <data> <kto>: <wynik>` i drugą o podglądzie. Commita nie robi.
    - Odmawia i niczego nie zapisuje, gdy brakuje przyjęcia albo jest nieaktualne, zadanie nie jest odhaczone,
-     scenariusz nie ma zadania albo testu, notatka nie mówi, co znaleziono, brak `--podglad` przy zmianie z podglądem lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
+     scenariusz nie ma zadania albo testu, notatka nie mówi, co znaleziono (przy Z3 także wyniku recenzji bezpieczeństwa), brak `--podglad` przy zmianie z podglądem lub delty nie da się nałożyć. Usuń przyczynę; nie przenoś plików ręcznie.
    - Pliki wymienione jako „still points at” linkują do starego katalogu: popraw je sama.
    - Delta z `RENAMED`: tylko `openspec archive <id> --yes` (wersja OpenSpec przypięta w repo), a `recenzja.md`
      zapisz wcześniej sama; przy nowej zdolności zastąp `TBD - created by archiving ...` jej celem.

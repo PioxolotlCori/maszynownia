@@ -110,14 +110,15 @@ Mała zmiana idzie przez kroki 1-5 z tymi różnicami, a zamiast kroku 6 ma „j
 6. Zmiana pełna: zakończ przyjęciem specyfikacji wg klasy (ADR 0006 i 0014 maszynowni); bez niego nie ma planu ani budowy.
    Podsumowanie: wymagania jako `ID + zdanie + liczba scenariuszy`, założenia, poza zakresem, pytania otwarte D3.
    - Z2 i Z3: sesja kończy się prośbą do orkiestratorki o recenzję specyfikacji na innym modelu niż autorka (osobna
-     sesja, tylko do odczytu, model podany wprost; inny dostawca mile widziany, nie wymagany, ADR 0019). Przy
+     sesja, tylko do odczytu, model podany wprost; inny dostawca, dopóki jest jego limit; jego brak niczego nie wstrzymuje, ADR 0021). Przy
      zastrzeżeniach poprawiasz pliki i prosisz o ponowną recenzję. Po przyjęciu orkiestratorka zapisuje
-     `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod "<wynik, data, uwagi>"`. Notatka to zwykły tekst,
-     którego `masz` nie sprawdza; odmawia tylko, gdy `--kto` to model z linii `Autorka:` albo gdy tej linii nie ma.
+     `masz akceptuj <id> --etap spec --kto <dostawca/model> --dowod "<wynik, data, uwagi>"`. Notatka to zwykły tekst.
+     `masz` odmawia, gdy `--kto` to model z linii `Autorka:` (także zapisany inaczej), gdy tej linii nie ma albo gdy przy Z3 brak wyniku
+     recenzji bezpieczeństwa.
      Ponowne przyjęcie zmienionej specyfikacji usuwa przyjęcie planu: plan trzeba przyjąć jeszcze raz.
-   - Z3: ta sama recenzja jest recenzją bezpieczeństwa (co sprawdziła wobec każdego wyzwalacza - w notatce albo w opisie
-     PR; `masz` tego nie sprawdza). O przyjęcie właściciela nie pytasz.
+   - Z3: ta sama recenzja jest recenzją bezpieczeństwa (co sprawdziła wobec każdego wyzwalacza). W `--dowod` dopisz
+     `; bezpieczeństwo: <co sprawdzono i wynik>`; bez tego, albo bez czytelnej linii `**Klasa**`, `masz akceptuj` odmawia. O przyjęcie właściciela nie pytasz.
    - Zmiana z produkcją klienta (wyzwalacz Z3 „produkcja klienta i jej zapas”): pytanie `[D3]` o przyjęcie
      specyfikacji; właściciel odpowiada w kanale rozmowy, orkiestratorka zapisuje
-     `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.
+     `masz akceptuj <id> --etap spec --kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>; bezpieczeństwo: <wynik recenzji>"`.
    Przyjęcie zapisuje orkiestratorka (albo człowiek), nie sesja, która pisała specyfikację. Odpowiedzi na pytania otwarte ani scalenie PR nie są przyjęciem specyfikacji.

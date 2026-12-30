@@ -39,8 +39,8 @@ def small(repo: Path) -> Path:
     return repo
 
 
-def accept(root: Path, capsys: pytest.CaptureFixture[str], *args: str) -> tuple[int, str]:
-    return run(root, capsys, "akceptuj", "logout", "--kto", "Owner", "--dowod", "review: ok", *args)
+def accept(root: Path, capsys: pytest.CaptureFixture[str], *args: str, note: str = "review: ok") -> tuple[int, str]:
+    return run(root, capsys, "akceptuj", "logout", "--kto", "Owner", "--dowod", note, *args)
 
 
 def u5(root: Path, capsys: pytest.CaptureFixture[str]) -> list[str]:
@@ -149,13 +149,14 @@ def test_small_change_takes_no_stage_and_withdraws_both(small: Path, capsys: pyt
 
 def test_small_change_that_grew_needs_its_plan_accepted_again(small: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Defect: a small change turned into a full Z3 one keeps the plan acceptance of the short path."""
+    secure = "bezpiecze\u0144stwo: tokens, no findings"  # Z3 needs it (ADR 0021)
     assert accept(small, capsys)[0] == 0
     write_file(small, CHANGE + "proposal.md", PROPOSAL.replace(MODE + "\n\n", "").replace("Z2", "Z3"))
-    assert accept(small, capsys, "--etap", "spec")[0] == 0
+    assert accept(small, capsys, "--etap", "spec", note=secure)[0] == 0
     assert "plan:" not in (small / CHANGE / "akceptacja.yaml").read_text(encoding="utf-8")
     build(small)
     assert any("plan" in line for line in u5(small, capsys))
-    assert accept(small, capsys, "--etap", "plan")[0] == 0
+    assert accept(small, capsys, "--etap", "plan", note=secure)[0] == 0
     assert u5(small, capsys) == []
 
 

@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0019
+status: amended by ADR-0019, ADR-0021
 date: 2026-12-20
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: masz akceptuj i U5 (werdykt przy Z3 tylko od innego dostawcy, bez r
 ---
 
 # ADR 0017: Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić
+
+Zmieniony przez [ADR 0021](0021-inny-model-wystarcza.md) (2026-12-30): Z3 nie czeka na innego dostawcę, wystarcza recenzja
+bezpieczeństwa na innym modelu niż autorka, a jej wynik `masz` znów wymaga w notatce.
 
 Zmieniony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
 Z3 recenzuje inny model niż autorka (dostawca dowolny), a `masz` nie sprawdza sekcji bezpieczeństwa; reszta bez zmian.

@@ -28,9 +28,7 @@ _REVIEW = re.compile(
 )
 _SHOWN = re.compile(r"\d{4}-\d{2}-\d{2}: \S.*")
 # Text left from a template or a command, not any `<...>`: a question may name a tag or compare numbers.
-_TEMPLATE = re.compile(
-    r"<(?:RRRR-MM-DD|data|pytanie|gdzie|pow\u00f3d|notatka|dostawca|kto|co|n)\b[^>]*>", re.IGNORECASE
-)
+TEMPLATE = re.compile(r"<(?:RRRR-MM-DD|data|pytanie|gdzie|pow\u00f3d|notatka|dostawca|kto|co|n)\b[^>]*>", re.IGNORECASE)
 
 
 def _values(repo: Repo, change: str, name: str) -> list[str]:
@@ -41,7 +39,7 @@ def _values(repo: Repo, change: str, name: str) -> list[str]:
     start = name + ":"
     lines = (line.replace("<!>", "") for line in prose(repo.read(path)))
     found = [line[len(start) :].strip().strip("`").strip() for line in lines if line.startswith(start)]
-    return ["" if _TEMPLATE.search(value) else value for value in found]
+    return ["" if TEMPLATE.search(value) else value for value in found]
 
 
 def _one_of(repo: Repo, change: str, name: str, allowed: tuple[re.Pattern[str], ...], hint: str) -> list[str]:
@@ -96,7 +94,7 @@ def plan_problems(repo: Repo, change: str) -> list[str]:
 
 def review_problem(note: str) -> str | None:
     """Why the note on the review of the diff does not say what the review found."""
-    if _REVIEW.fullmatch(note) and not _TEMPLATE.search(note):
+    if _REVIEW.fullmatch(note) and not TEMPLATE.search(note):
         return None
     return (
         '--recenzja is "<who>: znaleziono: <what>; poprawiono: <what>" '
@@ -107,7 +105,7 @@ def review_problem(note: str) -> str | None:
 def closing_note(repo: Repo, change: str, preview: str) -> tuple[str, str | None]:
     """The line on the preview for the review note, and why the change cannot be closed without it."""
     task, preview = preview_task(repo, change), " ".join(preview.split())
-    if preview and _SHOWN.fullmatch(preview) and not _TEMPLATE.search(preview):
+    if preview and _SHOWN.fullmatch(preview) and not TEMPLATE.search(preview):
         return f"{PREVIEW_LINE}: {preview}", None
     if task is None and not preview:
         return "", None

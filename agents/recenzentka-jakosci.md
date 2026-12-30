@@ -57,4 +57,5 @@ z dowodem w PR to P1.
 
 Każde znalezisko: priorytet (P1 - blokuje PR, P2 - poprawić w tej zmianie, P3 - do rozważenia), `plik:linia`, co
 jest nie tak, propozycja poprawki, oznaczenie [P] sprawdzone albo [H] hipoteza. Bez znalezisk: napisz „brak P1/P2” i co
-sprawdziłaś. Na końcu daj gotową notatkę: `znaleziono: ...; poprawiono: ...` albo `znaleziono: nic; sprawdzono: ...`.
+sprawdziłaś. Na końcu daj gotową notatkę: `znaleziono: ...; poprawiono: ...` albo `znaleziono: nic; sprawdzono: ...`,
+w trybie bezpieczeństwa z dopiskiem `; bezpieczeństwo: <co sprawdzono i wynik>`.

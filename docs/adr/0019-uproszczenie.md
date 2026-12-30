@@ -1,5 +1,5 @@
 ---
-status: amended by ADR-0020
+status: amended by ADR-0020, ADR-0021
 date: 2026-12-26
 decision-makers: [Piotr Maszlanka]
 consulted: []
@@ -8,6 +8,9 @@ enforced-by: masz check U2-U7, U9 i masz akceptuj w nowej postaci, masz zamknij 
 ---
 
 # ADR 0019: Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad
+
+Zmieniony przez [ADR 0021](0021-inny-model-wystarcza.md) (2026-12-30): `.masz/zalegle-recenzje.md` zostaje tam, gdzie jest, nazwy
+modeli porównuje się dokładniej, a notatka przy Z3 mówi o wyniku recenzji bezpieczeństwa.
 
 Zastępuje w całości [ADR 0008](0008-kontrakt-tury.md) (tury), [ADR 0013](0013-opis-stanu-zastanego.md) (opis stanu
 zastanego) i [ADR 0015](0015-recenzja-zastepcza.md) (recenzja zastępcza). Zmienia częściowo

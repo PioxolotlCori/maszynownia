@@ -53,13 +53,13 @@
     {
       "id": "spec",
       "covers": ["proposal.md", "specs/**/spec.md"],
-      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <notatka z recenzji; produkcja klienta: wiadomość, cytat, data>",
+      "command": "masz akceptuj <zmiana> --etap spec --kto <dostawca/model albo imię> --dowod <notatka z recenzji; produkcja klienta: wiadomość, cytat, data; przy Z3 także bezpieczeństwo: co sprawdzono i wynik>",
       "adr": "0006"
     },
     {
       "id": "plan",
       "covers": ["design.md", "tasks.md"],
-      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <notatka z recenzji; produkcja klienta: wiadomość, cytat, data>",
+      "command": "masz akceptuj <zmiana> --etap plan --kto <dostawca/model albo imię> --dowod <notatka z recenzji; produkcja klienta: wiadomość, cytat, data; przy Z3 także bezpieczeństwo: co sprawdzono i wynik>",
       "adr": "0006"
     }
   ],
@@ -83,7 +83,7 @@
   "risk_classes": [
     {"id": "Z1", "triggers": "brak zmiany zachowania: dokumentacja, testy, refaktor przy niezmienionych testach, narzędzia deweloperskie i ich zależności, zaostrzenie kontroli", "process": "bez komendy zmiana; zwykły PR; recenzja całego diffu na innym modelu niż autorka (klasa wobec diffu, pliki CI, wdrożenia i bramek)", "merge": "agent po zielonym CI i recenzji diffu na innym modelu niż autorka bez P1 i P2"},
     {"id": "Z2", "triggers": "zmiana zachowania (delta specyfikacji), nowa lub podbita zależność runtime, nowe połączenie sieciowe, port lub endpoint, nowe dane osobowe, migracja schematu bez zmiany i usuwania istniejących danych, z drogą wstecz, zmiana CI lub wdrożenia poza produkcją klienta, która niczego nie luzuje", "process": "ze zmianą zachowania: zmiana, przyjęcie spec po recenzji na innym modelu niż autorka, plan, przyjęcie planu tak samo, buduj, zamknij; recenzja całego diffu; bez zmiany zachowania: ścieżka krótka (mały PR, recenzja całego diffu na innym modelu); bezpieczeństwo przy sieci, danych osobowych i zmianach CI, wdrożenia albo bramek", "merge": "agent po zielonym CI i recenzji bez P1 i P2"},
-    {"id": "Z3", "triggers": "sekrety, migracja danych zmieniająca lub usuwająca istniejące dane albo bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2 (także ścieżka krótka bez zmiany zachowania); specyfikację i plan przyjmuje recenzja bezpieczeństwa na innym modelu niż autorka (ADR 0019), przy produkcji klienta właściciel (D3); recenzja bezpieczeństwa całego diffu", "merge": "agent po zielonym CI i recenzji bezpieczeństwa na innym modelu niż autorka bez P1 i P2, z polem „Z3: co i dlaczego” w opisie PR; migracja danych po próbie na sucho z wynikiem w opisie PR; poluzowanie kontroli z powodem, ryzykiem i wyzwalaczem powrotu; produkcja klienta po jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011)"}
+    {"id": "Z3", "triggers": "sekrety, migracja danych zmieniająca lub usuwająca istniejące dane albo bez drogi wstecz, produkcja klienta i jej zapas, uprawnienia, osłabienie kontroli sprawdzających agenta", "process": "jak Z2 (także ścieżka krótka bez zmiany zachowania); specyfikację i plan przyjmuje recenzja bezpieczeństwa na innym modelu niż autorka (ADR 0019 i 0021; dostawca dowolny), przy produkcji klienta właściciel (D3); recenzja bezpieczeństwa całego diffu", "merge": "agent po zielonym CI i recenzji bezpieczeństwa na innym modelu niż autorka bez P1 i P2, z polem „Z3: co i dlaczego” w opisie PR; migracja danych po próbie na sucho z wynikiem w opisie PR; poluzowanie kontroli z powodem, ryzykiem i wyzwalaczem powrotu; produkcja klienta po jawnej zgodzie właściciela (D3) z dowodem w PR (ADR 0011)"}
   ],
   "decision_classes": [
     {"id": "D1", "when": "decyzja odwracalna tanio, także dawne pytania z defaultem (założenie zapisane w proposal.md lub design.md)", "who": "agent sam, melduje", "no_answer": "nie dotyczy"},
@@ -106,9 +106,10 @@
     {"number": "0014", "file": "docs/adr/0014-samodzielnosc-i-klasy-z.md", "title": "Samodzielność i klasy Z1-Z3", "status": "amended by ADR-0015, ADR-0017, ADR-0019, ADR-0020"},
     {"number": "0015", "file": "docs/adr/0015-recenzja-zastepcza.md", "title": "Recenzja zastępcza, gdy innego dostawcy nie ma", "status": "superseded by ADR-0019"},
     {"number": "0016", "file": "docs/adr/0016-wersje-zasad.md", "title": "Wersje zasad przypięte w repo, „dirty” przy nowszych", "status": "accepted"},
-    {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "amended by ADR-0019"},
+    {"number": "0017", "file": "docs/adr/0017-z3-przyjmuje-agentka.md", "title": "Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić", "status": "amended by ADR-0019, ADR-0021"},
     {"number": "0018", "file": "docs/adr/0018-godot-gut-i-skaner-gdscript.md", "title": "Godot - GUT i własny skaner GDScript", "status": "amended by ADR-0019"},
-    {"number": "0019", "file": "docs/adr/0019-uproszczenie.md", "title": "Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad", "status": "amended by ADR-0020"},
-    {"number": "0020", "file": "docs/adr/0020-pytanie-i-podglad.md", "title": "Właściciel pytany przed budową, wczesny podgląd, treściwa notatka recenzji", "status": "accepted"}
+    {"number": "0019", "file": "docs/adr/0019-uproszczenie.md", "title": "Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad", "status": "amended by ADR-0020, ADR-0021"},
+    {"number": "0020", "file": "docs/adr/0020-pytanie-i-podglad.md", "title": "Właściciel pytany przed budową, wczesny podgląd, treściwa notatka recenzji", "status": "accepted"},
+    {"number": "0021", "file": "docs/adr/0021-inny-model-wystarcza.md", "title": "Inny model tego samego dostawcy wystarcza, także przy Z3", "status": "accepted"}
   ]
 }
