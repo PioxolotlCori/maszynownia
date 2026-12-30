@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 import tomllib
 from dataclasses import dataclass, field
@@ -163,6 +164,7 @@ class ArchitectureConfig:
     # Polish section names of the documentation this rule reads, escaped because code is English only.
     components_heading: str = "Sk\u0142adniki"
     flow_heading: str = "Przep\u0142yw"
+    connections_explicit: bool = False  # the repo named the file, so it must be there
 
 
 @dataclass(frozen=True)
@@ -251,13 +253,29 @@ def _architecture(raw: dict[str, object]) -> ArchitectureConfig:
             raise ConfigError(f"[architecture] {key} must be a non-empty string")
         return value
 
+    def path(key: str, fallback: str) -> str:
+        value = posixpath.normpath(text(key, fallback).replace("\\", "/"))
+        if value == "." or value.startswith(("/", "../")) or value == ".." or value[1:2] == ":":
+            raise ConfigError(f"[architecture] {key} must be a file path inside the repository")
+        return value
+
     return ArchitectureConfig(
         enabled=enabled,
-        doc=text("doc", default.doc),
-        connections=text("connections", default.connections),
+        doc=path("doc", default.doc),
+        connections=path("connections", default.connections),
         components_heading=text("components_heading", default.components_heading),
         flow_heading=text("flow_heading", default.flow_heading),
+        connections_explicit="connections" in table,
     )
+
+
+def parse_architecture(text: str) -> ArchitectureConfig:
+    """Only `[architecture]` of a config text, so an older revision with other tables since removed stays readable."""
+    try:
+        raw = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(str(exc)) from exc
+    return _architecture(raw)
 
 
 def load_config(root: Path) -> Config:

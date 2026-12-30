@@ -102,7 +102,8 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
   flow_heading = "Przepływ"
   ```
 
-  Istniejące braki zapisuje `masz baseline --write` w tym samym PR, który włącza regułę.
+  Istniejące braki zapisuje `masz baseline --write` w tym samym PR, który włącza regułę. Wpisany klucz `connections`
+  oznacza, że plik musi istnieć. Wyłączenie włączonej reguły jest błędem (wobec `--base`).
 - `masz akceptuj <zmiana> [--etap spec|plan] --kto <kto> --dowod <dowód> [--wycofaj]` - zapis przyjęcia
   specyfikacji albo planu z sumami plików (mała zmiana: bez `--etap`, oba naraz) ([ADR 0006](docs/adr/0006-akceptacja.md),
   [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):

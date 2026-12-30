@@ -20,6 +20,7 @@ _OTHER_TYPES = re.compile(
 _PREAMBLE = re.compile(r"\s*(?:---[ \t]*\n.*?\n[ \t]*---[ \t]*(?=\n|$)|%%\{.*?\}%%|%%[^\n]*)", re.DOTALL)
 _GAP = re.compile(r"(?:[\s;]+|%%\{.*?\}%%|%%[^\n]*)*", re.DOTALL)
 _SPACES = re.compile(r"[ \t\r]*")
+_HEADER = re.compile(r"(?:flowchart-elk|flowchart|graph)(?![\w-])(?:[ \t]+(?:TB|TD|BT|RL|LR|[<>^v])(?![\w-]))?")
 _END_OF_STATEMENT = re.compile(r"[ \t\r]*(?=\n|;|%%|$)")
 # The rest of a statement: up to a newline or `;` that is not inside quotes.
 _REST = re.compile(r'(?:"[^"]*"|[^"\n;])*')
@@ -57,17 +58,18 @@ class MermaidError(Exception):
     """A block whose type or syntax is not recognised."""
 
 
-@dataclass
+@dataclass(frozen=True)
 class Flowchart:
-    """What a flowchart shows: its node IDs, its frame IDs and every name written on either."""
+    """What a reader sees: each node and frame with the titles of the frames around it."""
 
-    ids: set[str] = field(default_factory=set)
+    shown: list[tuple[str, tuple[str, ...]]]
+    node_count: int
+
+
+@dataclass
+class _Node:
+    label: str | None = None  # None: the reader sees the ID
     frames: set[str] = field(default_factory=set)
-    names: list[str] = field(default_factory=list)
-
-    @property
-    def node_count(self) -> int:
-        return len(self.ids - self.frames)
 
 
 def _start(body: str) -> int:
@@ -87,6 +89,12 @@ def diagram_type(body: str) -> str:
     return word
 
 
+def sequence_has_content(body: str) -> bool:
+    """A `sequenceDiagram` with at least one line besides its header and comments."""
+    rest = body[_start(body) :].lstrip().removeprefix("sequenceDiagram")
+    return any(part.strip() and not part.strip().startswith("%%") for part in re.split(r"[\n;]", rest))
+
+
 def _visible(label: str) -> str:
     """A label as a reader sees it: no line-break tags, markup or markdown emphasis."""
     text = re.sub(r"<[^>]*>|\\n", " ", label)
@@ -97,7 +105,10 @@ class _Parser:
     def __init__(self, body: str) -> None:
         self.text = body
         self.position = _start(body)
-        self.chart = Flowchart()
+        self.nodes: dict[str, _Node] = {}
+        self.frames: dict[str, tuple[str, tuple[str, ...]]] = {}  # ID -> title, IDs of the frames around it
+        self.open: list[str] = []
+        self.edge_ids: set[str] = set()
 
     def take(self, pattern: re.Pattern[str]) -> re.Match[str] | None:
         match = pattern.match(self.text, self.position)
@@ -112,12 +123,28 @@ class _Parser:
 
     def parse(self) -> Flowchart:
         self.take(_GAP)
-        self.take(_REST)  # the header: `flowchart LR`
+        if not (self.take(_HEADER) and self.take(_END_OF_STATEMENT)):
+            raise self.error()
         while True:
             self.take(_GAP)
             if self.position >= len(self.text):
-                return self.chart
+                break
             self.statement()
+        if self.open:
+            raise MermaidError("a `subgraph` of the flowchart has no `end`")
+        return self.result()
+
+    def result(self) -> Flowchart:
+        def titles(ids: tuple[str, ...]) -> tuple[str, ...]:
+            return tuple(self.frames[frame][0] for frame in ids)
+
+        hidden = self.edge_ids | set(self.frames)  # an edge is no node; a link to a frame shows the frame's title
+        nodes = {name: node for name, node in self.nodes.items() if name not in hidden}
+        shown = [
+            (name if node.label is None else node.label, titles(tuple(node.frames))) for name, node in nodes.items()
+        ]
+        shown.extend((title, titles(around)) for title, around in self.frames.values())
+        return Flowchart(shown, len(nodes))
 
     def statement(self) -> None:
         if self.take(_ACCESSIBILITY):
@@ -125,23 +152,30 @@ class _Parser:
         keyword = self.take(_KEYWORD)
         if keyword is None:
             self.chain()
-            return
-        rest = self.take(_REST)
-        if keyword[1] == "subgraph" and rest:
-            self.frame(rest[0].strip())
+        elif keyword[1] == "end":
+            if not (self.open and self.take(_END_OF_STATEMENT)):
+                raise self.error()
+            self.open.pop()
+        else:
+            rest = self.take(_REST)
+            if keyword[1] == "subgraph" and rest:
+                self.frame(rest[0].strip())
 
     def frame(self, rest: str) -> None:
         titled = _SUBGRAPH_WITH_TITLE.fullmatch(rest)
-        names = [titled[1], titled[2]] if titled else [rest]
-        self.chart.frames.add(names[0].strip('"'))
-        self.chart.names.extend(_visible(name.strip('"')) for name in names if name)
+        name, title = (titled[1], titled[2]) if titled else (rest.strip('"'), rest)
+        name = name or f"\0{len(self.frames)}"  # a frame without a name
+        self.frames[name] = (_visible(title.strip('"')), tuple(self.open))
+        self.open.append(name)
 
     def chain(self) -> None:
         """`A[x] & B -->|text| C`: groups of nodes joined by links."""
         self.group()
         while not self.take(_END_OF_STATEMENT):
             self.take(_SPACES)
-            self.take(_EDGE_ID)
+            edge = self.take(_EDGE_ID)
+            if edge:
+                self.edge_ids.add(edge[0][:-1])
             if not (self.take(_LINK) or self.take(_TEXT_LINK)):
                 raise self.error()
             self.take(_PIPE_LABEL)
@@ -155,25 +189,27 @@ class _Parser:
 
     def node(self) -> None:
         match = self.take(_ID)
-        if match is None:
+        if match is None or match[0] == "end":
             raise self.error()
-        self.chart.ids.add(match[0])
-        self.chart.names.append(match[0])
+        node = self.nodes.setdefault(match[0], _Node())
+        node.frames.update(self.open)
         data = self.take(_SHAPE_DATA)
         if data:
             label = _DATA_LABEL.search(data[1])
             if label:
-                self.chart.names.append(_visible(label[1] or label[2]))
+                node.label = _visible(label[1] or label[2])
         else:
-            self.shape()
+            written = self.shape()
+            if written is not None:
+                node.label = _visible(written)
         self.take(_CLASS)
 
-    def shape(self) -> None:
+    def shape(self) -> str | None:
         for opener, closers in _SHAPES:
             if self.text.startswith(opener, self.position):
                 self.position += len(opener)
-                self.chart.names.append(_visible(self.label(closers)))
-                return
+                return self.label(closers)
+        return None
 
     def label(self, closers: tuple[str, ...]) -> str:
         self.take(_SPACES)

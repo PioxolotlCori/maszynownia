@@ -11,6 +11,7 @@ from maszynownia.common.config import (
     RepoConfig,
     TraceConfig,
     load_config,
+    parse_architecture,
     parse_config,
 )
 from maszynownia.common.findings import Finding, RuleResult, Status
@@ -36,5 +37,6 @@ __all__ = [
     "load_config",
     "matches",
     "open_repo",
+    "parse_architecture",
     "parse_config",
 ]

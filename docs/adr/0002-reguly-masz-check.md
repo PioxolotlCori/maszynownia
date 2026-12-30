@@ -44,13 +44,13 @@ Wybrana opcja: L0, L1, L3-L6 (E0), L7 (diagramy architektury, tylko po włączen
 | L4 | wyciekiem pamięci roboczej sesji do git | brak plików `.masz/tmp/**` w indeksie git i `git check-ignore --no-index` dla `.masz/tmp/` |
 | L5 | mieszaniem obowiązującego kontraktu z deltami i plikami pobocznymi oraz specyfikacją bez celu po archiwizacji | w `openspec/specs/` tylko pliki `<capability>/**/spec.md`. Nagłówek `## ADDED/MODIFIED/REMOVED/RENAMED Requirements` w głównej specyfikacji to błąd. Błędem jest też tekst zastępczy `TBD - created by archiving`, który `openspec archive` wpisuje w `## Purpose` nowej zdolności. |
 | L6 | ADR-ami, do których nie da się odwołać ani ufać | nazwa `NNNN-slug.md`, numer unikalny, `status:` z MADR (`proposed`, `rejected`, `accepted`, `deprecated`, `superseded by ADR-NNNN`, `amended by ADR-NNNN` przy częściowej zmianie) we frontmatter |
-| L7 | dokumentem architektury bez diagramów albo z diagramem, który nie pokazuje, z czym usługa się łączy | tylko gdy `[architecture] enabled = true` (domyślnie wyłączona i wtedy nie ma jej w wyniku). Jest plik architektury (`doc`, domyślnie `docs/arch.md`); w sekcji składników (`components_heading`, razem z podsekcjami) co najmniej jeden blok `mermaid` typu `flowchart` albo `graph`; w sekcji przepływu (`flow_heading`) `flowchart`, `graph` albo `sequenceDiagram`; nagłówek poziomu 2 lub niższego dopasowany po początku, bez wielkości liter. Każdy koniec połączenia z listy `connections` pliku `connections` (domyślnie `service.app.yaml`; `to` i `from`, brakujące pominięte; `stos/składnik` to `składnik`, `ext:x` i `host:x` to `x`) stoi w identyfikatorze albo etykiecie węzła lub ramki któregoś diagramu sekcji składników, jako całe słowo (`-` należy do słowa), bez wielkości liter; opisy strzałek i komentarze się nie liczą. Brak pliku połączeń: ta część jest pomijana. Nieczytelny albo niezrozumiany plik połączeń, nieznany typ lub składnia diagramu i niezamknięty blok albo komentarz: `UNMEASURED`. Więcej niż 15 węzłów w diagramie to uwaga `note L7`, nie błąd |
+| L7 | dokumentem architektury bez diagramów albo z diagramem, który nie pokazuje, z czym usługa się łączy | tylko gdy `[architecture] enabled = true` (domyślnie wyłączona i wtedy nie ma jej w wyniku). Jest plik architektury (`doc`, domyślnie `docs/arch.md`); w sekcji składników (`components_heading`, razem z podsekcjami) co najmniej jeden `mermaid` typu `flowchart` albo `graph` z węzłem; w sekcji przepływu (`flow_heading`) `flowchart`/`graph` z węzłem albo `sequenceDiagram` z co najmniej jedną linią treści; nagłówek poziomu 2 lub niższego dopasowany po początku, bez wielkości liter. Każdy koniec połączenia z listy `connections` pliku `connections` (domyślnie `service.app.yaml`; `to` wymagane, `from` opcjonalne; `stos/składnik` to `składnik`, `ext:x` i `host:x` to `x`) widać na węźle lub ramce któregoś diagramu sekcji składników: w etykiecie, a w identyfikatorze tylko, gdy węzeł nie ma etykiety; jako całe słowo (`-` i kropka w środku należą do słowa), bez wielkości liter; opisy strzałek i komentarze się nie liczą. Gdy ten sam składnik jest w kilku końcach, węzeł albo ramka wokół niego nazywa też stos. Brak pliku połączeń: przy jawnym kluczu `connections` `UNMEASURED`; przy domyślnej ścieżce uwaga `note L7`, a błąd, gdy plik był w punkcie rozwidlenia z `--base`. Nieczytelny albo niezrozumiany plik połączeń, nieznany typ lub składnia diagramu (także w sekcji przepływu dla `flowchart`) i niezamknięty blok, komentarz albo ramka: `UNMEASURED`. Z `--base`: reguła włączona w punkcie rozwidlenia, a teraz wyłączona = błąd; zmienione `doc`, `connections` albo nagłówki = uwaga. Więcej niż 15 węzłów w diagramie to uwaga, nie błąd |
 
 Doprecyzowania względem pierwszej propozycji:
 
 - L7 czyta wycinek Mermaid i YAML własnymi czytnikami (zero zależności). Czytnik YAML rozumie mapy i listy blokowe i w
-  klamrach, zwykłe, cytowane i blokowe wartości oraz komentarze; kotwice, aliasy, znaczniki, kolejne dokumenty i
-  wszystko inne to `UNMEASURED`. Nagłówki sekcji i ścieżki są ustawieniami, bo zależą od repo.
+  klamrach, zwykłe, cytowane i blokowe wartości oraz komentarze; kotwice, aliasy, znaczniki, kolejne dokumenty, klucz
+  `<<`, para w klamrach bez `: ` i zbyt głębokie zagnieżdżenie to `UNMEASURED`, jak wszystko inne spoza wycinka. Nagłówki sekcji i ścieżki są ustawieniami, bo zależą od repo.
 - L3 dopasowuje słowa ścieżki (podział na znakach innych niż litery i cyfry), a nie podciągi: `*todo*` jako podciąg
   trafia w „metodologia”, `*budowa*` w zwykłe howto o budowaniu obrazu. Dziennik budowy łapie `dziennik*`.
 - L5 łapie zastępczy cel nowej zdolności, bo pierwsze zamknięcie zostawiło go w obowiązującej specyfikacji;
@@ -82,14 +82,14 @@ z `[repo] default_branch` (domyślnie `main`); gdy git jej nie czyta, L0 (`UNMEA
 
 Repo, które wchodzi pod reguły z istniejącymi naruszeniami U2, U3 lub L7, zapisuje je w pliku bazowym
 `.masz/baseline.json` (`masz baseline --write`): lista wpisów `{"code", "path", "key"}`, gdzie `key` to identyfikator
-scenariusza, a przy L7 brak: `file`, `components`, `flow` albo `connection:<nazwa>`. `masz check` nie zgłasza znalezisk z pliku bazowego, ale U0 zgłasza błąd, gdy plik bazowy rośnie
+scenariusza, a przy L7 brak: `file`, `components`, `flow` albo `connection:<koniec tak, jak zapisany w pliku połączeń>`. `masz check` nie zgłasza znalezisk z pliku bazowego, ale U0 zgłasza błąd, gdy plik bazowy rośnie
 względem `--base` (nowy wpis) albo zawiera wpis, którego naruszenie już nie występuje (trzeba go usunąć). Plik może
 więc tylko maleć. Inne reguły i `UNMEASURED` nie mogą trafić do pliku bazowego; wpisu reguły, która w tym przebiegu
 czegoś nie zmierzyła, `masz check` nie uznaje za naprawiony.
 
 L7 włącza się osobno, więc jej wejście liczy się tak samo jak wejście pod reguły: gdy konfiguracja w `--base` nie ma
-L7 włączonej, nowe wpisy L7 nie są wzrostem. Wyłączenie reguły w jednym PR i włączenie z dłuższą listą w następnym
-obchodzi zasadę jak usunięcie pliku; `.masz/config.toml` to plik bramki (U9), więc taka zmiana nie idzie razem z kodem.
+L7 włączonej, nowe wpisy L7 nie są wzrostem, a U0 wypisuje uwagę `note U0` z ich liczbą dla recenzenta. Wyłączenie włączonej reguły jest
+błędem L7; `.masz/config.toml` to plik bramki (U9), więc zmiana ustawień nie idzie razem z kodem.
 
 Pierwsze dodanie pliku razem z `.masz/config.toml` (w `--base` nie ma żadnego z nich) jest wejściem pod reguły
 i nie jest wzrostem; w repo, które ma już `.masz/config.toml`, nowy plik bazowy z wpisami jest wzrostem. Usunięcie pliku

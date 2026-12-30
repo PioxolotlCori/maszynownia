@@ -14,6 +14,7 @@ _BLOCK_HEADER = re.compile(r"[|>][+-]?[1-9]?[+-]?(?:[ \t]+#.*)?[ \t]*")
 _FLOW_GAP = re.compile(r"(?:\s+|(?<!\S)#[^\n]*)*")
 _FLOW_PLAIN = re.compile(r"(?:[^,\[\]{}\n:#]|:(?![\s,\[\]{}]|$)|(?<!\s)#)+")
 _QUOTED = {'"': re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL), "'": re.compile(r"'(?:[^']|'')*'")}
+MAX_DEPTH = 50  # deeper nesting is no manifest
 _ESCAPES = {"n": "\n", "t": "\t", '"': '"', "\\": "\\", "/": "/", " ": " "}
 
 type Value = str | list[Value] | dict[str, Value] | None
@@ -56,12 +57,14 @@ def _gap(text: str, position: int) -> int:
     return end
 
 
-def _flow(text: str, position: int) -> tuple[Value, int]:
+def _flow(text: str, position: int, depth: int = 0) -> tuple[Value, int]:
     """One value of a flow context starting at `position`; returns it and where it ends."""
     position = _gap(text, position)
     first = text[position]
     if first in "[{":
-        return _flow_collection(text, position)
+        if depth >= MAX_DEPTH:
+            raise YamlError("nested too deeply")
+        return _flow_collection(text, position, depth + 1)
     if first in _QUOTED:
         match = _QUOTED[first].match(text, position)
         if match is None:
@@ -75,25 +78,24 @@ def _flow(text: str, position: int) -> tuple[Value, int]:
     return _scalar(plain[0].strip()), plain.end()
 
 
-def _flow_collection(text: str, position: int) -> tuple[Value, int]:
+def _flow_collection(text: str, position: int, depth: int) -> tuple[Value, int]:
     closer = "]" if text[position] == "[" else "}"
     items: list[Value] = []
     pairs: dict[str, Value] = {}
     position = _gap(text, position + 1)
     while text[position] != closer:
-        item, position = _flow(text, position)
+        item, position = _flow(text, position, depth)
         position = _gap(text, position)
         if closer == "]":
             items.append(item)
         else:
-            if not isinstance(item, str) or item in pairs:
-                raise YamlError(f"bad or repeated key in a flow mapping: {item!r}")
+            if not isinstance(item, str) or item in pairs or item == "<<" or text[position] != ":":
+                raise YamlError(f"a flow mapping needs `key: value` with new keys and no merge: {item!r}")
             pairs[item] = None
-            if text[position] == ":":
-                position = _gap(text, position + 1)
-                if text[position] not in ",}":
-                    pairs[item], position = _flow(text, position)
-                    position = _gap(text, position)
+            position = _gap(text, position + 1)
+            if text[position] not in ",}":
+                pairs[item], position = _flow(text, position, depth)
+                position = _gap(text, position)
         if text[position] == ",":
             position = _gap(text, position + 1)
         elif text[position] != closer:
@@ -105,6 +107,7 @@ class _Reader:
     def __init__(self, text: str) -> None:
         self.lines = text.split("\n")
         self.index = 0
+        self.depth = 0
 
     def peek(self) -> tuple[int, str] | None:
         """Indent and content of the next line that is not blank or a comment."""
@@ -120,16 +123,19 @@ class _Reader:
 
     def block(self, indent: int) -> Value:
         head = self.peek()
-        if head and _is_dash(head[1]):
-            return self.sequence(indent)
-        return self.mapping(indent)
+        if self.depth >= MAX_DEPTH:
+            raise YamlError("nested too deeply")
+        self.depth += 1
+        value = self.sequence(indent) if head and _is_dash(head[1]) else self.mapping(indent)
+        self.depth -= 1
+        return value
 
     def mapping(self, indent: int) -> dict[str, Value]:
         result: dict[str, Value] = {}
         while (line := self.peek()) and line[0] >= indent:
             match = _KEY.fullmatch(line[1])
             key = match["key"].strip("\"'") if match else ""
-            if line[0] > indent or match is None or key in result:
+            if line[0] > indent or match is None or key in result or key == "<<":
                 raise YamlError(f"cannot read line {self.index + 1}: {line[1]!r}")
             self.index += 1
             result[key] = self.value(match["rest"], indent, in_mapping=True)

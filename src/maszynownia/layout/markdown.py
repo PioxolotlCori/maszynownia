@@ -60,7 +60,8 @@ class _Scan:
                 return
             line, self.comment = line.split("-->", 1)[1], False
         fence = _FENCE.match(line)
-        if fence:
+        # CommonMark: a backtick fence has no backtick after it, so ```x``` is inline code
+        if fence and not (fence[1].startswith("`") and "`" in fence[2]):
             self.fence, self.body, self.previous = fence[1], [], ""
             self.mermaid = fence[2].split()[:1] == ["mermaid"]
             return
