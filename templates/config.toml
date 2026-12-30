@@ -28,6 +28,19 @@ junit = "required"
 # Default branch: `masz check --base` without a value diffs against origin/<default_branch>.
 default_branch = "main"
 
+[architecture]
+# L7: the architecture file has a components diagram (flowchart) and a flow diagram (flowchart or sequenceDiagram), and
+# both ends of every entry of `connections` are on a node or frame of the components diagram. Off unless true; record old
+# gaps with `masz baseline --write` in the same PR that turns it on.
+enabled = false
+# Defaults of the other keys: doc = "docs/arch.md", connections = "service.app.yaml" (skipped when there is no such
+# file), components_heading and flow_heading = the Polish words for "components" and "flow"; a heading of level 2 or
+# deeper matches when it starts with the word.
+# doc = "docs/arch.md"
+# connections = "service.app.yaml"
+# components_heading = "Components"
+# flow_heading = "Flow"
+
 [gates]
 # Extra gate files (U9: a gate file and code never change in one PR, so a loosened gate is reviewed on its own),
 # globs added to the closed list of defaults: CI pipelines (.woodpecker*, .github/workflows/**, .gitlab-ci.yml);
