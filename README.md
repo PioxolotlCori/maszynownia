@@ -108,16 +108,18 @@ powłoki agenta. Bez pluginu (`--add-dir <kopia>`) agentki pluginu nie działaj�
   specyfikacji albo planu z sumami plików (mała zmiana: bez `--etap`, oba naraz) ([ADR 0006](docs/adr/0006-akceptacja.md),
   [ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md), [ADR 0017](docs/adr/0017-z3-przyjmuje-agentka.md)):
   `--kto <dostawca/model> --dowod "<notatka>"` po recenzji na innym modelu niż autorka
-  ([ADR 0019](docs/adr/0019-uproszczenie.md)). Notatka to dowolny niepusty tekst i nikt jej nie sprawdza. `masz
-  akceptuj` odmawia tylko, gdy nie ma linii `Autorka:` (w `stan.md` albo `proposal.md`) albo `--kto` to ten sam model;
-  CI tego nie powtarza. Produkcja klienta: `--kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>"`.
+  ([ADR 0019](docs/adr/0019-uproszczenie.md)). Dostawca jest dowolny przy każdej klasie, także Z3. `masz
+  akceptuj` odmawia, gdy nie ma linii `Autorka:` (w `stan.md` albo `proposal.md`), gdy `--kto` to ten sam model, także zapisany
+  inaczej, albo nazwa niejednoznaczna, i gdy przy Z3 notatka nie ma `bezpieczeństwo: <co sprawdzono i wynik>`
+  ([ADR 0021](docs/adr/0021-inny-model-wystarcza.md)); CI tego nie powtarza. Produkcja klienta:
+  `--kto <imię> --dowod "<ID wiadomości>: „<cytat>”, <RRRR-MM-DD>; bezpieczeństwo: <wynik recenzji>"`.
 - Mała zmiana ([ADR 0019](docs/adr/0019-uproszczenie.md)): linia `**Tryb**: mała` w `proposal.md`, klasa Z1 albo Z2,
   najwyżej 8 scenariuszy, bez `REMOVED` i `RENAMED`; ma `proposal.md`
   ([szablon](templates/change/mala.md)), deltę i `tasks.md`, a przyjmuje ją jedno `masz akceptuj` bez `--etap`.
 - `masz zamknij <zmiana> --recenzja "<kto>: znaleziono: <co>; poprawiono: <co>" [--podglad "<notatka>"] [--cel "<zdolność>: <zdanie>"]` - zamknięcie zbudowanej zmiany
   ([ADR 0019](docs/adr/0019-uproszczenie.md)): nakłada deltę na specyfikację główną, przenosi zmianę do archiwum,
-  poprawia linki względne, przelicza sumy i zapisuje `recenzja.md`. Odmawia bez zapisu, gdy zmiana nie jest gotowa;
-  commita nie robi. `--cel` jest potrzebne dla nowej zdolności, a delta z `RENAMED` wymaga `openspec archive`.
+  poprawia linki względne, przelicza sumy i zapisuje `recenzja.md`. Odmawia bez zapisu, gdy zmiana nie jest gotowa albo `<kto>` to model autorki;
+  commita nie robi. Przy Z3 `--recenzja` kończy się `; bezpieczeństwo: <co sprawdzono i wynik>`. `--cel` jest potrzebne dla nowej zdolności, a delta z `RENAMED` wymaga `openspec archive`.
 - `masz stan [--json] [--junit <raport.xml>]` - zdolność -> wymagania -> scenariusze -> testy -> wynik oraz otwarte
   zmiany: etap, zadania i pokrycie scenariuszy delty (scenariusz -> testy -> wynik z `--junit`). `--json` to
   wersjonowany kontrakt dla konsumentów (schemat `masz-stan/1`, [ADR 0010](docs/adr/0010-kontrakt-danych-procesu.md)).
@@ -153,7 +155,7 @@ Klasa zmiany ([ADR 0014](docs/adr/0014-samodzielnosc-i-klasy-z.md)) wynika z wyz
 Z1 - bez zmiany zachowania albo zaostrzenie kontroli; Z2 - zmiana zachowania, zależność, sieć, dane osobowe,
 migracja schematu, CI i wdrożenie, które niczego nie luzują; Z3 - sekrety, migracja danych, produkcja klienta,
 uprawnienia, osłabienie kontroli sprawdzających agenta. Specyfikację i plan Z2 i Z3 przyjmuje recenzja na innym
-modelu niż autorka, przy Z3 recenzja bezpieczeństwa ([ADR 0019](docs/adr/0019-uproszczenie.md)); zmianę z produkcją
+modelu niż autorka, przy Z3 recenzja bezpieczeństwa ([ADR 0019](docs/adr/0019-uproszczenie.md), [ADR 0021](docs/adr/0021-inny-model-wystarcza.md)); zmianę z produkcją
 klienta przyjmuje właściciel. Z2 i Z3
 bez zmiany zachowania (np. podbita zależność, zmiana CI) idą ścieżką krótką: mały PR z recenzją całego diffu na
 innym modelu niż autorka. Każda recenzja sprawdza klasę wobec diffu (wyzwalacz spoza propozycji = P1) i przy zmianie CI,

@@ -5,6 +5,7 @@
 | N1 | code before the spec is accepted | U5 | test_negative.py::test_n1_code_before_spec_acceptance |
 | N2 | silent change of an accepted file | U5 | test_acceptance.py::test_u5_spec_edited_after_acceptance |
 | N4 | author's model accepts | akceptuj | test_negative.py::test_n4_the_authors_model_is_refused |
+| N4 | the same under another name | akceptuj | test_review.py::test_the_authors_model_under_another_name |
 | N6 | scenario without a test | U2 | test_trace.py::test_u2_scenario_without_test |
 | N6 | test skipped or gone | U4 | test_trace.py::test_u4_skipped_or_missing_test_fails |
 | N6 | Rust `#[ignore]` | U4 | test_rust_pack.py::test_ignored_test_fails_even_when_run_with_ignored |

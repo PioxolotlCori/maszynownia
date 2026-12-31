@@ -23,7 +23,8 @@ zamknięciu.
 | [0014](0014-samodzielnosc-i-klasy-z.md) | Samodzielność i klasy Z1-Z3 | amended by ADR-0015, ADR-0017, ADR-0019, ADR-0020 |
 | [0015](0015-recenzja-zastepcza.md) | Recenzja zastępcza, gdy innego dostawcy nie ma | superseded by ADR-0019 |
 | [0016](0016-wersje-zasad.md) | Wersje zasad przypięte w repo, „dirty” przy nowszych | accepted |
-| [0017](0017-z3-przyjmuje-agentka.md) | Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić | amended by ADR-0019 |
+| [0017](0017-z3-przyjmuje-agentka.md) | Z3 przyjmuje i scala agentka, właściciel tylko do kroków, których agentka nie może zrobić | amended by ADR-0019, ADR-0021 |
 | [0018](0018-godot-gut-i-skaner-gdscript.md) | Godot - GUT i własny skaner GDScript | amended by ADR-0019 |
-| [0019](0019-uproszczenie.md) | Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad | amended by ADR-0020 |
+| [0019](0019-uproszczenie.md) | Uproszczenie - mała zmiana, recenzja jako notatka, mniej blokad | amended by ADR-0020, ADR-0021 |
 | [0020](0020-pytanie-i-podglad.md) | Właściciel pytany przed budową, wczesny podgląd, treściwa notatka recenzji | accepted |
+| [0021](0021-inny-model-wystarcza.md) | Inny model tego samego dostawcy wystarcza, także przy Z3 | accepted |

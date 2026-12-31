@@ -1,8 +1,9 @@
-"""`masz akceptuj`: records who accepted the spec or plan of a change, with a note (ADR 0006, 0019).
+"""`masz akceptuj`: records who accepted the spec or plan of a change, with a note (ADR 0006, 0019, 0021).
 
-The note (`--dowod`) is any text and is not verified. The checks guard against a mistake: the model that wrote the
-change (its `Autorka:` line) does not accept it, and proposal.md says what the owner was asked and when the change
-is shown (ADR 0020). CI does not repeat them.
+The note (`--dowod`) is any text; for a Z3 change it also says the result of the security review. The checks guard
+against a mistake: the model that wrote the change (its `Autorka:` line) does not accept it, and proposal.md says what
+the owner was asked and when the change is shown (ADR 0020). CI does not repeat them. Another model than the author's
+is enough for every class, whoever provides it.
 """
 
 from __future__ import annotations
@@ -25,7 +26,9 @@ from maszynownia.trace.acceptance import (
 )
 from maszynownia.trace.gates import uncovered_scenarios
 from maszynownia.trace.ids import check_ids
+from maszynownia.trace.models import SAME, UNCLEAR, names_model
 from maszynownia.trace.owner import plan_problems, spec_problems
+from maszynownia.trace.security import security_problem
 from maszynownia.trace.small import MODE_LINE, is_small, mode_problems, small_problems
 from maszynownia.trace.specs import load_specs
 
@@ -64,24 +67,33 @@ def _model(word: str) -> str:
     return word.rpartition("/")[2].replace(".", "-").replace("_", "-")
 
 
-def _author_model(value: str) -> str | None:
-    """The one model an `Autorka:` value names: its `<provider>/<model>` word, else its only word; None for more."""
+def _author_name(value: str) -> str | None:
+    """The model an `Autorka:` value names: its `<provider>/<model>` word, else its only word; None for more."""
     words = _words(value)
     named = [word for word in words if "/" in word] or (words if len(words) == 1 else [])
-    return _model(named[0]) if len(named) == 1 and "<" not in named[0] else None
+    return named[0] if len(named) == 1 and "<" not in named[0] else None
 
 
-def author_problem(repo: Repo, change: str, kto: str) -> str | None:
+def author_problem(repo: Repo, change: str, kto: str, option: str = "--kto") -> str | None:
     """Why `kto` may not accept the change: no readable `Autorka:` line, or `kto` names the author's model."""
-    models = [_author_model(value) for value in _author_lines(repo, change)]
-    if not models or None in models:
+    authors = [_author_name(value) for value in _author_lines(repo, change)]
+    if not authors or None in authors:
         return (
             "no readable `Autorka: <provider>/<model>` line in stan.md or proposal.md (one model per line), "
-            "so it cannot be told whether the author accepts her own change"
+            "so it cannot be told whether the author accepts her own change: add `Autorka: <provider>/<model>` to "
+            "stan.md of the change (no acceptance covers that file)"
         )
-    same = sorted({_model(word) for word in _words(kto)} & set(models))
-    if same:
-        return f"--kto names the author's model {same[0]!r}: another model than the author's reviews the change"
+    named = {_model(word) for word in _words(kto)}
+    for author in filter(None, authors):
+        model = _model(author)
+        found = SAME if model in named else names_model(kto, author)
+        if found == SAME:
+            return f"{option} names the author's model {model!r}: another model than the author's reviews the change"
+        if found == UNCLEAR:
+            return (
+                f"{option} cannot be told from the author's model {model!r}: write the whole name of the reviewing "
+                "model in one word, as <provider>/<model>"
+            )
     return None
 
 
@@ -164,6 +176,8 @@ def accept(repo: Repo, change: str, stage: str | None, kto: str, dowod: str) -> 
     stages = STAGES if stage is None else (stage,)
     sums = {name: current_sums(repo, change, name) for name in stages}
     problems = _small_ready(repo, change, sums) if stage is None else _ready(repo, change, stage, entries, sums[stage])
+    if problem := security_problem(repo, change, dowod):
+        problems.append(problem)
     label = " and ".join(stages)
     if problems:
         raise AcceptanceError(f"{label} of {change!r} is not ready: " + "; ".join(problems))

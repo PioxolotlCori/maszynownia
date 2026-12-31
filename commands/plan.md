@@ -42,9 +42,9 @@ a przyjęcie jest jedno (komenda `zmiana`). Powiedz to i skończ.
    najważniejsze decyzje z `design.md` w 2-4 liniach.
    - Z2 i Z3: prośba do orkiestratorki o recenzję planu na innym modelu niż autorka (osobna sesja, tylko do odczytu).
      Przy zastrzeżeniach poprawiasz plan i prosisz o ponowną recenzję. Po przyjęciu orkiestratorka zapisuje
-     `masz akceptuj <id> --etap plan --kto <dostawca/model> --dowod "<wynik, data, uwagi>"` (notatki `masz` nie
-     sprawdza; odmawia przy modelu z linii `Autorka:` i gdy tej linii nie ma). Przy Z3 to recenzja bezpieczeństwa;
-     właściciela nie pytasz.
+     `masz akceptuj <id> --etap plan --kto <dostawca/model> --dowod "<wynik, data, uwagi>"` (odmawia przy
+     modelu z linii `Autorka:`, także zapisanym inaczej, i gdy tej linii nie ma). Przy Z3 to recenzja bezpieczeństwa: notatka
+     ma też `; bezpieczeństwo: <co sprawdzono i wynik>` (ADR 0021 maszynowni); właściciela nie pytasz.
    - Zmiana z produkcją klienta: pytanie `[D3]` o przyjęcie planu; tylko jawna odpowiedź właściciela, zapis z ID
-     wiadomości, cytatem i datą.
+     wiadomości, cytatem, datą i `; bezpieczeństwo: <wynik recenzji>`.
    Akceptację zapisuje orkiestratorka (albo człowiek), nigdy sesja, która pisała plan.

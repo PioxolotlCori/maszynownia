@@ -105,6 +105,7 @@ w jednym PR i dodanie większego w następnym obchodzi tę zasadę; taki PR zmie
 
 Testy w `tests/test_check.py` (L0, L1, L3-L6), `tests/test_architecture.py` (L7 i jej wpisy w pliku bazowym), `tests/test_trace.py` (U1-U4, U6), `tests/test_acceptance.py` (U0, U5)
 `tests/test_closing.py` (U1 bez scenariusza, U5 w archiwum, U6 zbudowana zmiana i notatka recenzji, U7),
+`tests/test_review.py` (`masz akceptuj` i `masz zamknij`: inny model, recenzja bezpieczeństwa przy Z3),
 `tests/test_small.py` (U5 i `masz akceptuj` przy małej zmianie),
 `tests/test_zamknij.py` (`masz zamknij` i treść w U7)
 i `tests/test_negative.py` (U9, odmowa `masz akceptuj` przy modelu autorki oraz tabela

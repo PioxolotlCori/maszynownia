@@ -92,7 +92,7 @@ def _parser() -> argparse.ArgumentParser:
         "--etap", choices=("spec", "plan"), help="what is accepted; a small change (ADR 0019) takes none"
     )
     akceptuj.add_argument("--kto", help="who accepts: the reviewer's <model>, or the owner")
-    akceptuj.add_argument("--dowod", help="note on the review: result, date, remarks (any text, not verified)")
+    akceptuj.add_argument("--dowod", help="note on the review: result, date, remarks; for Z3 also the security review")
     akceptuj.add_argument("--wycofaj", action="store_true", help="withdraw the acceptance instead")
     _root(akceptuj)
     akceptuj.set_defaults(run=commands.akceptuj)

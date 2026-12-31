@@ -169,6 +169,6 @@ Zależy od: 5.
 
 ## Po wydaniu: repozytoria usług
 
-W każdym repo osobny mały PR: tag `v0.4.0` w `.masz/wersje.toml` i usunięcie `.masz/zalegle-recenzje.md`, jeśli jest. Nie
-usuwaj tego pliku wcześniej: stara wersja wymaga go przy otwartej zmianie z recenzją zastępczą. Zmian otwartych ani
+W każdym repo osobny mały PR: tag `v0.4.0` w `.masz/wersje.toml`. Plik `.masz/zalegle-recenzje.md`, jeśli jest, zostaje
+([ADR 0021](adr/0021-inny-model-wystarcza.md)). Zmian otwartych ani
 zarchiwizowanych się nie poprawia. Szablon usługi dostaje nowy tag tak samo.

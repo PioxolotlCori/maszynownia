@@ -9,8 +9,8 @@ Klasa zmiany: Z? (z `proposal.md`, ADR 0014 maszynowni).
 
 Autorka: `<dostawca>/<model>`
 
-Tę linię czyta `masz akceptuj` (ADR 0019): odmawia, gdy jej brak albo gdy `--kto` to ten sam model (dostawca
-i wielkość liter nie mają znaczenia). Recenzja specyfikacji, planu i diffu idzie na inny model. Jeden model w linii,
+Tę linię czyta `masz akceptuj` (ADR 0019 i 0021): odmawia, gdy jej brak albo gdy `--kto` to ten sam model, także
+zapisany inaczej (bez dostawcy, bez marki, z datą). Recenzja specyfikacji, planu i diffu idzie na inny model. Jeden model w linii,
 bez nawiasów `<>`.
 
 | Etap | Stan | Kiedy | Kto |

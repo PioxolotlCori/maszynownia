@@ -18,7 +18,7 @@ MAIN = "openspec/specs/auth/spec.md"
 LOGIN = requirement("AUTH-001", "Login", "AUTH-001.1 Good password")
 LOGOUT = requirement("AUTH-002", "Logout", "AUTH-002.1 Logout ends session")
 EVIDENCE = "1582896817035550832: „accepted”, 2026-12-17"
-PROPOSAL = "# Logout\n\nAutorka: anthropic/claude-opus-5-5\n" + OWNER
+PROPOSAL = "# Logout\n\n**Klasa**: Z2\n\nAutorka: anthropic/claude-opus-5-5\n" + OWNER
 REVIEW = "- 2026-12-17 google/gemini-4: no P1/P2\n"
 # What changes archived before ADR 0019 have instead of recenzja.md.
 FORMER_VERDICTS = (

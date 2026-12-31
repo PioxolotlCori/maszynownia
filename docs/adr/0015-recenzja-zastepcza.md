@@ -12,6 +12,9 @@ enforced-by: masz akceptuj i U5 (pola niezaleznosc i proba w werdykcie, inny mod
 Zastąpiony przez [ADR 0019](0019-uproszczenie.md) (2026-12-26):
 recenzja na innym modelu jest pełnoprawna, więc recenzji zastępczej i listy zaległości nie ma.
 
+Według [ADR 0021](0021-inny-model-wystarcza.md) (2026-12-30) pole `proba` i wpis zaległości nie są wymagane przy żadnej klasie, także Z3;
+istniejąca lista zostaje i jest odrabiana w miarę limitu innego dostawcy.
+
 Zmienia [ADR 0014](0014-samodzielnosc-i-klasy-z.md) (recenzentka innego dostawcy przy Z1/Z2 i N4 w U5).
 
 Zmieniony przez [ADR 0017](0017-z3-przyjmuje-agentka.md) (2026-12-20): Z3 nie zostaje już u właściciela; przyjmuje
