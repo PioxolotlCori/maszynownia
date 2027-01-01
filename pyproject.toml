@@ -12,7 +12,7 @@ dependencies = []
 masz = "maszynownia.cli:main"
 
 [dependency-groups]
-dev = ["pytest==9.2.0", "mypy==2.4.1", "ruff==0.17.5"]
+dev = ["pytest==9.2.0", "mypy==2.5.0", "ruff==0.17.5"]
 
 [build-system]
 requires = ["hatchling==1.33.0"]
